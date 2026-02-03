@@ -7,7 +7,7 @@ print(f"📂 正在读取文件: {file_path}")
 
 
 def load_data():
-    encodings_to_try = ['utf-8', 'gb18030', 'gbk', 'utf-16', 'big5', 'cp936']
+    encodings_to_try = ['gb18030', 'gbk', 'utf-8', 'utf-16', 'big5', 'cp936']
     for enc in encodings_to_try:
         try:
             print(f"🔄 尝试使用 [{enc}] 编码读取...", end="")

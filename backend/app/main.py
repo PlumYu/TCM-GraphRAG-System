@@ -9,6 +9,7 @@ from app.db.session import engine
 from app.db.base import Base
 # 如果不导，SQLAlchemy 就不知道 User 类的存在，也就不会创建 users 表。
 from app.models.user import User
+from app.models.drug import Drug  # <--- 必须要有这一行！
 
 # 新增：生命周期管理（Lifespan）
 @asynccontextmanager

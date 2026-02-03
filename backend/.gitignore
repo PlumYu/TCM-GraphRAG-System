@@ -1,0 +1,5 @@
+# .gitignore
+tcm-rag/
+__pycache__/
+*.db
+.env

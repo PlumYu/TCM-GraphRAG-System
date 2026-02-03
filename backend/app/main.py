@@ -11,6 +11,11 @@ from app.db.base import Base
 from app.models.user import User
 from app.models.drug import Drug  # <--- 必须要有这一行！
 
+
+# 导入路由
+from app.routers import drugs
+
+
 # 新增：生命周期管理（Lifespan）
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -36,28 +41,8 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-@app.get("/")
-async def root():
-    return {
-        "message": "System is running"
-    }
-
-@app.get("/test-db")
-async def test_db():
-    try:
-        async with engine.connect() as conn:
-            result = await conn.execute(text("SELECT 1"))
-            value = result.scalar()
-            return {
-                "status": "success", 
-                "result": value, 
-                "message": "数据库连接成功！MySQL 准备就绪。"
-            }
-    except Exception as e:
-        return {
-            "status": "error", 
-            "message": f"连接失败: {str(e)}"
-        }
+# ✅ 2. 注册路由 (把 /drugs/xxx 的请求都转给 drugs.py 处理)
+app.include_router(drugs.router, prefix="/api/drugs", tags=["中药查询"])
 
 # 这一段是为了方便直接用 python 运行 (Debug 模式)
 if __name__ == "__main__":

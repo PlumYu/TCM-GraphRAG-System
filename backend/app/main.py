@@ -14,7 +14,7 @@ from app.models.drug import Drug  # <--- 必须要有这一行！
 
 # 导入路由
 from app.routers import drugs
-
+from app.routers import chat  # ✅ 新增：导入聊天路由
 
 # 新增：生命周期管理（Lifespan）
 @asynccontextmanager
@@ -43,6 +43,8 @@ app = FastAPI(
 
 # ✅ 2. 注册路由 (把 /drugs/xxx 的请求都转给 drugs.py 处理)
 app.include_router(drugs.router, prefix="/api/drugs", tags=["中药查询"])
+app.include_router(chat.router, prefix="/api/chat", tags=["AI 问答"]) # ✅ 新增这一行
+
 
 # 这一段是为了方便直接用 python 运行 (Debug 模式)
 if __name__ == "__main__":

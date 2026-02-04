@@ -1,5 +1,5 @@
-.venv/
+# .gitignore
+tcm-rag/
 __pycache__/
+*.db
 .env
-*.pyc
-data/

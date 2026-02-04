@@ -17,6 +17,7 @@ class TimestampMixin:
     )
     updated_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True),
+        server_default=func.now(),
         onupdate=func.now(),
         nullable=False,
         comment="更新时间"
@@ -30,7 +31,7 @@ class SoftDeleteMixin:
     """
     deleted_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True),
-        nullable=False,
+        nullable=True,
         default=None,
         comment="删除时间"
     )

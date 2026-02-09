@@ -10,7 +10,7 @@ from app.db.base import Base
 # 如果不导，SQLAlchemy 就不知道 User 类的存在，也就不会创建 users 表。
 from app.models.user import User
 from app.models.drug import Drug  # <--- 必须要有这一行！
-
+from app.models.history import ChatHistory
 
 # 导入路由
 from app.routers import drugs

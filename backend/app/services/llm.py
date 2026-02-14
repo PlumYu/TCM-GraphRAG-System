@@ -7,26 +7,22 @@ from app.core.config import settings
 # 从环境变量读取 Key，防止硬编码泄露
 dashscope.api_key = settings.DASHSCOPE_API_KEY
 
-def call_qwen(prompt: str):
+def call_qwen_multi_turn(messages: list) -> str:
     """
-    调用阿里云通义千问 (Qwen-Turbo)
+    🚀 升级版：调用通义千问 (多轮对话原生支持)
+    接收标准的 messages 数组: [{"role": "system", "content": "..."}, {"role": "user", ...}]
     """
     try:
-        # 1. 发起请求
         response = Generation.call(
-            model='qwen-turbo', # 免费额度通常在这个模型，也可以换 qwen-plus
-            messages=[
-                {'role': 'system', 'content': '你是一个专业的中医助手。请根据用户提供的中药信息回答问题。如果信息里没有提到的，就说不知道，不要瞎编。'},
-                {'role': 'user', 'content': prompt}
-            ],
-            result_format='message'  # 设置返回格式为消息格式
+            model='qwen-turbo', 
+            messages=messages,
+            result_format='message'
         )
         
-        # 2. 检查结果
         if response.status_code == HTTPStatus.OK:
             return response.output.choices[0].message.content
         else:
-            return f"AI 调用失败: {response.code} - {response.message}"
+            return f"❌ AI 调用失败: {response.code} - {response.message}"
             
     except Exception as e:
-        return f"发生错误: {str(e)}"
+        return f"❌ 发生错误: {str(e)}"

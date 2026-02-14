@@ -1,5 +1,6 @@
 from sqlalchemy import Integer, String, DateTime, Boolean
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from datetime import datetime
 from app.db.base import Base
@@ -20,6 +21,8 @@ class User(Base, TimestampMixin, SoftDeleteMixin):
     # 普通状态字段
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, comment="是否激活")
     is_superuser: Mapped[bool] = mapped_column(Boolean, default=False, comment="是否管理员")
+
+    chat_histories = relationship("ChatHistory", back_populates="user", cascade="all, delete-orphan")
 
     def __repr__(self):
         return f"<User(id={self.id}, username={self.username})>"

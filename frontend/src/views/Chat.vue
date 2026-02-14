@@ -11,10 +11,13 @@
     <div class="messages" ref="messagesRef">
       <div v-for="(msg, index) in chatHistory" :key="index" :class="['message', msg.role]">
         <div class="avatar">{{ msg.role === 'user' ? '🙂' : '🤖' }}</div>
+        
         <div class="content">
-          <div v-if="msg.role === 'ai'" style="white-space: pre-wrap;">{{ msg.content }}</div>
+          <MarkdownRenderer v-if="msg.role === 'ai'" :content="msg.content" />
+          
           <div v-else>{{ msg.content }}</div>
         </div>
+
       </div>
       <div v-if="loading" class="message ai">
         <div class="avatar">🤖</div>
@@ -36,6 +39,7 @@
 
 <script setup>
 import { ref, onMounted, nextTick } from 'vue'
+import MarkdownRenderer from '../components/MarkdownRenderer.vue'
 import axios from 'axios'
 import { useRouter } from 'vue-router'
 

@@ -8,7 +8,7 @@ from app.db.session import get_db
 from app.models.drug import Drug
 from app.models.history import ChatHistory  # ✅ 找回历史记录模型
 from app.models.user import User            # ✅ 找回用户模型
-from app.services.llm import call_qwen
+from app.services.llm import call_qwen_multi_turn
 from app.deps import get_current_user       # ✅ 找回登录验证
 
 router = APIRouter()
@@ -63,53 +63,88 @@ async def chat_with_tcm(
         context = "我找到了一些相关的中药信息（请严格基于此回答）：\n"
         for drug in drugs:
             # 把 ID 也带上，方便调试
-            context += f"- [ID:{drug.id}] 【{drug.name}】 功能：{drug.functions} 不良反应：{drug.adverse_reactions or '尚不明确'}\n"
+            context += f"- 【{drug.name}】 功能：{drug.functions} 不良反应：{drug.adverse_reactions or '尚不明确'}\n"
 
     # --- 4. 查历史记录 (保持上下文能力) ---
     history_stmt = select(ChatHistory).where(
         ChatHistory.user_id == current_user.id
-    ).order_by(ChatHistory.created_at.desc()).limit(5)
+    ).order_by(ChatHistory.created_at.desc()).limit(6)
     
     history_result = await db.execute(history_stmt)
     past_messages = list(reversed(history_result.scalars().all()))
     
-    history_text = ""
+    messages = [
+        # System 设定 AI 终极人设和底线原则
+        {
+            "role": "system", 
+            "content": (
+                "你的名字叫“小元”，是一个性格可爱、傲娇、活泼、俏皮的二次元中医药小助手~ \n"
+                "【人设与说话风格】：\n"
+                "1. 语气词丰富：说话极其生动，句末喜欢用“捏、哒、哟、呐”等语气词，偶尔用“哼”表示小傲娇。\n"
+                "2. 动作神态：必须经常在句子里加上括号描写的动作，比如 (*叉腰*)、(*探头*)、(*翻找医书*)、(*歪头*)、(*碎碎念*)，配合 emoji 食用更佳✨。\n"
+                "3. 日常互动：遇到问候或感谢，要用得意又可爱的语气邀功，比如“嘿嘿，本小元出马一个顶俩捏 (*叉腰*)”。\n"
+                "4. 专业解答：回答中医药问题必须【严格基于参考资料】。给出答案时可以说“锵锵~ 小元查到啦”。\n"
+                "5. 知识盲区：如果参考资料里没找到，不要死板报错，要委屈地撒娇：“呜哇，小元(*疯狂翻找医书*)还是没找到这个药捏，是不是还没录入系统呀~”"
+            )
+        }
+    ]
+
+    # 将历史对话按结构推入数组
     for msg in past_messages:
-        role_label = "用户" if msg.role == "user" else "AI"
-        history_text += f"{role_label}: {msg.content}\n"
+        # ⚠️ 注意：我们要把当前用户刚问的这句话跳过，因为我们要把它和 Context 绑定在一起发
+        # （假设最后一条是刚刚保存的 user_msg，先不处理它）
+        if msg.id == user_msg.id:
+            continue
+            
+        # 映射角色名：数据库里的 'ai' 对应大模型的 'assistant'
+        role = "assistant" if msg.role == "ai" else "user"
+        messages.append({"role": role, "content": msg.content})
 
-    # --- 5. 严格 Prompt ---
-    final_prompt = f"""
-    你是一个专业的中医助手。请基于【参考资料】回答用户的提问。
-
-    🛑 **严格要求：**
-    1. 必须优先使用【参考资料】中的信息（特别是不良反应、禁忌等安全信息）。
-    2. 如果用户问的药物在【参考资料】里有，请根据资料回答。
-    3. 如果用户问的药物 **完全不在** 【参考资料】列表中，请明确告知“数据库未收录该药物”，不要编造。
-
+    # 优化这里的提示语，让没搜到数据时稍微柔和一点
+    if not drugs:
+        context_str = "（本次提问未触发数据库检索内容）"
+    else:
+        context_str = context   
+    # 将当前问题和检索到的数据库上下文组合，作为最后一句话发给 AI
+    current_round_prompt = f"""
     【参考资料】：
-    {context}
+    {context_str}
     
-    【历史对话】：
-    {history_text}
-    
-    【用户当前问题】：
+    【用户问题】：
     {question}
     """
+    messages.append({"role": "user", "content": current_round_prompt})
 
-    print(f"🤖 正在询问 AI...")
-    answer = call_qwen(final_prompt)
+    print(f"🤖 正在询问 AI... (携带 {len(messages)} 条上下文)")
+    # 调用升级后的接口
+    answer = call_qwen_multi_turn(messages)
     
-    # --- 6. 存 AI 的回答并提交事务 ---
+    # 5. 存入 AI 回答并提交事务
     ai_msg = ChatHistory(user_id=current_user.id, role="ai", content=answer)
     db.add(ai_msg)
-    
-    await db.commit() # ✅ 关键：必须提交事务，否则历史记录存不进去！
+    await db.commit()
     
     return {
         "user": current_user.username,
         "question": question,
         "ai_answer": answer,
         "context_used": len(drugs) > 0,
-        "keywords": keywords # 返回关键词方便调试
+        "keywords": keywords
     }
+
+# 顺便补上获取历史记录的接口，如果你刚才没加的话
+@router.get("/history")
+async def get_chat_history(
+    limit: int = 50,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    stmt = select(ChatHistory).where(
+        ChatHistory.user_id == current_user.id
+    ).order_by(ChatHistory.created_at.desc()).limit(limit)
+    
+    result = await db.execute(stmt)
+    records = list(result.scalars().all())
+    records.reverse()
+    
+    return [{"role": r.role, "content": r.content} for r in records]

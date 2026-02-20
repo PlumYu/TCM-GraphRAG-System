@@ -6,6 +6,7 @@ import Register from '../views/Register.vue'
 import Home from '../views/Home.vue'
 import Chat from '../views/Chat.vue'
 import MainLayout from '../layout/MainLayout.vue'
+import Graph from '../views/Graph.vue' // 新增知识图谱页组件
 
 const routes = [
   // ✅ 1. 单独的登录页
@@ -29,9 +30,10 @@ const routes = [
     redirect: '/home', // 访问 / 自动跳到 /home
     children: [
       { path: 'home', component: Home },
-      { path: 'chat', component: Chat }
+      { path: 'chat', component: Chat },
+      { path: 'graph', component: Graph} // 懒加载知识图谱页
     ]
-  }
+  },
 ]
 
 const router = createRouter({

@@ -14,8 +14,10 @@ from app.models.history import ChatHistory
 
 # 导入路由
 from app.routers import drugs
-from app.routers import chat  # ✅ 新增：导入聊天路由
+from app.routers import chat, graph  # ✅ 新增：导入聊天路由和图谱路由
 from app.routers import auth  # ✅ 新增：导入认证路由
+
+from app.services.graph_service import tcm_graph
 
 # 新增：生命周期管理（Lifespan）
 @asynccontextmanager
@@ -46,6 +48,7 @@ app = FastAPI(
 app.include_router(auth.router, prefix="/api/auth", tags=["用户认证"])
 app.include_router(drugs.router, prefix="/api/drugs", tags=["中药查询"])
 app.include_router(chat.router, prefix="/api/chat", tags=["AI 问答"]) # ✅ 新增这一行
+app.include_router(graph.router, prefix="/api/graph", tags=["图谱可视化"])  # 👈 把新接口挂载到 /api/graph 路径下
 
 
 # 这一段是为了方便直接用 python 运行 (Debug 模式)

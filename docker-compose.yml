@@ -1,0 +1,16 @@
+version: '3.8'
+
+services:
+  neo4j:
+    image: neo4j:5.15.0
+    container_name: tcm_neo4j
+    restart: unless-stopped
+    ports:
+      - "7474:7474"      # 这是供你在浏览器里看可视化图谱的端口
+      - "7687:7687"      # 这是供 Python 后端代码连接图谱的端口
+    environment:
+      - NEO4J_AUTH=neo4j/tcm_password_123  # 默认账号: neo4j, 密码: tcm_password_123
+      - NEO4J_PLUGINS=["apoc"]             # 自动安装图谱计算插件，后期极其有用
+    volumes:
+      - ./neo4j_data/data:/data            # 把图谱数据存到本地，防止重启后数据丢失
+      - ./neo4j_data/logs:/logs

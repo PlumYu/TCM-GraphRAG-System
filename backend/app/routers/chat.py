@@ -11,6 +11,10 @@ from app.models.user import User            # ✅ 找回用户模型
 from app.services.llm import call_qwen_multi_turn
 from app.deps import get_current_user       # ✅ 找回登录验证
 
+# ✅ 引入图谱检索大杀器
+from app.services.graph_service import tcm_graph
+
+
 router = APIRouter()
 
 # 🛑 1. 定义停用词表 (Stop Words)
@@ -44,29 +48,33 @@ async def chat_with_tcm(
     # 兜底逻辑：如果过滤完没词了（比如用户光搜“颗粒”），就只能用原词搜
     if not keywords: 
         keywords = [question]
-    
-    conditions = []
+    # ✅ 核心手术区：废弃原来的 MySQL LIKE 搜索，换成图谱多维立体搜索！
+    graph_context = ""
+    found_any_data = False
+
     for word in keywords:
-        conditions.append(Drug.name.like(f"%{word}%"))
-        conditions.append(Drug.functions.like(f"%{word}%"))
-        conditions.append(Drug.ingredients.like(f"%{word}%"))
-    
-    # ✅ 建议把 LIMIT 提高到 10，增加命中概率
-    stmt = select(Drug).where(or_(*conditions)).limit(10)
-    result = await db.execute(stmt)
-    drugs = result.scalars().all()
+        # 尝试把它当成“症状”去图谱里查药
+        drugs = tcm_graph.find_drugs_by_symptom(word)
+        if drugs:
+            found_any_data = True
+            graph_context += f"- 知识图谱显示，能治疗【{word}】的药物有：{', '.join(drugs)}。\n"
+            
+        # 尝试把它当成“药名”去图谱里查详情
+        details = tcm_graph.get_drug_details(word)
+        if details:
+            found_any_data = True
+            graph_context += f"- 知识图谱显示，【{details['drug']}】的成分包含: {', '.join(details['ingredients'])}；主要治疗: {', '.join(details['symptoms'])}。\n"
     
     # --- 3. 构建 RAG 上下文 ---
-    if not drugs:
-        context = "数据库中没有找到相关的中药信息。"
+    if not found_any_data:
+        context_str = "（本次提问未触发图谱知识库检索内容）"
     else:
-        context = "我找到了一些相关的中药信息（请严格基于此回答）：\n"
-        for drug in drugs:
-            # 把 ID 也带上，方便调试
-            context += f"- 【{drug.name}】 功能：{drug.functions} 不良反应：{drug.adverse_reactions or '尚不明确'}\n"
+        context_str = "我从本草图谱中为您找到了以下精准关联信息（请严格基于此回答）：\n" + graph_context
 
     # --- 4. 查历史记录 (保持上下文能力) ---
     history_stmt = select(ChatHistory).where(
+
+        
         ChatHistory.user_id == current_user.id
     ).order_by(ChatHistory.created_at.desc()).limit(6)
     
@@ -74,7 +82,6 @@ async def chat_with_tcm(
     past_messages = list(reversed(history_result.scalars().all()))
     
     messages = [
-        # System 设定 AI 终极人设和底线原则
         {
             "role": "system", 
             "content": (
@@ -92,23 +99,15 @@ async def chat_with_tcm(
 
     # 将历史对话按结构推入数组
     for msg in past_messages:
-        # ⚠️ 注意：我们要把当前用户刚问的这句话跳过，因为我们要把它和 Context 绑定在一起发
-        # （假设最后一条是刚刚保存的 user_msg，先不处理它）
         if msg.id == user_msg.id:
             continue
             
-        # 映射角色名：数据库里的 'ai' 对应大模型的 'assistant'
         role = "assistant" if msg.role == "ai" else "user"
         messages.append({"role": role, "content": msg.content})
 
-    # 优化这里的提示语，让没搜到数据时稍微柔和一点
-    if not drugs:
-        context_str = "（本次提问未触发数据库检索内容）"
-    else:
-        context_str = context   
-    # 将当前问题和检索到的数据库上下文组合，作为最后一句话发给 AI
+    # 将当前问题和检索到的图谱上下文组合，作为最后一句话发给 AI
     current_round_prompt = f"""
-    【参考资料】：
+    【图谱参考资料】：
     {context_str}
     
     【用户问题】：
@@ -117,7 +116,8 @@ async def chat_with_tcm(
     messages.append({"role": "user", "content": current_round_prompt})
 
     print(f"🤖 正在询问 AI... (携带 {len(messages)} 条上下文)")
-    # 调用升级后的接口
+    print(f"🕸️ 图谱注入内容: \n{context_str}")
+    
     answer = call_qwen_multi_turn(messages)
     
     # 5. 存入 AI 回答并提交事务
@@ -129,11 +129,11 @@ async def chat_with_tcm(
         "user": current_user.username,
         "question": question,
         "ai_answer": answer,
-        "context_used": len(drugs) > 0,
+        "context_used": found_any_data,
         "keywords": keywords
     }
 
-# 顺便补上获取历史记录的接口，如果你刚才没加的话
+# 获取历史记录接口保持不变
 @router.get("/history")
 async def get_chat_history(
     limit: int = 50,

@@ -105,6 +105,41 @@ class TCMGraphService:
             except Exception as e:
                 print(f"❌ 可视化图谱查询出错: {e}")
                 return {"nodes": [], "links": []}
+            
+    def detect_conflicts_in_text(self, user_text: str) -> list:
+        """
+        🚀 风控雷达：直接用 Neo4j 扫描用户输入的纯文本，寻找冲突组合！
+        """
+        if not user_text:
+            return []
+            
+        # 这个 Cypher 查询极其巧妙：直接判断用户的文本里是否同时包含有冲突关系的两个药名！
+        query = """
+        MATCH (d1:Drug)-[r:CONFLICTS_WITH]->(d2:Drug)
+        // 使用 CONTAINS 直接做子串匹配，省去了复杂的 NLP 实体识别步骤
+        WHERE $text CONTAINS d1.name AND $text CONTAINS d2.name
+        RETURN d1.name AS drug1, d2.name AS drug2, r.type AS type, r.reason AS reason
+        """
+        
+        conflicts = []
+        try:
+            with self.driver.session() as session:
+                result = session.run(query, text=user_text)
+                for record in result:
+                    # 使用 set 去重（防止 d1->d2 和 d2->d1 被算作两次）
+                    conflict_pair = tuple(sorted([record["drug1"], record["drug2"]]))
+                    conflict_info = {
+                        "drugs": conflict_pair,
+                        "type": record["type"],
+                        "reason": record["reason"]
+                    }
+                    if conflict_info not in conflicts:
+                        conflicts.append(conflict_info)
+                        
+            return conflicts
+        except Exception as e:
+            print(f"❌ 风控雷达异常: {str(e)}")
+            return []
 
 # 实例化一个单例，方便后面在 FastAPI 里直接调用
 tcm_graph = TCMGraphService()

@@ -29,52 +29,59 @@ STOP_WORDS = {
 async def chat_with_tcm(
     question: str, 
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user) # ✅ 保持登录验证
+    current_user: User = Depends(get_current_user)
 ):
     # --- 1. 存用户的问题 ---
     user_msg = ChatHistory(user_id=current_user.id, role="user", content=question)
     db.add(user_msg)
     
-    # --- 2. 智能搜索逻辑 (核心修复) ---
+    # --- 2. 智能搜索逻辑 ---
     cut_words = list(jieba.cut(question))
-    
-    # ✅ 核心修复：过滤停用词 + 长度限制
     keywords = [w for w in cut_words if w not in STOP_WORDS and len(w) > 1]
     
-    # 🕵️‍♀️ 调试打印：看看过滤效果
     print(f"🔍 原始分词: {cut_words}")
     print(f"🧹 过滤后关键词: {keywords}")
 
-    # 兜底逻辑：如果过滤完没词了（比如用户光搜“颗粒”），就只能用原词搜
     if not keywords: 
         keywords = [question]
-    # ✅ 核心手术区：废弃原来的 MySQL LIKE 搜索，换成图谱多维立体搜索！
+        
     graph_context = ""
     found_any_data = False
 
     for word in keywords:
-        # 尝试把它当成“症状”去图谱里查药
         drugs = tcm_graph.find_drugs_by_symptom(word)
         if drugs:
             found_any_data = True
             graph_context += f"- 知识图谱显示，能治疗【{word}】的药物有：{', '.join(drugs)}。\n"
             
-        # 尝试把它当成“药名”去图谱里查详情
         details = tcm_graph.get_drug_details(word)
         if details:
             found_any_data = True
             graph_context += f"- 知识图谱显示，【{details['drug']}】的成分包含: {', '.join(details['ingredients'])}；主要治疗: {', '.join(details['symptoms'])}。\n"
     
-    # --- 3. 构建 RAG 上下文 ---
+    # --- 3. 构建常规 RAG 上下文 ---
     if not found_any_data:
         context_str = "（本次提问未触发图谱知识库检索内容）"
     else:
         context_str = "我从本草图谱中为您找到了以下精准关联信息（请严格基于此回答）：\n" + graph_context
 
-    # --- 4. 查历史记录 (保持上下文能力) ---
-    history_stmt = select(ChatHistory).where(
-
+    # ==========================================
+    # 🚨 核心手术区：触发风控雷达！
+    # ==========================================
+    conflicts = tcm_graph.detect_conflicts_in_text(question)
+    warning_prompt = ""
+    if conflicts:
+        print(f"⚠️ 触发风控拦截！检测到配伍禁忌: {conflicts}")
+        warning_prompt = "【🚨 严重风控警告（系统强制注入）】\n用户的提问中包含了以下严重的用药配伍禁忌：\n"
+        for c in conflicts:
+            warning_prompt += f"- {c['drugs'][0]} 与 {c['drugs'][1]} 属于【{c['type']}】。原因：{c['reason']}\n"
         
+        warning_prompt += "\n作为专业AI，你必须在回答的最开头，用加粗和显眼的警告标识（如🔴、⚠️）严厉提醒用户该用药风险！然后再回答其他问题。\n\n"
+    # ==========================================
+
+
+    # --- 4. 查历史记录 ---
+    history_stmt = select(ChatHistory).where(
         ChatHistory.user_id == current_user.id
     ).order_by(ChatHistory.created_at.desc()).limit(6)
     
@@ -91,22 +98,21 @@ async def chat_with_tcm(
                 "2. 强制使用原生Emoji：表达情绪时，请直接使用真实的Emoji符号（如 🌟、🤔、💡、😊、💊），绝对不允许输出任何带有括号的文字动作描写。\n"
                 "3. 专业严谨：当用户询问具体的疾病、症状或中药时，必须【严格基于参考资料】给出清晰、有条理的解答。可以俏皮，但绝不能拿医学知识开玩笑。\n"
                 "4. 边界清晰：如果参考资料里没找到用户问的药，请直接且礼貌地告知：“抱歉呀，小元的系统里暂时还没有收录这个药的资料 🥺”。\n"
-                "5. 简洁明了：拒绝长篇大论的废话和内心戏，直接回答核心问题，充分利用 Markdown 的表格和列表进行排版。"
-                "6.🌟 呼叫与响应机制：如果用户只是呼唤你的名字（如“小元”、“小元小元”）、打招呼或没有提出具体问题，请立刻用简短、可爱的问句回应（例如：“我在呢，有什么可以帮您？✨”、“小元听着呢，请问有什么中医药问题想了解？😊”）。绝对禁止盲目复读上一轮的回答！\n"
+                "5. 简洁明了：拒绝长篇大论的废话和内心戏，直接回答核心问题，充分利用 Markdown 的表格和列表进行排版。\n"
+                "6.🌟 呼叫与响应机制：如果用户只是呼唤你的名字（如“小元”、“小元小元”）、打招呼或没有提出具体问题，请立刻用简短、可爱的问句回应（例如：“我在呢，有什么可以帮您？✨”）。绝对禁止盲目复读上一轮的回答！\n"
             )
         }
     ]
 
-    # 将历史对话按结构推入数组
     for msg in past_messages:
         if msg.id == user_msg.id:
             continue
-            
         role = "assistant" if msg.role == "ai" else "user"
         messages.append({"role": role, "content": msg.content})
 
-    # 将当前问题和检索到的图谱上下文组合，作为最后一句话发给 AI
+    # ✅ 把风控警告（warning_prompt）强行拼接到当前回合问题的最前面！
     current_round_prompt = f"""
+    {warning_prompt}
     【图谱参考资料】：
     {context_str}
     
@@ -116,11 +122,12 @@ async def chat_with_tcm(
     messages.append({"role": "user", "content": current_round_prompt})
 
     print(f"🤖 正在询问 AI... (携带 {len(messages)} 条上下文)")
-    print(f"🕸️ 图谱注入内容: \n{context_str}")
+    if conflicts:
+        print(f"🕸️ 已注入风控警告！")
     
     answer = call_qwen_multi_turn(messages)
     
-    # 5. 存入 AI 回答并提交事务
+    # --- 5. 存入 AI 回答并提交事务 ---
     ai_msg = ChatHistory(user_id=current_user.id, role="ai", content=answer)
     db.add(ai_msg)
     await db.commit()

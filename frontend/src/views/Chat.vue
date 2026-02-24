@@ -125,7 +125,7 @@ const sendMessage = async () => {
     const token = localStorage.getItem('token')
     
     // 🚨 核心：使用 fetch 开启流式连接
-    const response = await fetch(`/api/chat/stream?question=${encodeURIComponent(question)}&session_id=${currentSessionId.value}`, {
+    const response = await fetch(`/api/chat/chat/stream?question=${encodeURIComponent(question)}&session_id=${currentSessionId.value}`, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token}` }
     })

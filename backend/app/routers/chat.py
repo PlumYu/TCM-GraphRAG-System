@@ -2,10 +2,12 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, or_
+from fastapi.responses import StreamingResponse
 import jieba
+import json
+import asyncio
 
 from app.db.session import get_db
-from app.models.drug import Drug
 from app.models.history import ChatHistory  # ✅ 找回历史记录模型
 from app.models.user import User            # ✅ 找回用户模型
 from app.services.llm import call_qwen_multi_turn
@@ -24,6 +26,117 @@ STOP_WORDS = {
     "有没有", "什么", "怎么", "办", "副作用", "不良反应", "症状", "功效", "作用", "主治",
     "有点", "感觉", "觉得", "可能", "是不是", "药", "中药", "吃", "用"
 }
+
+@router.post("/chat/stream")
+async def chat_stream(
+    question: str, 
+    session_id: str = "default",
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    🌿 本草·循证 - 流式聊天接口
+    保留原有的分词、图谱检索、风控拦截逻辑
+    """
+    # --- 1. 存入用户消息 ---
+    user_msg = ChatHistory(
+        user_id=current_user.id, 
+        session_id=session_id, 
+        role="user", 
+        content=question
+    )
+    db.add(user_msg)
+    await db.commit()
+
+    # --- 2. 智能检索与风控逻辑 (完全保留你原有的代码) ---
+    cut_words = list(jieba.cut(question))
+    keywords = [w for w in cut_words if w not in STOP_WORDS and len(w) > 1]
+    if not keywords: 
+        keywords = [question]
+        
+    graph_context = ""
+    found_any_data = False
+
+    for word in keywords:
+        drugs = tcm_graph.find_drugs_by_symptom(word)
+        if drugs:
+            found_any_data = True
+            graph_context += f"- 知识图谱显示，能治疗【{word}】的药物有：{', '.join(drugs)}。\n"
+            
+        details = tcm_graph.get_drug_details(word)
+        if details:
+            found_any_data = True
+            graph_context += f"- 知识图谱显示，【{details['drug']}】的成分包含: {', '.join(details['ingredients'])}；主要治疗: {', '.join(details['symptoms'])}。\n"
+    
+    context_str = "我从本草图谱中为您找到了以下精准关联信息（请严格基于此回答）：\n" + graph_context if found_any_data else "（本次提问未触发图谱知识库检索内容）"
+
+    # 风控雷达
+    conflicts = tcm_graph.detect_conflicts_in_text(question)
+    warning_prompt = ""
+    if conflicts:
+        warning_prompt = "【🚨 严重风控警告（系统强制注入）】\n用户的提问中包含了以下严重的用药配伍禁忌：\n"
+        for c in conflicts:
+            warning_prompt += f"- {c['drugs'][0]} 与 {c['drugs'][1]} 属于【{c['type']}】。原因：{c['reason']}\n"
+        warning_prompt += "\n作为专业AI，你必须在回答的最开头，用加粗和显眼的警告标识提醒用户该风险！\n\n"
+
+    # --- 3. 构建历史上下文 ---
+    history_stmt = select(ChatHistory).where(
+        ChatHistory.user_id == current_user.id,
+        ChatHistory.session_id == session_id
+    ).order_by(ChatHistory.created_at.desc(), ChatHistory.id.desc()).limit(6)
+    
+    history_result = await db.execute(history_stmt)
+    # 获取除了刚刚存入的 user_msg 之外的过去消息
+    past_messages_raw = history_result.scalars().all()
+    past_messages = [m for m in past_messages_raw if m.id != user_msg.id]
+    past_messages.reverse() # 转回正序
+
+    messages = [
+        {
+            "role": "system", 
+            "content": (
+                "你的名字叫“小元”，是一个专业、贴心、带点小俏皮的中医药小助手。\n"
+                "说话风格要求：专业严谨但语气亲切，强制使用原生Emoji，利用Markdown排版。\n"
+                "如果资料里没找到，礼貌告知暂时没收录。✨"
+            )
+        }
+    ]
+
+    for msg in past_messages:
+        role = "assistant" if msg.role == "ai" else "user"
+        messages.append({"role": role, "content": msg.content})
+
+    current_round_prompt = f"{warning_prompt}\n【图谱参考资料】：\n{context_str}\n\n【用户问题】：\n{question}"
+    messages.append({"role": "user", "content": current_round_prompt})
+
+    # --- 4. 流式响应生成器 ---
+    async def event_generator():
+        full_answer = ""
+        
+        # 🚨 注意：这里暂时调用你现有的非流式函数获取完整回答
+        # 为了演示流式效果，我们手动切分字符串输出
+        # 如果你后续把 call_qwen_multi_turn 改成支持 generator，这里直接 for 循环即可
+        raw_answer = call_qwen_multi_turn(messages)
+        
+        # 模拟流式吐字
+        for char in raw_answer:
+            full_answer += char
+            yield f"data: {json.dumps({'delta': char})}\n\n"
+            await asyncio.sleep(0.01) # 10ms 吐一个字，很快很丝滑
+        
+        # 存入 AI 回答
+        ai_msg = ChatHistory(
+            user_id=current_user.id, 
+            session_id=session_id, 
+            role="ai", 
+            content=full_answer
+        )
+        db.add(ai_msg)
+        await db.commit()
+        yield "data: [DONE]\n\n"
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
+
 
 @router.post("/chat")
 async def chat_with_tcm(

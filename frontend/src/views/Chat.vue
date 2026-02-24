@@ -107,27 +107,65 @@ const switchSession = async (sessionId) => {
   }
 }
 
-// ✅ 发送消息：再也不用写 Token 了
 const sendMessage = async () => {
   if (!userInput.value.trim()) return
   const question = userInput.value
+  
+  // 1. 先把用户的提问推入数组
   chatHistory.value.push({ role: 'user', content: question })
+  
+  // 2. 预推一个空的 AI 消息容器，用来承接“蹦”出来的文字
+  const aiMsgIndex = chatHistory.value.push({ role: 'ai', content: '' }) - 1
+  
   userInput.value = ''
   loading.value = true
   scrollToBottom()
 
-  const currentSession = sessions.value.find(s => s.id === currentSessionId.value)
-  if (currentSession && currentSession.title === '新对话...') {
-    currentSession.title = question.length > 12 ? question.substring(0, 12) + '...' : question
-  }
-
   try {
-    // ✅ 调用封装好的接口
-    const res = await chatApi.sendMessage(question, currentSessionId.value)
-    chatHistory.value.push({ role: 'ai', content: res.ai_answer })
+    const token = localStorage.getItem('token')
+    
+    // 🚨 核心：使用 fetch 开启流式连接
+    const response = await fetch(`/api/chat/stream?question=${encodeURIComponent(question)}&session_id=${currentSessionId.value}`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${token}` }
+    })
+
+    if (!response.ok) throw new Error('网络异常')
+
+    // 获取流读取器
+    const reader = response.body.getReader()
+    const decoder = new TextDecoder()
+
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break // 读取完毕，退出循环
+      
+      const chunk = decoder.decode(value)
+      // 处理 SSE 格式 (data: {"delta": "x"}\n\n)
+      const lines = chunk.split('\n')
+      
+      for (const line of lines) {
+        if (line.startsWith('data: ')) {
+          const content = line.replace('data: ', '').trim()
+          
+          if (content === '[DONE]') break
+          
+          try {
+            const parsed = JSON.parse(content)
+            // ✅ 关键：一个字一个字地追加到对应的消息 content 里
+            chatHistory.value[aiMsgIndex].content += parsed.delta
+            
+            // 每出一个字就滚一次屏，体验极佳
+            scrollToBottom()
+          } catch (e) {
+            console.error("JSON解析失败", content)
+          }
+        }
+      }
+    }
   } catch (error) {
-    // 拦截器会自动处理 401 报错，这里只需要处理 UI 报错
-    chatHistory.value.push({ role: 'ai', content: '❌ 请求失败，请检查网络。' })
+    chatHistory.value[aiMsgIndex].content = '❌ 系统开小差了，请检查后端。'
+    console.error("流式读取错误:", error)
   } finally {
     loading.value = false
     scrollToBottom()

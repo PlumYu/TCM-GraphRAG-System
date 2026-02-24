@@ -28,11 +28,17 @@ STOP_WORDS = {
 @router.post("/chat")
 async def chat_with_tcm(
     question: str, 
+    session_id: str = "default", # ✅ 接收前端传来的会话ID
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    # --- 1. 存用户的问题 ---
-    user_msg = ChatHistory(user_id=current_user.id, role="user", content=question)
+   # --- 1. 存用户的问题（带上房间号） ---
+    user_msg = ChatHistory(
+        user_id=current_user.id, 
+        session_id=session_id, 
+        role="user", 
+        content=question
+    )
     db.add(user_msg)
     
     # --- 2. 智能搜索逻辑 ---
@@ -82,7 +88,8 @@ async def chat_with_tcm(
 
     # --- 4. 查历史记录 ---
     history_stmt = select(ChatHistory).where(
-        ChatHistory.user_id == current_user.id
+        ChatHistory.user_id == current_user.id,
+        ChatHistory.session_id == session_id
     ).order_by(ChatHistory.created_at.desc()).limit(6)
     
     history_result = await db.execute(history_stmt)
@@ -128,12 +135,18 @@ async def chat_with_tcm(
     answer = call_qwen_multi_turn(messages)
     
     # --- 5. 存入 AI 回答并提交事务 ---
-    ai_msg = ChatHistory(user_id=current_user.id, role="ai", content=answer)
+    ai_msg = ChatHistory(
+        user_id=current_user.id, 
+        session_id=session_id, 
+        role="ai", 
+        content=answer
+    )
     db.add(ai_msg)
     await db.commit()
     
     return {
         "user": current_user.username,
+        "session_id": session_id,
         "question": question,
         "ai_answer": answer,
         "context_used": found_any_data,
@@ -143,12 +156,14 @@ async def chat_with_tcm(
 # 获取历史记录接口保持不变
 @router.get("/history")
 async def get_chat_history(
+    session_id: str, # ✅ 必须传这个，不然不知道查哪个房间
     limit: int = 50,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     stmt = select(ChatHistory).where(
-        ChatHistory.user_id == current_user.id
+        ChatHistory.user_id == current_user.id,
+        ChatHistory.session_id == session_id
     ).order_by(ChatHistory.created_at.desc()).limit(limit)
     
     result = await db.execute(stmt)
@@ -156,3 +171,36 @@ async def get_chat_history(
     records.reverse()
     
     return [{"role": r.role, "content": r.content} for r in records]
+
+@router.get("/sessions")
+async def get_chat_sessions(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    取出该用户所有的会话ID，并用该会话的第一句话作为标题
+    """
+    # 按照 session_id 分组，并取最新的记录
+    # 这里用一个简单的逻辑：查出用户所有的提问，然后按 session_id 去重
+    stmt = select(ChatHistory).where(
+        ChatHistory.user_id == current_user.id,
+        ChatHistory.role == "user"
+    ).order_by(ChatHistory.created_at.desc())
+    
+    result = await db.execute(stmt)
+    all_user_msgs = result.scalars().all()
+    
+    sessions = []
+    seen_ids = set()
+    for msg in all_user_msgs:
+        if msg.session_id not in seen_ids:
+            seen_ids.add(msg.session_id)
+            # 截取前15个字作为标题
+            title = msg.content[:15] + "..." if len(msg.content) > 15 else msg.content
+            sessions.append({
+                "id": msg.session_id,
+                "title": title,
+                "updated_at": msg.created_at
+            })
+            
+    return sessions

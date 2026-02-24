@@ -66,21 +66,18 @@
 
 <script setup>
 import { ref, onMounted, nextTick } from 'vue'
-import axios from 'axios'
+import { chatApi } from '../api/chat' // ✅ 引入封装好的 API
 import MarkdownRenderer from '../components/MarkdownRenderer.vue'
 
 const username = ref(localStorage.getItem('username') || 'PlumYu')
-
 const userInput = ref('')
 const chatHistory = ref([])
 const loading = ref(false)
 const messagesRef = ref(null)
-
 const sessions = ref([])
 const currentSessionId = ref('')
 
 const scrollToBottom = () => { nextTick(() => { if (messagesRef.value) messagesRef.value.scrollTop = messagesRef.value.scrollHeight }) }
-
 const generateSessionId = () => 'sess_' + Math.random().toString(36).substr(2, 9)
 
 const createNewSession = () => {
@@ -90,22 +87,21 @@ const createNewSession = () => {
   sessions.value.unshift({ id: newId, title: '新对话...' })
 }
 
+// ✅ 切换会话：变得极其清爽
 const switchSession = async (sessionId) => {
   if (currentSessionId.value === sessionId) return
   currentSessionId.value = sessionId
   chatHistory.value = [] 
   try {
-    const token = localStorage.getItem('token')
-    const res = await axios.get(`/api/chat/history?session_id=${sessionId}`, {
-      headers: { 'Authorization': `Bearer ${token}` }
-    })
-    chatHistory.value = res.data
+    const res = await chatApi.getHistory(sessionId)
+    chatHistory.value = res // 因为拦截器返回了 res.data，所以这里直接用
     scrollToBottom()
   } catch (error) {
-    console.warn("历史记录拉取失败，请检查后端")
+    console.warn("历史记录拉取失败")
   }
 }
 
+// ✅ 发送消息：再也不用写 Token 了
 const sendMessage = async () => {
   if (!userInput.value.trim()) return
   const question = userInput.value
@@ -120,29 +116,25 @@ const sendMessage = async () => {
   }
 
   try {
-    const token = localStorage.getItem('token')
-    const res = await axios.post('/api/chat/chat', null, {
-      params: { question: question, session_id: currentSessionId.value },
-      headers: { 'Authorization': `Bearer ${token}` }
-    })
-    chatHistory.value.push({ role: 'ai', content: res.data.ai_answer })
+    // ✅ 调用封装好的接口
+    const res = await chatApi.sendMessage(question, currentSessionId.value)
+    chatHistory.value.push({ role: 'ai', content: res.ai_answer })
   } catch (error) {
-    chatHistory.value.push({ role: 'ai', content: '❌ 请求失败，请检查后端服务是否启动。' })
+    // 拦截器会自动处理 401 报错，这里只需要处理 UI 报错
+    chatHistory.value.push({ role: 'ai', content: '❌ 请求失败，请检查网络。' })
   } finally {
     loading.value = false
     scrollToBottom()
   }
 }
 
+// ✅ 挂载时加载列表
 onMounted(async () => {
   try {
-    const token = localStorage.getItem('token')
-    const res = await axios.get('/api/chat/sessions', {
-      headers: { 'Authorization': `Bearer ${token}` }
-    })
-    if (res.data && res.data.length > 0) {
-      sessions.value = res.data
-      switchSession(res.data[0].id)
+    const res = await chatApi.getSessions()
+    if (res && res.length > 0) {
+      sessions.value = res
+      switchSession(res[0].id)
     } else {
       createNewSession()
     }

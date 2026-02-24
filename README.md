@@ -1,111 +1,118 @@
-# 🌿 TCM-GraphRAG-System (本草·循证)
+# 🌿 TCM-GraphRAG-System (本草·循证 / SageNet)
 
 > **基于 GraphRAG 的中医药可解释性智能诊疗系统**
 >
 > *Explainable TCM Intelligent Diagnosis System based on GraphRAG*
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-blue) ![FastAPI](https://img.shields.io/badge/Backend-FastAPI-green) ![Vue3](https://img.shields.io/badge/Frontend-Vue3-4FC08D) ![Neo4j](https://img.shields.io/badge/GraphDB-Neo4j-orange) ![LLM](https://img.shields.io/badge/AI-Qwen%2FDeepSeek-purple)
+![Python](https://img.shields.io/badge/Python-3.10%2B-blue) ![FastAPI](https://img.shields.io/badge/Backend-FastAPI-green) ![Vue3](https://img.shields.io/badge/Frontend-Vue3-4FC08D) ![Neo4j](https://img.shields.io/badge/GraphDB-Neo4j-orange) ![LLM](https://img.shields.io/badge/AI-Qwen-purple) ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED)
 
 ## 📖 项目背景 (Background)
 
-通用大模型（LLM）在中医药领域存在严重的“幻觉”问题，且缺乏严谨的医学依据。本项目（仓库名: `TCM-GraphRAG-System`）利用 **5000+ 条权威中成药数据**，构建垂直领域的**知识图谱（Knowledge Graph）**，结合 **RAG（检索增强生成）** 技术，打造一个**可解释、有依据、安全**的中医药智能助手。
+通用大模型（LLM）在中医药领域存在严重的“幻觉”问题，且缺乏严谨的医学依据。本项目利用权威中成药数据构建垂直领域的**双核驱动底座（MySQL + Neo4j 知识图谱）**，结合 **RAG（检索增强生成）** 技术，打造一个**可解释、有依据、安全**的中医药智能助手。
 
-**核心亮点：**
-1.  **循证医学**：拒绝 AI 瞎编，每一条建议都能在数据库/图谱中找到来源。
-2.  **拟人化交互**：专属 AI 助理“小元”，原生支持 Markdown 高级排版渲染，具备高情商、防幻觉的多轮对话能力。
-3.  **GraphRAG 架构 (建设中)**：融合“向量检索”（语义理解）与“图谱检索”（精确逻辑），解决复杂推理问题。
-4.  **安全预警**：针对“十八反十九畏”及特殊人群（孕妇等）进行实时风控拦截。
+### ✨ 核心功能亮点
+1. **循证医学双库检索**：拒绝 AI 瞎编，每一条建议均从 MySQL 获取精准说明，从 Neo4j 获取严谨关联。
+2. **⚠️ 智能风控雷达**：内置“十八反/十九畏”检测引擎，若用户提问涉及配伍禁忌，系统将强制注入系统级红色警告。
+3. **⚡ SSE 流式输出**：全面支持 Server-Sent Events，AI 助理“小元”的回答逐字渲染，彻底消除等待焦虑。
+4. **拟人化多轮交互**：专属人设约束，原生支持 Markdown 高级排版（表格、代码、列表），具备高情商且防幻觉。
 
 ---
 
 ## 🛠 技术栈 (Tech Stack)
 
-* **前端展示**: `Vue 3` + `Vite` + 自研定制化 UI 组件 + `markdown-it` (高级渲染引擎)
-* **后端核心**: Python, `FastAPI` (高性能异步框架)
-* **数据库**:
-    * 关系型: `MySQL` (存储用户、药品字典、历史记录) -> **ORM: SQLAlchemy 2.0 Async**
-    * 图数据库: `Neo4j` (存储药物、成分、症状、禁忌及其关系) - *[待接入]*
-    * 向量数据库: `FAISS` / `ChromaDB` (存储说明书的语义向量) - *[待接入]*
-* **AI & LLM**:
-    * 模型: 阿里云通义千问 (Qwen-Turbo) / DeepSeek (通过 API 调用)
-    * 特性: 原生 Message 数组多轮对话、System Prompt 人设约束
+* **前端展示**: `Vue 3` + `Vite` + 原生 Fetch 流式解析 + `markdown-it` (高级渲染引擎)
+* **后端核心**: Python, `FastAPI` (高性能异步框架) + SSE (`StreamingResponse`)
+* **数据库架构**:
+    * 关系型底座: `MySQL` (存储用户、中药字典、多会话历史记录) -> **ORM: SQLAlchemy 2.0 Async**
+    * 图数据库底座: `Neo4j` (基于 Docker 容器化，存储药物与配伍禁忌复杂网络)
+* **AI & LLM**: 阿里云通义千问 (Qwen) API 接入
 
 ---
 
-## 🗺️ 开发路线图 (Roadmap)
+## 🚀 快速启动手册 (Quick Start)
 
-### Phase 1: 基础设施建设 (Infrastructure) 🚧
-- [x] **环境搭建**: Python 虚拟环境, Git 仓库初始化, Vue3 脚手架搭建.
-- [x] **关系型数据库配置**:
-    - [x] 配置 MySQL 连接 (Async Engine).
-    - [x] 封装 SQLAlchemy 自动建表与 `Session` 依赖.
-- [ ] **图数据库配置**: 配置 Neo4j Docker 容器.
-- [x] **项目骨架**: 确立前后端分离的 MVC 目录结构.
+本项目采用 **Docker (Neo4j)** + **本地原生服务 (MySQL/Python/Node)** 的混合部署模式。请严格按照以下步骤初始化环境。
 
-### Phase 2: 数据工程 (Data Engineering) 🧬
-- [x] **数据导入 (关系型)**: 成功录入 500+ 中药基础数据至 MySQL 字典表.
-- [ ] **数据清洗 (ETL)**: 编写 Python 脚本处理 5000 条 Excel 数据.
-- [ ] **图谱构建**:
-    - [ ] 设计图谱 Schema (Drug, Ingredient, Symptom, Contraindication).
-    - [ ] 编写脚本将数据批量导入 Neo4j.
-- [ ] **向量化**: 将“主治功能”文本转为 Embedding 存入向量库.
+### Step 1: 环境与配置准备
+1. 确保已安装 **Docker**, **Python 3.10+**, **Node.js 16+**。
+2. 确保本地 MySQL 正在运行，并新建一个名为 `tcm_rag` 的空数据库。
+3. 在 `backend` 目录下创建 `.env` 文件，写入以下配置：
 
-### Phase 3: 核心业务后端 (Core Backend) ⚙️
-- [x] **用户业务闭环**: 注册、登录鉴权 (JWT Token), 路由守卫拦截.
-- [x] **基础 RAG 检索**: 基于 SQL `LIKE` 与停用词 (Stop Words) 过滤的增强检索.
-- [x] **持久化记忆**: 历史问答记录双写保存与动态加载.
-- [ ] **图谱查询接口**: 开发 API，根据药名查询成分、根据症状反查药物.
-- [ ] **混合检索逻辑**: 实现 "先查图 -> 再查向量" 的检索策略.
+```env
+# 数据库配置 (本地 MySQL)
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_USER=root
+DB_PASSWORD=root
+DB_NAME=tcm_rag
 
-### Phase 4: AI 融合与 GraphRAG (The "Brain") 🧠
-- [x] **Prompt Engineering**: 成功打造“小元”专业且俏皮的专属人设，彻底根治大模型“瞎推荐”幻觉。
-- [x] **LLM 接入**: 封装 Qwen 接口，实现基于原生 Message 数组的无缝多轮对话。
-- [ ] **RAG 流程串联**: 用户提问 -> 意图识别 -> 生成 Cypher 查询 -> 获取图谱上下文 -> 生成回答.
-
-### Phase 5: 前端与比赛包装 (Polish) 🎨
-- [x] **Web 界面**: 使用 Vue3 搭建现代化左右分栏聊天界面与后台数据管理台。
-- [x] **高级渲染**: 封装 `MarkdownRenderer`，支持表格、代码、列表的极客风渲染。
-- [ ] **可视化**: 使用 ECharts/Neo4j Bloom 展示药物关联网络.
-- [ ] **文档与PPT**: 撰写设计文档、录制演示视频.
-
----
-
-## 📂 目录结构 (Directory Structure)
-
-```text
-TCM-GraphRAG-System/
-├── backend/               # FastAPI 后端服务端
-│   ├── app/
-│   │   ├── api/           # API 路由层 (auth.py, chat.py, drugs.py)
-│   │   ├── core/          # 核心安全与配置 (JWT, CORS, config.py)
-│   │   ├── db/            # 数据库连接与基类
-│   │   ├── models/        # SQLAlchemy 数据模型 (User, Drug, ChatHistory)
-│   │   ├── services/      # 外部服务集成 (llm.py)
-│   │   └── main.py        # 服务启动入口
-│   ├── .env               # 环境变量 (数据库密码, API_KEY)
-│   └── requirements.txt
-├── frontend/              # Vue 3 前端客户端
-│   ├── src/
-│   │   ├── components/    # 独立封装组件 (Button, Input, Table, MarkdownRenderer)
-│   │   ├── layout/        # 全局布局 (MainLayout 含侧边栏)
-│   │   ├── router/        # 路由配置与守卫
-│   │   ├── views/         # 页面视图 (Login, Chat, Admin)
-│   │   └── style.css      # 全局主题变量与样式
-│   └── package.json
-└── README.md              # 本文档
-
+# 安全与 AI 接口
+SECRET_KEY=tcm_rag_secret_key_AHUCM_20_CS1_PlumYu
+DASHSCOPE_API_KEY=sk-123456789abcdef123456789abcdef1234567890
 ```
-# 🚀 快速启动 (Quick Start)
-#### 后端 (Backend)
-``` bash
+
+### Step 2: 启动图谱数据库 (Docker)
+在项目根目录下（包含 docker-compose.yml 的位置），拉起 Neo4j 容器：
+
+```Bash
+docker-compose up -d
+```
+启动后，可访问 http://localhost:7474 (账号: neo4j, 密码: tcm_password_123) 查看图谱可视化界面。
+
+### Step 3: 数据初始化 (⚠️ 核心必做)
+必须按顺序执行以下两个脚本，将原始数据与风控规则注入双库，否则 AI 无法进行检索与拦截。
+
+```Bash
 cd backend
-# 激活你的虚拟环境 (如: conda activate tcm-rag)
-pip install -r requirements.txt
-python -m uvicorn app.main:app --reload
 ```
-#### 前端 (Frontend)
-```bash
+
+#### 1. 注入中药基础说明书数据至 MySQL
+```python
+python scripts/init_db_data.py
+```
+
+#### 2. 注入“十八反十九畏”等配伍禁忌风险关系至 Neo4j & MySQL
+
+```python
+python scripts/import_risk_data.py
+```
+### Step 4: 启动正式服务
+🐍 启动后端 (Backend)
+```Bash
+cd backend
+pip install -r requirements.txt
+python -m uvicorn app.main:app --reload --port 8000
+```
+🌐 启动前端 (Frontend)
+```Bash
 cd frontend
 npm install
 npm run dev
 ```
+启动成功后，浏览器访问 http://localhost:5173 即可体验。
+
+📂 目录结构 (Directory Structure)
+```Plaintext
+TCM-GraphRAG-System/
+├── backend/               # FastAPI 后端服务端
+│   ├── app/
+│   │   ├── api/           # API 路由层 (chat.py, data.py)
+│   │   ├── core/          # 核心安全与配置
+│   │   ├── db/            # MySQL & Neo4j 连接配置
+│   │   ├── models/        # 数据模型
+│   │   └── services/      # 核心服务 (llm.py, graph_service.py)
+│   ├── scripts/           # ⚠️ 初始化脚本存放目录
+│   └── .env               # 环境变量配置
+├── frontend/              # Vue 3 前端客户端
+│   ├── src/
+│   │   ├── api/           # 请求封装层 (chat.js, user.js)
+│   │   ├── components/    # 独立封装组件
+│   │   └── views/         # 页面视图 (ChatView, DataView)
+│   └── package.json
+└── docker-compose.yml     # Neo4j 容器编排文件
+```
+
+项目截图：
+<img width="2559" height="1245" alt="image" src="https://github.com/user-attachments/assets/9a3bb449-b9ab-417e-a75a-b5cb3281399f" />
+<img width="2559" height="1247" alt="image" src="https://github.com/user-attachments/assets/9f3afa52-d768-4ead-b257-0e1493933ab4" />
+<img width="2559" height="1248" alt="image" src="https://github.com/user-attachments/assets/b9cea24b-1a30-4b4e-8a1b-444f9adb6985" />

@@ -21,21 +21,21 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, shallowRef } from 'vue'
+import { ref, onMounted, shallowRef } from 'vue'
 import * as echarts from 'echarts'
-import axios from 'axios'
+import { graphApi } from '../api/graph' // ✅ 引入封装好的 API
 
 const searchKeyword = ref('六味地黄丸')
 const chartRef = ref(null)
 const chartInstance = shallowRef(null)
 
-// ✅ 调色盘：使用更高级、更柔和的莫兰迪色系
 const categories = [
-  { name: '中药', itemStyle: { color: '#3b82f6' } }, // 科技蓝
-  { name: '成分', itemStyle: { color: '#10b981' } }, // 森林绿
-  { name: '症状', itemStyle: { color: '#f59e0b' } }  // 琥珀黄
+  { name: '中药', itemStyle: { color: '#3b82f6' } }, 
+  { name: '成分', itemStyle: { color: '#10b981' } }, 
+  { name: '症状', itemStyle: { color: '#f59e0b' } }  
 ]
 
+// ✅ 这里的逻辑变得极其纯粹，只负责调接口和传数据
 const fetchGraphData = async () => {
   if (!searchKeyword.value) return
   try {
@@ -44,14 +44,17 @@ const fetchGraphData = async () => {
       textColor: '#64748b', 
       maskColor: 'rgba(255, 255, 255, 0.6)' 
     })
-    const token = localStorage.getItem('token')
-    const url = `/api/graph/graph/visualize?keyword=${searchKeyword.value}`
-    const res = await axios.get(url, { headers: { 'Authorization': `Bearer ${token}` } })
-    if (res.data.code === 200) {
-      renderGraph(res.data.data.nodes, res.data.data.links)
+    
+    // ✅ 使用封装好的 API，不再手动传 Token
+    const res = await graphApi.getVisualizeData(searchKeyword.value)
+    
+    // 注意：拦截器返回的是 response.data，所以这里根据你后端的结构来
+    // 如果后端返回的是 { code: 200, data: {...} }
+    if (res.code === 200) {
+      renderGraph(res.data.nodes, res.data.links)
     }
   } catch (error) {
-    console.error("检索失败:", error)
+    console.error("图谱加载失败")
   } finally {
     chartInstance.value?.hideLoading()
   }
@@ -66,7 +69,7 @@ const renderGraph = (nodes, links) => {
       label: { 
         show: true, 
         position: 'bottom', 
-        color: '#475569', // 深灰色标签
+        color: '#475569', 
         fontSize: 12,
         distance: 8 
       },
@@ -76,11 +79,7 @@ const renderGraph = (nodes, links) => {
 
   const formattedLinks = links.map(link => {
     let rel = link.value === 'CONTAINS' ? '包含成分' : (link.value === 'TREATS' ? '主治症状' : link.value)
-    return { 
-      ...link, 
-      value: rel, 
-      label: { show: false } 
-    }
+    return { ...link, value: rel, label: { show: false } }
   })
 
   const option = {
@@ -113,22 +112,9 @@ const renderGraph = (nodes, links) => {
       categories: categories,
       roam: true,
       draggable: true,
-      force: {
-        repulsion: 2000,
-        edgeLength: 150,
-        friction: 0.4,
-        containProp: true 
-      },
-      emphasis: {
-        focus: 'adjacency',
-        lineStyle: { width: 4 }
-      },
-      lineStyle: { 
-        color: '#cbd5e1', // 浅灰色连线
-        curveness: 0.1, 
-        opacity: 0.6, 
-        width: 1.5 
-      }
+      force: { repulsion: 2000, edgeLength: 150, friction: 0.4, containProp: true },
+      emphasis: { focus: 'adjacency', lineStyle: { width: 4 } },
+      lineStyle: { color: '#cbd5e1', curveness: 0.1, opacity: 0.6, width: 1.5 }
     }]
   }
   chartInstance.value.setOption(option)

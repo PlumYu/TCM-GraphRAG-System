@@ -23,9 +23,8 @@
 
 <script setup>
 import { ref } from 'vue'
-import axios from 'axios'
 import { useRouter } from 'vue-router'
-// ✅ 引用路径变了
+import { userApi } from '../api/user' // ✅ 引入用户 API
 import Input from '../components/Input.vue'
 import Button from '../components/Button.vue'
 
@@ -39,15 +38,22 @@ const handleLogin = async () => {
   
   loading.value = true
   try {
-    const res = await axios.post('/api/auth/login', {
+    // ✅ 使用封装好的 login 接口
+    const res = await userApi.login({
       username: username.value,
       password: password.value
     })
-    localStorage.setItem('token', res.data.access_token)
-    localStorage.setItem('username', res.data.username)
+    
+    // 这里的 res 已经是拦截器处理过的 res.data 了
+    localStorage.setItem('token', res.access_token)
+    localStorage.setItem('username', res.username)
+    
+    // 登录成功，直接起飞
     router.push('/')
   } catch (error) {
-    alert('登录失败: ' + (error.response?.data?.detail || '未知错误'))
+    // 🚨 注意：大部分通用报错已经在 request.js 拦截器里 alert 过了
+    // 如果这里需要特殊的业务逻辑处理，才写在 catch 里
+    console.error('登录流程异常', error)
   } finally {
     loading.value = false
   }

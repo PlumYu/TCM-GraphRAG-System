@@ -25,15 +25,14 @@
 
 <script setup>
 import { ref, reactive } from 'vue'
-import axios from 'axios'
 import { useRouter } from 'vue-router'
+import { userApi } from '../api/user' // ✅ 引入封装好的 API
 import Input from '../components/Input.vue'
 import Button from '../components/Button.vue'
 
 const router = useRouter()
 const loading = ref(false)
 
-// 这里用 reactive 管理表单更方便
 const form = reactive({
   username: '',
   email: '',
@@ -45,15 +44,17 @@ const handleRegister = async () => {
   
   loading.value = true
   try {
-    const res = await axios.post('/api/auth/register', form)
+    // ✅ 使用封装好的接口，自动处理 token 注入和 401
+    const res = await userApi.register(form)
     
-    // 注册成功后自动登录
-    localStorage.setItem('token', res.data.access_token)
-    localStorage.setItem('username', res.data.username)
+    // 注册成功逻辑：根据你后端返回的 access_token 自动登录
+    localStorage.setItem('token', res.access_token)
+    localStorage.setItem('username', res.username)
+    
     router.push('/')
-    
   } catch (error) {
-    alert('注册失败: ' + (error.response?.data?.detail || '未知错误'))
+    // 拦截器会自动处理大部分报错，这里只做调试记录
+    console.error('注册流程异常', error)
   } finally {
     loading.value = false
   }

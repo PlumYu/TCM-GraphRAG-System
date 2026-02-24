@@ -40,12 +40,9 @@ const router = useRouter()
 
 /**
  * ✅ 动态获取用户名
- * 优先取 localStorage，如果没取到，根据你刚才的 Home 页面逻辑
- * 咱们这里默认显示 PlumYu
  */
 const username = ref(localStorage.getItem('username') || 'PlumYu')
 
-// 页面挂载时再次确认，防止登录后没刷新导致不显示
 onMounted(() => {
   const storedName = localStorage.getItem('username')
   if (storedName) {
@@ -62,47 +59,127 @@ const handleLogout = () => {
 </script>
 
 <style scoped>
-/* 侧边栏背景颜色与你刚才喜欢的深色系完全同步 */
-.app-layout { display: flex; height: 100vh; width: 100vw; overflow: hidden; background-color: #0f172a; }
-
-.sidebar {
-  width: 240px; background-color: #0f172a; color: white;
-  display: flex; flex-direction: column;
-  border-right: 1px solid rgba(255, 255, 255, 0.05);
+/* ==========================================
+   🌿 全局布局：柔和浅色背景
+========================================== */
+.app-layout { 
+  display: flex; 
+  height: 100vh; 
+  width: 100vw; 
+  overflow: hidden; 
+  background-color: #f8fafc; /* 与聊天界面的底色完美融合 */
 }
 
-.brand { height: 60px; display: flex; align-items: center; padding: 0 20px; font-size: 18px; font-weight: bold; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+/* ==========================================
+   侧边栏：纯白底色 + 浅灰边框
+========================================== */
+.sidebar {
+  width: 240px; 
+  background-color: #ffffff; 
+  color: #1e293b;
+  display: flex; 
+  flex-direction: column;
+  border-right: 1px solid #e2e8f0;
+  box-shadow: 1px 0 5px rgba(0, 0, 0, 0.02); /* 微微的立体感 */
+}
+
+.brand { 
+  height: 65px; /* 与右侧 Header 高度对齐 */
+  display: flex; 
+  align-items: center; 
+  padding: 0 20px; 
+  font-size: 18px; 
+  font-weight: 600; 
+  border-bottom: 1px solid #e2e8f0; 
+}
 .brand .logo { margin-right: 10px; }
 
+/* ==========================================
+   导航菜单：舒适的悬浮态与激活态
+========================================== */
 .nav-menu { flex: 1; padding: 20px 10px; }
-.nav-item {
-  display: block; padding: 12px 16px; margin-bottom: 4px;
-  border-radius: 8px; color: #94a3b8; text-decoration: none;
-  font-size: 14px; transition: all 0.2s;
-}
-.nav-item:hover:not(.disabled) { background-color: rgba(255, 255, 255, 0.05); color: white; }
-.nav-item.active { background-color: #3b82f6; color: white; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3); }
-.nav-item.disabled { opacity: 0.3; cursor: not-allowed; }
 
-/* ✅ 修正后的用户区域样式 */
+.nav-item {
+  display: block; 
+  padding: 12px 16px; 
+  margin-bottom: 4px;
+  border-radius: 8px; 
+  color: #64748b; /* 默认使用低调的灰蓝色 */
+  text-decoration: none;
+  font-size: 14px; 
+  font-weight: 500;
+  transition: all 0.2s;
+}
+
+.nav-item:hover:not(.disabled) { 
+  background-color: #f1f5f9; 
+  color: #0f172a; 
+}
+
+.nav-item.active { 
+  background-color: #3b82f6; 
+  color: white; 
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.25); 
+}
+
+.nav-item.disabled { 
+  opacity: 0.4; 
+  cursor: not-allowed; 
+}
+
+/* ==========================================
+   用户区域：清爽的头像与文字
+========================================== */
 .user-area {
   padding: 15px; 
-  background: rgba(255, 255, 255, 0.03); 
+  background: #ffffff; 
   display: flex; 
   align-items: center; 
   gap: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  border-top: 1px solid #e2e8f0;
 }
-.avatar { 
-  width: 32px; height: 32px; background: #1e293b; border-radius: 50%; 
-  display: flex; align-items: center; justify-content: center; 
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-.username { 
-  flex: 1; font-size: 14px; color: #cbd5e1; 
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.logout-btn { background: none; border: none; color: #f87171; cursor: pointer; font-size: 18px; }
 
-.main-container { flex: 1; overflow-y: auto; background-color: #0f172a; }
+.avatar { 
+  width: 32px; 
+  height: 32px; 
+  background: #f8fafc; 
+  border-radius: 50%; 
+  display: flex; 
+  align-items: center; 
+  justify-content: center; 
+  border: 1px solid #e2e8f0;
+  font-size: 14px;
+}
+
+.username { 
+  flex: 1; 
+  font-size: 14px; 
+  color: #334155; 
+  font-weight: 600;
+  overflow: hidden; 
+  text-overflow: ellipsis; 
+  white-space: nowrap;
+}
+
+.logout-btn { 
+  background: none; 
+  border: none; 
+  color: #ef4444; 
+  cursor: pointer; 
+  font-size: 18px; 
+  transition: transform 0.2s;
+}
+
+.logout-btn:hover {
+  transform: scale(1.1);
+}
+
+/* ==========================================
+   右侧主容器
+========================================== */
+.main-container { 
+  flex: 1; 
+  overflow-y: auto; 
+  background-color: #f8fafc; 
+}
 </style>

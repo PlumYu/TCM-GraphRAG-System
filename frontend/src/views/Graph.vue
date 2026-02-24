@@ -1,7 +1,7 @@
 <template>
   <div class="graph-container">
     <div class="header-area">
-      <h2>🕸️ 本草·循证 - 知识图谱星空</h2>
+      <h2>🕸️ 本草·循证 - 知识图谱探索</h2>
       <div class="search-box">
         <input 
           type="text" 
@@ -29,16 +29,21 @@ const searchKeyword = ref('六味地黄丸')
 const chartRef = ref(null)
 const chartInstance = shallowRef(null)
 
+// ✅ 调色盘：使用更高级、更柔和的莫兰迪色系
 const categories = [
-  { name: '中药', itemStyle: { color: '#ff7875' } },
-  { name: '成分', itemStyle: { color: '#69c0ff' } },
-  { name: '症状', itemStyle: { color: '#95de64' } }
+  { name: '中药', itemStyle: { color: '#3b82f6' } }, // 科技蓝
+  { name: '成分', itemStyle: { color: '#10b981' } }, // 森林绿
+  { name: '症状', itemStyle: { color: '#f59e0b' } }  // 琥珀黄
 ]
 
 const fetchGraphData = async () => {
   if (!searchKeyword.value) return
   try {
-    chartInstance.value?.showLoading({ color: '#69c0ff', textColor: '#fff', maskColor: 'rgba(0, 0, 0, 0.1)' })
+    chartInstance.value?.showLoading({ 
+      color: '#3b82f6', 
+      textColor: '#64748b', 
+      maskColor: 'rgba(255, 255, 255, 0.6)' 
+    })
     const token = localStorage.getItem('token')
     const url = `/api/graph/graph/visualize?keyword=${searchKeyword.value}`
     const res = await axios.get(url, { headers: { 'Authorization': `Bearer ${token}` } })
@@ -57,30 +62,48 @@ const renderGraph = (nodes, links) => {
     let cat = node.category === 'Drug' ? '中药' : (node.category === 'Ingredient' ? '成分' : '症状')
     return {
       ...node,
-      symbolSize: node.category === 'Drug' ? 60 : 32,
-      label: { show: true, position: 'right', color: '#fff', distance: 10 },
+      symbolSize: node.category === 'Drug' ? 55 : 30,
+      label: { 
+        show: true, 
+        position: 'bottom', 
+        color: '#475569', // 深灰色标签
+        fontSize: 12,
+        distance: 8 
+      },
       category: categories.findIndex(c => c.name === cat)
     }
   })
 
   const formattedLinks = links.map(link => {
     let rel = link.value === 'CONTAINS' ? '包含成分' : (link.value === 'TREATS' ? '主治症状' : link.value)
-    return { ...link, value: rel, label: { show: false } }
+    return { 
+      ...link, 
+      value: rel, 
+      label: { show: false } 
+    }
   })
 
   const option = {
     tooltip: {
       trigger: 'item',
-      backgroundColor: 'rgba(15, 23, 42, 0.9)',
-      borderColor: '#3b82f6',
-      textStyle: { color: '#fff' },
+      backgroundColor: 'rgba(255, 255, 255, 0.95)',
+      borderColor: '#e2e8f0',
+      borderWidth: 1,
+      padding: [10, 15],
+      textStyle: { color: '#1e293b', fontSize: 13 },
+      extraCssText: 'box-shadow: 0 4px 12px rgba(0,0,0,0.1);',
       formatter: (p) => {
         if (p.dataType === 'edge') {
-          // ✅ 修正逻辑：[源节点] -> [关系] -> [目标节点]
-          return `<b>${p.data.source}</b> <span style="color:#69c0ff">${p.data.value}</span> <b>${p.data.target}</b>`;
+          return `<div style="color:#64748b; font-size:12px">关系：</div><b>${p.data.source}</b> <span style="color:#3b82f6;margin:0 4px;">${p.data.value}</span> <b>${p.data.target}</b>`;
         }
-        return `${categories[p.data.category].name}: <b>${p.name}</b>`;
+        return `<div style="color:#64748b; font-size:12px">节点类型：${categories[p.data.category].name}</div><b>${p.name}</b>`;
       }
+    },
+    legend: {
+      show: true,
+      data: categories.map(c => c.name),
+      bottom: 20,
+      textStyle: { color: '#64748b' }
     },
     series: [{
       type: 'graph',
@@ -89,25 +112,23 @@ const renderGraph = (nodes, links) => {
       links: formattedLinks,
       categories: categories,
       roam: true,
+      draggable: true,
       force: {
-        repulsion: 2500,
-        edgeLength: 180,
-        friction: 0.6,
-        containProp: true // ✅ 强制限制节点不飞出边框
+        repulsion: 2000,
+        edgeLength: 150,
+        friction: 0.4,
+        containProp: true 
       },
       emphasis: {
         focus: 'adjacency',
-        edgeLabel: {
-          show: true,
-          // ✅ 修正连线文字显示顺序
-          formatter: (p) => `${p.data.source} ${p.data.value} ${p.data.target}`,
-          color: '#69c0ff',
-          backgroundColor: 'rgba(0,0,0,0.8)',
-          padding: [4, 8],
-          borderRadius: 4
-        }
+        lineStyle: { width: 4 }
       },
-      lineStyle: { color: 'source', curveness: 0.25, opacity: 0.3, width: 2 }
+      lineStyle: { 
+        color: '#cbd5e1', // 浅灰色连线
+        curveness: 0.1, 
+        opacity: 0.6, 
+        width: 1.5 
+      }
     }]
   }
   chartInstance.value.setOption(option)
@@ -121,39 +142,82 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* ==========================================
+   🌿 柔和浅色背景排版
+========================================== */
 .graph-container {
   height: 100vh;
   display: flex;
   flex-direction: column;
   padding: 25px;
-  background: linear-gradient(135deg, #141e30 0%, #243b55 100%);
+  background-color: #f8fafc; /* 统一底色 */
   box-sizing: border-box;
 }
-.header-area h2 { color: #fff; text-align: center; font-weight: 300; letter-spacing: 1px; }
-.search-box { display: flex; justify-content: center; gap: 12px; margin: 20px 0; }
-.custom-input { 
-  width: 320px; padding: 12px 20px; 
-  background: rgba(255,255,255,0.1); 
-  border: 1px solid rgba(255,255,255,0.2); 
-  color: #fff; border-radius: 25px; outline: none; 
-}
-.custom-button { 
-  padding: 10px 25px; background: #42b983; color: white; 
-  border-radius: 25px; border: none; cursor: pointer; transition: 0.3s;
-}
-.custom-button:hover { background: #36a372; transform: scale(1.05); }
 
-/* ✅ 增强后的卡片阴影 */
+.header-area h2 { 
+  color: #1e293b; 
+  text-align: center; 
+  font-weight: 600; 
+  letter-spacing: 0.5px; 
+  margin-top: 10px;
+}
+
+.search-box { 
+  display: flex; 
+  justify-content: center; 
+  gap: 12px; 
+  margin: 25px 0; 
+}
+
+/* 输入框改为 Slate 风格 */
+.custom-input { 
+  width: 350px; 
+  padding: 12px 24px; 
+  background: #ffffff; 
+  border: 1px solid #cbd5e1; 
+  color: #1e293b; 
+  border-radius: 25px; 
+  outline: none; 
+  box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+  transition: all 0.3s;
+}
+
+.custom-input:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
+}
+
+.custom-button { 
+  padding: 10px 30px; 
+  background: #3b82f6; 
+  color: white; 
+  border-radius: 25px; 
+  border: none; 
+  cursor: pointer; 
+  font-weight: 600;
+  transition: all 0.3s;
+}
+
+.custom-button:hover { 
+  background: #2563eb; 
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
+}
+
+/* ==========================================
+   📉 图谱区域：实体白面板 + 细腻阴影
+========================================== */
 .chart-wrapper {
   flex: 1;
-  background: rgba(255, 255, 255, 0.02);
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 
-    0 15px 35px rgba(0, 0, 0, 0.5), 
-    0 0 15px rgba(59, 130, 246, 0.2) inset; /* 内发光 */
+  background: #ffffff;
+  border-radius: 24px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05);
   overflow: hidden;
   display: flex;
 }
-.echarts-canvas { flex: 1; }
+
+.echarts-canvas { 
+  flex: 1; 
+}
 </style>

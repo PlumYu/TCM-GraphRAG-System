@@ -7,21 +7,27 @@
 
     <div class="cards-grid">
       <div class="card interactive" @click="$router.push('/chat')">
-        <div class="icon">🤖</div>
+        <div class="icon-wrapper">
+          <span class="icon">🤖</span>
+        </div>
         <h3>AI 问答助手</h3>
         <p>基于 RAG 技术，精准回答中医药相关问题。</p>
         <span class="link">立即开始 &rarr;</span>
       </div>
 
       <div class="card interactive" @click="$router.push('/graph')">
-        <div class="icon">🕸️</div>
+        <div class="icon-wrapper">
+          <span class="icon">🕸️</span>
+        </div>
         <h3>知识图谱</h3>
         <p>可视化展示中药、成分、功效的关联。</p>
         <span class="link">立即探索 &rarr;</span>
       </div>
 
       <div class="card">
-        <div class="icon">📚</div>
+        <div class="icon-wrapper disabled-icon">
+          <span class="icon">📚</span>
+        </div>
         <h3>数据管理 <span class="badge">开发中</span></h3>
         <p>录入和维护中药数据库（敬请期待）。</p>
       </div>
@@ -32,14 +38,8 @@
 <script setup>
 import { ref, computed } from 'vue'
 
-/**
- * 用户名逻辑
- */
 const username = ref(localStorage.getItem('username') || 'PlumYu')
 
-/**
- * 动态时间判断：根据系统当前小时切换问候语
- */
 const greeting = computed(() => {
   const hour = new Date().getHours()
   if (hour >= 5 && hour < 12) return '🌅 早安'
@@ -51,94 +51,117 @@ const greeting = computed(() => {
 </script>
 
 <style scoped>
+/* ==========================================
+   🌿 首页全局排版
+========================================== */
 .home-page { 
-  padding: 60px 40px; 
+  padding: 60px 50px; 
   max-width: 1200px; 
   margin: 0 auto; 
 }
 
-.welcome-section { margin-bottom: 50px; }
+.welcome-section { 
+  margin-bottom: 50px; 
+}
 
+/* 标题改成深蓝色，副标题改成板岩灰 */
 h1 { 
   margin: 0 0 12px 0; 
-  color: #ffffff; 
+  color: #1e293b; 
   font-size: 2.5rem;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: -0.5px;
 }
 
-p { 
-  color: #94a3b8; 
-  font-size: 1.1rem;
+.welcome-section p { 
+  color: #64748b; 
+  font-size: 1.15rem;
 }
 
+/* ==========================================
+   💳 卡片网格布局
+========================================== */
 .cards-grid { 
   display: grid; 
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); 
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); 
   gap: 30px; 
 }
 
-/* ✅ 核心修改：增加卡片对比度和阴影，防止与背景混淆 */
+/* ✅ 核心修正：纯白实体卡片 + 柔和基础阴影 */
 .card {
-  background: rgba(255, 255, 255, 0.05); /* 稍微加深一点透明度 */
-  padding: 32px; 
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.1); /* 显眼的边框 */
-  transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+  background: #ffffff; 
+  padding: 35px; 
+  border-radius: 24px;
+  border: 1px solid #e2e8f0; 
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative; 
-  overflow: hidden;
-  backdrop-filter: blur(12px); /* 磨砂玻璃感 */
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
 }
 
-/* ✅ 悬浮增强：增加蓝色外发光阴影 */
+/* ✅ 悬浮增强：卡片上浮 + 蓝框高亮 + 深度阴影 */
 .card.interactive:hover {
-  transform: translateY(-8px);
-  /* 解决看不清卡片边界的核心：深色背景下的发光阴影 */
-  box-shadow: 
-    0 20px 40px rgba(0, 0, 0, 0.4), 
-    0 0 20px rgba(59, 130, 246, 0.3); 
-  border-color: rgba(59, 130, 246, 0.5);
-  background: rgba(255, 255, 255, 0.08);
+  transform: translateY(-6px);
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  border-color: #3b82f6;
   cursor: pointer;
 }
 
-.icon { font-size: 40px; margin-bottom: 24px; }
+/* 🎨 图标增加底座，更加立体 */
+.icon-wrapper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  background: #eff6ff; /* 极浅的蓝色底座 */
+  border-radius: 16px;
+  margin-bottom: 24px;
+}
+.icon-wrapper.disabled-icon {
+  background: #f1f5f9; /* 置灰卡片的图标底座 */
+}
+.icon { font-size: 32px; }
 
 h3 { 
   margin: 0 0 12px 0; 
-  font-size: 20px; 
-  color: #ffffff; 
+  font-size: 22px; 
+  color: #0f172a; 
   display: flex; 
   align-items: center; 
-  gap: 10px;
+  gap: 12px;
+  font-weight: 600;
 }
 
-/* “开发中”标签样式 */
+/* “开发中”标签样式：适应浅色主题 */
 .badge { 
-  font-size: 11px; 
-  background: rgba(255, 255, 255, 0.1); 
-  color: #94a3b8; 
-  padding: 2px 8px; 
-  border-radius: 4px; 
-  font-weight: normal;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 12px; 
+  background: #f1f5f9; 
+  color: #64748b; 
+  padding: 4px 10px; 
+  border-radius: 6px; 
+  font-weight: 500;
+  border: 1px solid #e2e8f0;
 }
 
 .card p { 
-  color: #94a3b8; 
+  color: #475569; 
   line-height: 1.6;
-  font-size: 14px;
+  font-size: 15px;
+  margin: 0;
 }
 
+/* 跳转链接 */
 .link { 
   display: inline-block; 
   margin-top: 24px; 
   color: #3b82f6; 
   font-weight: 600; 
   font-size: 15px; 
+  transition: color 0.2s;
 }
 
 .card.interactive:hover .link {
-  color: #60a5fa;
-  text-decoration: underline;
+  color: #2563eb;
+  /* 去掉下划线，直接靠颜色加深提供反馈 */
 }
 </style>

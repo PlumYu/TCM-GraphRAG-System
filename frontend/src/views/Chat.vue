@@ -92,9 +92,16 @@ const switchSession = async (sessionId) => {
   if (currentSessionId.value === sessionId) return
   currentSessionId.value = sessionId
   chatHistory.value = [] 
+  
   try {
+    // 1. 获取数据
     const res = await chatApi.getHistory(sessionId)
-    chatHistory.value = res // 因为拦截器返回了 res.data，所以这里直接用
+    
+    // 2. 🚨 重点来了：如果后端给你的是“新 -> 旧”
+    // 我们在渲染前，手动把它反转成“旧 -> 新”
+    chatHistory.value = res.reverse() 
+    
+    // 3. 渲染完成后滚动到底部
     scrollToBottom()
   } catch (error) {
     console.warn("历史记录拉取失败")

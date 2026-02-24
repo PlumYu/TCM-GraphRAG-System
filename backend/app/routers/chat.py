@@ -164,11 +164,13 @@ async def get_chat_history(
     stmt = select(ChatHistory).where(
         ChatHistory.user_id == current_user.id,
         ChatHistory.session_id == session_id
-    ).order_by(ChatHistory.created_at.desc()).limit(limit)
+    ).order_by(ChatHistory.created_at.desc(), ChatHistory.id.desc()).limit(limit)
     
     result = await db.execute(stmt)
     records = list(result.scalars().all())
-    records.reverse()
+    
+    # ✅ 执行反转：变成从旧到新的【正确对话流】
+    records.reverse() 
     
     return [{"role": r.role, "content": r.content} for r in records]
 

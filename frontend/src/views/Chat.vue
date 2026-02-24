@@ -91,17 +91,16 @@ const createNewSession = () => {
 const switchSession = async (sessionId) => {
   if (currentSessionId.value === sessionId) return
   currentSessionId.value = sessionId
-  chatHistory.value = [] 
+  chatHistory.value = [] // 切换时先清空，防止看到上个对话的残影
   
   try {
-    // 1. 获取数据
+    // ✅ 直接获取后端已经反转好的正确顺序数据
     const res = await chatApi.getHistory(sessionId)
     
-    // 2. 🚨 重点来了：如果后端给你的是“新 -> 旧”
-    // 我们在渲染前，手动把它反转成“旧 -> 新”
-    chatHistory.value = res.reverse() 
+    // 🚨 检查这里！千万不要写成 res.reverse()
+    // 直接赋值即可，因为后端已经帮你转过了
+    chatHistory.value = res 
     
-    // 3. 渲染完成后滚动到底部
     scrollToBottom()
   } catch (error) {
     console.warn("历史记录拉取失败")

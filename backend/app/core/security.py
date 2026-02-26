@@ -22,7 +22,7 @@ def create_access_token(subject: Union[str, Any], expires_delta: timedelta = Non
         expire = datetime.utcnow() + expires_delta
     else:
         # 如果没传过期时间，默认 30 分钟过期
-        expire = datetime.utcnow() + timedelta(minutes=30)
+        expire = datetime.utcnow() + timedelta(hours=24)
     
     # 构造要把哪些信息塞进 Token 里
     to_encode = {"exp": expire, "sub": str(subject)}

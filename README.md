@@ -1,4 +1,4 @@
-# 🌿 TCM-GraphRAG-System (本草·循证 / SageNet)
+# 🌿 TCM-GraphRAG-System (本草·循证)
 
 > **基于 GraphRAG 的中医药可解释性智能诊疗系统**
 >

@@ -1,5 +1,5 @@
 # backend/app/routers/chat.py
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, or_
 from fastapi.responses import StreamingResponse
@@ -29,6 +29,7 @@ STOP_WORDS = {
 
 @router.post("/chat/stream")
 async def chat_stream(
+    request: Request, # 🚨 核心 1: 引入 request 监听前端断连
     question: str, 
     session_id: str = "default",
     db: AsyncSession = Depends(get_db),
@@ -46,7 +47,20 @@ async def chat_stream(
         content=question
     )
     db.add(user_msg)
+
+    # 🚨 核心 2: 提前给 AI 占个位置，立刻提交！
+    ai_msg = ChatHistory(
+        user_id=current_user.id, 
+        session_id=session_id, 
+        role="ai", 
+        content="正在思考..." # 占位符
+    )
+    db.add(ai_msg)
+
     await db.commit()
+
+    await db.refresh(ai_msg)
+    ai_msg_id = ai_msg.id # 记住这个占位符的 ID
 
     # --- 2. 智能检索与风控逻辑 (完全保留你原有的代码) ---
     cut_words = list(jieba.cut(question))
@@ -112,28 +126,39 @@ async def chat_stream(
     # --- 4. 流式响应生成器 ---
     async def event_generator():
         full_answer = ""
+        raw_answer = "" # 🚨 提前在最外面定义一下，防止报错
         
-        # 🚨 注意：这里暂时调用你现有的非流式函数获取完整回答
-        # 为了演示流式效果，我们手动切分字符串输出
-        # 如果你后续把 call_qwen_multi_turn 改成支持 generator，这里直接 for 循环即可
-        raw_answer = call_qwen_multi_turn(messages)
-        
-        # 模拟流式吐字
-        for char in raw_answer:
-            full_answer += char
-            yield f"data: {json.dumps({'delta': char})}\n\n"
-            await asyncio.sleep(0.01) # 10ms 吐一个字，很快很丝滑
-        
-        # 存入 AI 回答
-        ai_msg = ChatHistory(
-            user_id=current_user.id, 
-            session_id=session_id, 
-            role="ai", 
-            content=full_answer
-        )
-        db.add(ai_msg)
-        await db.commit()
-        yield "data: [DONE]\n\n"
+        try:
+            # 你现有的获取完整回答的代码
+            raw_answer = call_qwen_multi_turn(messages)
+            
+            # 模拟流式吐字
+            for char in raw_answer:
+                # 🚨 如果用户切走，只停止向前端发送（节省带宽），但全量内容咱们已经有了！
+                if await request.is_disconnected():
+                    print(f"用户切走，停止流式推送，但后台将保存完整回答。Session: {session_id}")
+                    break
+                    
+                full_answer += char
+                yield f"data: {json.dumps({'delta': char})}\n\n"
+                await asyncio.sleep(0.01) 
+            
+            yield "data: [DONE]\n\n"
+            
+        except asyncio.CancelledError:
+            print("流式传输被意外中断")
+            
+        finally:
+            # 🚨 核心改动：既然咱们有 raw_answer，就直接存完整的！
+            # 如果 raw_answer 为空（比如大模型接口挂了），再退回到 full_answer 或报错提示
+            final_content = raw_answer if raw_answer else (full_answer if full_answer else "❌ 生成失败")
+            
+            await db.execute(
+                update(ChatHistory)
+                .where(ChatHistory.id == ai_msg_id)
+                .values(content=final_content)
+            )
+            await db.commit()
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 

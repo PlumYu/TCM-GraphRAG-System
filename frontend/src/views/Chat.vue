@@ -42,8 +42,7 @@
             <div v-else>{{ msg.content }}</div>
           </div>
         </div>
-        
-        </div>
+      </div>
 
       <div class="input-area">
         <div class="input-wrapper">
@@ -73,13 +72,12 @@ const messagesRef = ref(null)
 const sessions = ref([])
 const currentSessionId = ref('')
 
-// 自动滚动到底部
 const scrollToBottom = () => { 
   nextTick(() => { 
     if (messagesRef.value) {
       messagesRef.value.scrollTo({
         top: messagesRef.value.scrollHeight,
-        behavior: 'smooth' // 平滑滚动
+        behavior: 'smooth' 
       })
     }
   }) 
@@ -94,7 +92,6 @@ const createNewSession = () => {
   sessions.value.unshift({ id: newId, title: '新对话...' })
 }
 
-// 切换会话
 const switchSession = async (sessionId) => {
   if (currentSessionId.value === sessionId) return
   currentSessionId.value = sessionId
@@ -109,15 +106,12 @@ const switchSession = async (sessionId) => {
   }
 }
 
-// ✅ 发送消息（流式渲染版）
 const sendMessage = async () => {
   if (!userInput.value.trim()) return
   const question = userInput.value
   
-  // 1. 推入用户消息
   chatHistory.value.push({ role: 'user', content: question })
   
-  // 2. ✅ 核心修正：推入带“仪式感”提示的 AI 占位气泡
   const aiMsgIndex = chatHistory.value.push({ 
     role: 'ai', 
     content: '✨ 小元正在翻阅医书...' 
@@ -130,7 +124,6 @@ const sendMessage = async () => {
   try {
     const token = localStorage.getItem('token')
     
-    // 开启流式通道 (注意：根据你的后端路由决定是 /api/chat/stream 还是 /api/chat/chat/stream)
     const response = await fetch(`/api/chat/chat/stream?question=${encodeURIComponent(question)}&session_id=${currentSessionId.value}`, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token}` }
@@ -140,8 +133,6 @@ const sendMessage = async () => {
 
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
-    
-    // 标记位：收到第一个字符时清空提示语
     let isFirstChunk = true
 
     while (true) {
@@ -159,13 +150,11 @@ const sendMessage = async () => {
           try {
             const parsed = JSON.parse(content)
             
-            // ✅ 收到第一个字符时，清空“翻阅医书”提示
             if (isFirstChunk) {
               chatHistory.value[aiMsgIndex].content = ''
               isFirstChunk = false
             }
             
-            // 逐字追加流式数据
             chatHistory.value[aiMsgIndex].content += parsed.delta
             scrollToBottom()
           } catch (e) {
@@ -198,7 +187,6 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-/* 样式保留你的 Slate 浅色风格 */
 .chat-layout { display: flex; height: 100vh; width: 100%; background-color: #ffffff; overflow: hidden; }
 .session-sidebar { width: 260px; background-color: #f8fafc; border-right: 1px solid #e2e8f0; display: flex; flex-direction: column; }
 .new-chat-btn-wrapper { padding: 20px 16px; }
@@ -218,13 +206,41 @@ onMounted(async () => {
 .empty-state { margin: auto; text-align: center; color: #64748b; transform: translateY(-20px); }
 .empty-icon { font-size: 48px; margin-bottom: 16px; }
 .empty-state h2 { color: #1e293b; margin-bottom: 12px; font-weight: 600;}
-.message { display: flex; max-width: 85%; gap: 16px; align-items: flex-start; margin: 0 auto; width: 100%; max-width: 800px; }
-.message.user { align-self: center; flex-direction: row-reverse; }
+
+/* 🚨 修改点 1：消息容器的布局控制 */
+.message { 
+  display: flex; 
+  gap: 16px; 
+  align-items: flex-start; /* 确保头像和文字气泡顶部对齐 */
+  margin: 0 auto; 
+  width: 100%; 
+  max-width: 800px; 
+}
+.message.user { 
+  flex-direction: row-reverse; /* 用户消息靠右对齐 */
+}
+
 .avatar { font-size: 20px; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; background: #f8fafc; border-radius: 50%; flex-shrink: 0; border: 1px solid #e2e8f0; }
-.shadow-bubble { padding: 12px 18px; border-radius: 12px; font-size: 15px; line-height: 1.6; }
-.message.user .content { background: #3b82f6; color: #ffffff; border-top-right-radius: 4px; }
-.message.ai .content { background: #f8fafc; border: 1px solid #e2e8f0; color: #334155; border-top-left-radius: 4px; }
-:deep(.message.ai .content p) { color: #334155 !important; }
+
+/* 🚨 修改点 2：控制气泡的宽高与断行 */
+.shadow-bubble { 
+  padding: 12px 18px; 
+  border-radius: 12px; 
+  font-size: 15px; 
+  line-height: 1.6; 
+  max-width: 80%; /* 防止气泡过长撑破外框 */
+  word-break: break-word; /* 核心：防止长文本/英文冲出气泡边界 */
+}
+
+/* 气泡小角样式优化 */
+.message.user .content { background: #3b82f6; color: #ffffff; border-top-right-radius: 2px; }
+.message.ai .content { background: #f8fafc; border: 1px solid #e2e8f0; color: #334155; border-top-left-radius: 2px; overflow-x: auto; }
+
+/* 🚨 修改点 3：强杀 Markdown 的默认边距（解决文字在头像下面的 Bug） */
+:deep(.message.ai .content > *:first-child) { margin-top: 0 !important; }
+:deep(.message.ai .content > *:last-child) { margin-bottom: 0 !important; }
+:deep(.message.ai .content p) { color: #334155 !important; margin-bottom: 8px; }
+
 .input-area { position: absolute; bottom: 0; left: 0; width: 100%; padding: 24px 0 32px 0; background: linear-gradient(180deg, rgba(255,255,255,0) 0%, #ffffff 30%); display: flex; justify-content: center; }
 .input-wrapper { width: 100%; max-width: 800px; display: flex; gap: 12px; padding: 0 24px; }
 input { flex: 1; background: #ffffff; border: 1px solid #e2e8f0; padding: 16px 20px; color: #1e293b; border-radius: 16px; outline: none; font-size: 15px; box-shadow: 0 4px 20px rgba(0,0,0,0.06); transition: all 0.3s; }

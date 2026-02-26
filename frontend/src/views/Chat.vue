@@ -36,7 +36,10 @@
         </div>
 
         <div v-for="(msg, index) in chatHistory" :key="index" :class="['message', msg.role]">
-          <div class="avatar">{{ msg.role === 'user' ? '🙂' : '🤖' }}</div>
+          <div class="avatar">
+          <span v-if="msg.role === 'user'" style="font-size: 20px;">🙂</span>
+          <img v-else :src="aiAvatar" alt="小元" class="ai-avatar-img" />
+        </div>
           <div class="content shadow-bubble">
             <MarkdownRenderer v-if="msg.role === 'ai'" :content="msg.content" />
             <div v-else>{{ msg.content }}</div>
@@ -63,6 +66,7 @@
 import { ref, onMounted, nextTick } from 'vue'
 import { chatApi } from '../api/chat' 
 import MarkdownRenderer from '../components/MarkdownRenderer.vue'
+import aiAvatar from '../assets/xiaoyuan.svg'
 
 const username = ref(localStorage.getItem('username') || 'PlumYu')
 const userInput = ref('')
@@ -220,8 +224,27 @@ onMounted(async () => {
   flex-direction: row-reverse; /* 用户消息靠右对齐 */
 }
 
-.avatar { font-size: 20px; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; background: #f8fafc; border-radius: 50%; flex-shrink: 0; border: 1px solid #e2e8f0; }
+.avatar { 
+  font-size: 20px; 
+  width: 36px; 
+  height: 36px; 
+  display: flex; 
+  align-items: center; 
+  justify-content: center; 
+  background: #f8fafc; 
+  border-radius: 50%; /* 圆形裁切 */
+  flex-shrink: 0; 
+  border: 1px solid #e2e8f0; 
+  overflow: hidden; /* 👇 这句最关键，超出的角会被切掉，变成完美的圆头像 */
+}
 
+/* 👇 新增控制 SVG 图片的样式 */
+.ai-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover; /* 保证图片不变形铺满 */
+  image-rendering: pixelated; /* 💡 极客小妙招：这能让像素画放大缩小时保持边缘硬朗，不发虚 */
+}
 /* 🚨 修改点 2：控制气泡的宽高与断行 */
 .shadow-bubble { 
   padding: 12px 18px; 

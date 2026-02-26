@@ -68,6 +68,9 @@ import { chatApi } from '../api/chat'
 import MarkdownRenderer from '../components/MarkdownRenderer.vue'
 import aiAvatar from '../assets/xiaoyuan.svg'
 
+// 🚨 1. 新增全局变量，用于存储当前的请求控制器
+let currentAbortController = null
+
 const username = ref(localStorage.getItem('username') || 'PlumYu')
 const userInput = ref('')
 const chatHistory = ref([])
@@ -98,6 +101,13 @@ const createNewSession = () => {
 
 const switchSession = async (sessionId) => {
   if (currentSessionId.value === sessionId) return
+
+  // 🚨 2. 核心拦截：如果上一个流式请求还没结束，立刻发送中止信号！
+  if (currentAbortController) {
+    currentAbortController.abort()
+    currentAbortController = null
+  }
+
   currentSessionId.value = sessionId
   chatHistory.value = [] 
   
@@ -125,12 +135,18 @@ const sendMessage = async () => {
   loading.value = true
   scrollToBottom()
 
+  // 🚨 3. 每次发请求前，实例化一个新的 AbortController
+  currentAbortController = new AbortController()
+
+
   try {
     const token = localStorage.getItem('token')
     
+    // 🚨 4. 把控制器的 signal 传入 fetch 的配置项中
     const response = await fetch(`/api/chat/chat/stream?question=${encodeURIComponent(question)}&session_id=${currentSessionId.value}`, {
       method: 'POST',
-      headers: { 'Authorization': `Bearer ${token}` }
+      headers: { 'Authorization': `Bearer ${token}` },
+      signal: currentAbortController.signal 
     })
 
     if (!response.ok) throw new Error('网络响应异常')
@@ -168,9 +184,15 @@ const sendMessage = async () => {
       }
     }
   } catch (error) {
-    chatHistory.value[aiMsgIndex].content = '❌ 系统开小差了，请检查后端服务。'
+    // 🚨 5. 优雅处理异常：区别是主动掐断还是真报错，如果是掐断就不显示报错信息
+    if (error.name === 'AbortError') {
+      console.log('🔄 前端流式输出已被主动中断（因为用户切换了会话）')
+    } else {
+      chatHistory.value[aiMsgIndex].content = '❌ 系统开小差了，请检查后端服务。'
+    }
   } finally {
     loading.value = false
+    currentAbortController = null // 释放内存
     scrollToBottom()
   }
 }

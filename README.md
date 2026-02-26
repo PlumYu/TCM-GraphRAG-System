@@ -114,5 +114,5 @@ TCM-GraphRAG-System/
 
 项目截图：
 <img width="2559" height="1245" alt="image" src="https://github.com/user-attachments/assets/9a3bb449-b9ab-417e-a75a-b5cb3281399f" />
-<img width="2559" height="1247" alt="image" src="https://github.com/user-attachments/assets/9f3afa52-d768-4ead-b257-0e1493933ab4" />
+<img width="2559" height="1243" alt="253cd46e95a2b9553d4181efd73c00ba" src="https://github.com/user-attachments/assets/f511aac5-a897-427a-9194-df3891e664d8" />
 <img width="2559" height="1248" alt="image" src="https://github.com/user-attachments/assets/b9cea24b-1a30-4b4e-8a1b-444f9adb6985" />

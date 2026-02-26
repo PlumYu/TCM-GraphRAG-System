@@ -1,7 +1,7 @@
 # backend/app/routers/chat.py
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, or_
+from sqlalchemy import select, or_, update
 from fastapi.responses import StreamingResponse
 import jieba
 import json

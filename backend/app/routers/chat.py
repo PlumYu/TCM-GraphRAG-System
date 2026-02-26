@@ -6,6 +6,7 @@ from fastapi.responses import StreamingResponse
 import jieba
 import json
 import asyncio
+import anyio  # 🚨 引入异步护盾
 
 from app.db.session import get_db
 from app.models.history import ChatHistory  # ✅ 找回历史记录模型
@@ -149,16 +150,20 @@ async def chat_stream(
             print("流式传输被意外中断")
             
         finally:
-            # 🚨 核心改动：既然咱们有 raw_answer，就直接存完整的！
-            # 如果 raw_answer 为空（比如大模型接口挂了），再退回到 full_answer 或报错提示
-            final_content = raw_answer if raw_answer else (full_answer if full_answer else "❌ 生成失败")
-            
-            await db.execute(
-                update(ChatHistory)
-                .where(ChatHistory.id == ai_msg_id)
-                .values(content=final_content)
-            )
-            await db.commit()
+            # 🚨 核心护盾：告诉 FastAPI，就算天塌下来（用户断开），也必须等这块代码执行完！
+            with anyio.CancelScope(shield=True):
+                final_content = raw_answer if raw_answer else (full_answer if full_answer else "❌ 生成失败")
+                
+                try:
+                    await db.execute(
+                        update(ChatHistory)
+                        .where(ChatHistory.id == ai_msg_id)
+                        .values(content=final_content)
+                    )
+                    await db.commit()
+                except Exception as e:
+                    # 兜底报错，防止内部异常导致死锁
+                    print(f"护盾内保存数据库失败: {e}")
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 

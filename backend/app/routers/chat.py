@@ -11,7 +11,7 @@ import anyio  # 🚨 引入异步护盾
 from app.db.session import get_db
 from app.models.history import ChatHistory  # ✅ 找回历史记录模型
 from app.models.user import User            # ✅ 找回用户模型
-from app.services.llm import call_qwen_multi_turn
+from app.services.llm import call_qwen_multi_turn, call_qwen_stream  # ✅ 找回 LLM 调用函数
 from app.deps import get_current_user       # ✅ 找回登录验证
 
 # ✅ 引入图谱检索大杀器
@@ -125,34 +125,32 @@ async def chat_stream(
     messages.append({"role": "user", "content": current_round_prompt})
 
     # --- 4. 流式响应生成器 ---
-    async def event_generator():
+async def event_generator():
         full_answer = ""
-        raw_answer = "" # 🚨 提前在最外面定义一下，防止报错
         
         try:
-            # 你现有的获取完整回答的代码
-            raw_answer = call_qwen_multi_turn(messages)
-            
-            # 模拟流式吐字
-            for char in raw_answer:
-                # 🚨 如果用户切走，只停止向前端发送（节省带宽），但全量内容咱们已经有了！
+            # 🚨 核心大换血：直接遍历咱们刚写的真流式函数！
+            # 千问吐几个字，这里就循环几次，绝对真实的流式！
+            for chunk_char in call_qwen_stream(messages):
+                
+                # 防跑路机制：如果用户彻底关了浏览器，打断推理，立省 Token！
                 if await request.is_disconnected():
-                    print(f"用户切走，停止流式推送，但后台将保存完整回答。Session: {session_id}")
+                    print(f"用户切走，立刻打断大模型推理。Session: {session_id}")
                     break
                     
-                full_answer += char
-                yield f"data: {json.dumps({'delta': char})}\n\n"
-                await asyncio.sleep(0.01) 
+                full_answer += chunk_char
+                yield f"data: {json.dumps({'delta': chunk_char})}\n\n"
+                # 🚨 彻底删除了 await asyncio.sleep(0.01)，不再需要假装停顿！
             
             yield "data: [DONE]\n\n"
             
-        except asyncio.CancelledError:
-            print("流式传输被意外中断")
+        except Exception as e: # 捕获更宽泛的异常
+            print(f"流式传输被意外中断或报错: {e}")
             
         finally:
-            # 🚨 核心护盾：告诉 FastAPI，就算天塌下来（用户断开），也必须等这块代码执行完！
+            # 🚨 终极护盾原封不动！不管怎样，把真实接到的字安全落库
             with anyio.CancelScope(shield=True):
-                final_content = raw_answer if raw_answer else (full_answer if full_answer else "❌ 生成失败")
+                final_content = full_answer if full_answer else "❌ 生成失败或被打断"
                 
                 try:
                     await db.execute(

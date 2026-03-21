@@ -125,7 +125,7 @@ async def chat_stream(
     messages.append({"role": "user", "content": current_round_prompt})
 
     # --- 4. 流式响应生成器 ---
-async def event_generator():
+    async def event_generator():
         full_answer = ""
         
         try:

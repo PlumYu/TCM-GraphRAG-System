@@ -41,8 +41,18 @@
           <img v-else :src="aiAvatar" alt="小元" class="ai-avatar-img" />
         </div>
           <div class="content shadow-bubble">
-            <MarkdownRenderer v-if="msg.role === 'ai'" :content="msg.content" />
-            <div v-else>{{ msg.content }}</div>
+            <div v-if="msg.role === 'ai' && msg.statuses && msg.statuses.length > 0" class="agent-thoughts">
+              <div v-for="(status, sIdx) in msg.statuses" :key="sIdx" class="thought-item">
+                {{ status }}
+              </div>
+            </div>
+
+            <MarkdownRenderer v-if="msg.role === 'ai' && msg.content" :content="msg.content" />
+            <div v-else-if="msg.role === 'user'">{{ msg.content }}</div>
+
+            <div v-if="msg.role === 'ai' && !msg.content && msg.statuses && msg.statuses.length > 0" class="typing-cursor">
+              正在撰写回复...
+            </div>
           </div>
         </div>
       </div>
@@ -53,9 +63,9 @@
             v-model="userInput" 
             @keyup.enter="sendMessage" 
             placeholder="给小元发送消息..." 
-            :disabled="loading" 
+            :disabled="loadingSessions.has(currentSessionId)" 
           />
-          <button @click="sendMessage" class="send-btn" :disabled="loading || !userInput">发送</button>
+          <button @click="sendMessage" class="send-btn" :disabled="loadingSessions.has(currentSessionId) || !userInput">发送</button>
         </div>
       </div>
     </div>
@@ -63,21 +73,21 @@
 </template>
 
 <script setup>
-import { ref, onMounted, nextTick } from 'vue'
+import { ref, onMounted, nextTick, computed } from 'vue'
 import { chatApi } from '../api/chat' 
 import MarkdownRenderer from '../components/MarkdownRenderer.vue'
 import aiAvatar from '../assets/xiaoyuan.svg'
 
-// 🚨 1. 新增全局变量，用于存储当前的请求控制器
-let currentAbortController = null
 
 const username = ref(localStorage.getItem('username') || 'PlumYu')
 const userInput = ref('')
-const chatHistory = ref([])
-const loading = ref(false)
 const messagesRef = ref(null)
 const sessions = ref([])
 const currentSessionId = ref('')
+const chatData = ref({}) // 💡 新增：字典结构存所有会话
+const loadingSessions = ref(new Set()) // 💡 新增：锁定正在生成的会话
+// 💡 新增：动态计算当前该显示的聊天记录
+const chatHistory = computed(() => chatData.value[currentSessionId.value] || [])
 
 const scrollToBottom = () => { 
   nextTick(() => { 
@@ -95,28 +105,26 @@ const generateSessionId = () => 'sess_' + Math.random().toString(36).substr(2, 9
 const createNewSession = () => {
   const newId = generateSessionId()
   currentSessionId.value = newId
-  chatHistory.value = [] 
+  chatData.value[newId] = []
   sessions.value.unshift({ id: newId, title: '新对话...' })
 }
 
 const switchSession = async (sessionId) => {
   if (currentSessionId.value === sessionId) return
-
-  // 🚨 2. 核心拦截：如果上一个流式请求还没结束，立刻发送中止信号！
-  if (currentAbortController) {
-    currentAbortController.abort()
-    currentAbortController = null
-  }
-
   currentSessionId.value = sessionId
-  chatHistory.value = [] 
   
-  try {
-    const res = await chatApi.getHistory(sessionId)
-    chatHistory.value = res 
+  // 💡 只有当这个会话在内存里没数据时，才去后端拉取（切走不打断的核心）
+  if (!chatData.value[sessionId] || chatData.value[sessionId].length === 0) {
+    try {
+      const res = await chatApi.getHistory(sessionId)
+      // 给历史记录补上 statuses 字段防报错
+      chatData.value[sessionId] = res.map(m => ({ ...m, statuses: [] }))
+      scrollToBottom()
+    } catch (error) {
+      console.warn("历史记录拉取失败")
+    }
+  } else {
     scrollToBottom()
-  } catch (error) {
-    console.warn("历史记录拉取失败")
   }
 }
 
@@ -124,36 +132,41 @@ const sendMessage = async () => {
   if (!userInput.value.trim()) return
   const question = userInput.value
   
-  chatHistory.value.push({ role: 'user', content: question })
+  // 🚨 1. 锁定当前请求的房间号，不管用户怎么切页面，这个请求都认准这个房间
+  const reqSessionId = currentSessionId.value 
   
-  const aiMsgIndex = chatHistory.value.push({ 
+  // 初始化当前房间的数据池（如果还没有的话）
+  if (!chatData.value[reqSessionId]) {
+    chatData.value[reqSessionId] = []
+  }
+
+  // 🚨 2. 数据推入全局字典（而不是原来的一维 chatHistory），并加上 statuses 数组
+  chatData.value[reqSessionId].push({ role: 'user', content: question, statuses: [] })
+  
+  const aiMsgIndex = chatData.value[reqSessionId].push({ 
     role: 'ai', 
-    content: '✨ 小元正在翻阅医书...' 
+    content: '', // 一开始正文是空的
+    statuses: [] // 专门用来接收后端发来的思考过程
   }) - 1
   
   userInput.value = ''
-  loading.value = true
+  // 🚨 3. 给当前房间独立上锁，不再使用全局的 loading.value
+  loadingSessions.value.add(reqSessionId)
   scrollToBottom()
-
-  // 🚨 3. 每次发请求前，实例化一个新的 AbortController
-  currentAbortController = new AbortController()
-
 
   try {
     const token = localStorage.getItem('token')
     
-    // 🚨 4. 把控制器的 signal 传入 fetch 的配置项中
-    const response = await fetch(`/api/chat/chat/stream?question=${encodeURIComponent(question)}&session_id=${currentSessionId.value}`, {
+    // 🚨 4. 彻底移除了 signal: currentAbortController.signal，让请求在后台一直飞！
+    const response = await fetch(`/api/chat/chat/stream?question=${encodeURIComponent(question)}&session_id=${reqSessionId}`, {
       method: 'POST',
-      headers: { 'Authorization': `Bearer ${token}` },
-      signal: currentAbortController.signal 
+      headers: { 'Authorization': `Bearer ${token}` }
     })
 
     if (!response.ok) throw new Error('网络响应异常')
 
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
-    let isFirstChunk = true
 
     while (true) {
       const { done, value } = await reader.read()
@@ -170,13 +183,22 @@ const sendMessage = async () => {
           try {
             const parsed = JSON.parse(content)
             
-            if (isFirstChunk) {
-              chatHistory.value[aiMsgIndex].content = ''
-              isFirstChunk = false
+            // 🚨 5. 核心：解析后端的思维链新协议
+            if (parsed.type === 'status') {
+              // 如果是状态，塞进 statuses 数组里展示在面板上
+              chatData.value[reqSessionId][aiMsgIndex].statuses.push(parsed.msg)
+            } else if (parsed.type === 'content') {
+              // 如果是正文，拼接到 content 里
+              chatData.value[reqSessionId][aiMsgIndex].content += parsed.delta
+            } else if (parsed.delta) {
+              // 兼容没有加 type 的旧格式兜底
+              chatData.value[reqSessionId][aiMsgIndex].content += parsed.delta
             }
             
-            chatHistory.value[aiMsgIndex].content += parsed.delta
-            scrollToBottom()
+            // 🚨 6. 只有当用户正看着这个房间时，才滚动屏幕（防止切走后屏幕乱跳）
+            if (currentSessionId.value === reqSessionId) {
+              scrollToBottom()
+            }
           } catch (e) {
             console.error("流式解析出错", e)
           }
@@ -184,16 +206,14 @@ const sendMessage = async () => {
       }
     }
   } catch (error) {
-    // 🚨 5. 优雅处理异常：区别是主动掐断还是真报错，如果是掐断就不显示报错信息
-    if (error.name === 'AbortError') {
-      console.log('🔄 前端流式输出已被主动中断（因为用户切换了会话）')
-    } else {
-      chatHistory.value[aiMsgIndex].content = '❌ 系统开小差了，请检查后端服务。'
-    }
+    // 🚨 7. 异常处理：因为去掉了主动掐断，这里直接报后端错误即可
+    chatData.value[reqSessionId][aiMsgIndex].content = '❌ 系统开小差了，请检查后端服务。'
   } finally {
-    loading.value = false
-    currentAbortController = null // 释放内存
-    scrollToBottom()
+    // 🚨 8. 任务结束，解除当前房间的锁
+    loadingSessions.value.delete(reqSessionId) 
+    if (currentSessionId.value === reqSessionId) {
+      scrollToBottom()
+    }
   }
 }
 
@@ -291,4 +311,38 @@ onMounted(async () => {
 input { flex: 1; background: #ffffff; border: 1px solid #e2e8f0; padding: 16px 20px; color: #1e293b; border-radius: 16px; outline: none; font-size: 15px; box-shadow: 0 4px 20px rgba(0,0,0,0.06); transition: all 0.3s; }
 input:focus { border-color: #3b82f6; box-shadow: 0 4px 20px rgba(59, 130, 246, 0.15); }
 .send-btn { padding: 0 28px; background: #3b82f6; color: white; border-radius: 16px; border: none; cursor: pointer; font-weight: bold; font-size: 15px; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2); }
+/* 新增：思维链状态面板样式 */
+.agent-thoughts {
+  background: #f1f5f9;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  border-left: 3px solid #3b82f6;
+  font-family: monospace; 
+}
+.thought-item {
+  font-size: 13px;
+  color: #475569;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  animation: fadeIn 0.3s ease-in;
+}
+.thought-item:last-child { margin-bottom: 0; }
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.typing-cursor {
+  font-size: 14px;
+  color: #94a3b8;
+  font-style: italic;
+  animation: pulse 1.5s infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
 </style>

@@ -37,22 +37,32 @@
 
         <div v-for="(msg, index) in chatHistory" :key="index" :class="['message', msg.role]">
           <div class="avatar">
-          <span v-if="msg.role === 'user'" style="font-size: 20px;">🙂</span>
-          <img v-else :src="aiAvatar" alt="小元" class="ai-avatar-img" />
-        </div>
-          <div class="content shadow-bubble">
-            <div v-if="msg.role === 'ai' && msg.statuses && msg.statuses.length > 0" class="agent-thoughts">
-              <div v-for="(status, sIdx) in msg.statuses" :key="sIdx" class="thought-item">
-                {{ status }}
+            <span v-if="msg.role === 'user'" style="font-size: 20px;">🙂</span>
+            <img v-else :src="aiAvatar" alt="小元" class="ai-avatar-img" />
+          </div>
+
+          <div class="message-body">
+            
+            <details v-if="msg.role === 'ai' && msg.statuses && msg.statuses.length > 0" class="gemini-thoughts">
+              <summary>
+                ✨ {{ msg.content ? '小元的思考过程' : msg.statuses[msg.statuses.length - 1] }}
+              </summary>
+              <div class="thought-list">
+                <div v-for="(status, sIdx) in msg.statuses" :key="sIdx" class="thought-item">
+                  {{ status }}
+                </div>
+              </div>
+            </details>
+
+            <div :class="['content', msg.role === 'user' ? 'shadow-bubble' : 'ai-content']">
+              <MarkdownRenderer v-if="msg.role === 'ai' && msg.content" :content="msg.content" />
+              <div v-else-if="msg.role === 'user'">{{ msg.content }}</div>
+              
+              <div v-if="msg.role === 'ai' && !msg.content" class="typing-cursor">
+                {{ msg.statuses && msg.statuses.length > 0 ? '正在组织语言...' : '正在思考...' }}
               </div>
             </div>
 
-            <MarkdownRenderer v-if="msg.role === 'ai' && msg.content" :content="msg.content" />
-            <div v-else-if="msg.role === 'user'">{{ msg.content }}</div>
-
-            <div v-if="msg.role === 'ai' && !msg.content && msg.statuses && msg.statuses.length > 0" class="typing-cursor">
-              正在撰写回复...
-            </div>
           </div>
         </div>
       </div>
@@ -166,41 +176,41 @@ const sendMessage = async () => {
     if (!response.ok) throw new Error('网络响应异常')
 
     const reader = response.body.getReader()
-    const decoder = new TextDecoder()
+    const decoder = new TextDecoder('utf-8')
+    let buffer = '' // 🚨 修复 1：专门对付网络切断的半截数据包
 
     while (true) {
       const { done, value } = await reader.read()
       if (done) break 
       
-      const chunk = decoder.decode(value)
-      const lines = chunk.split('\n')
+      // { stream: true } 保证中文字符如果被劈成两半，也不会乱码
+      buffer += decoder.decode(value, { stream: true })
+      const lines = buffer.split('\n')
+      
+      // 🚨 修复 2：把最后一行弹出来留在 buffer 里！因为它极有可能是被网络砍断的半截 JSON
+      buffer = lines.pop() 
       
       for (const line of lines) {
-        if (line.startsWith('data: ')) {
-          const content = line.replace('data: ', '').trim()
+        if (line.trim().startsWith('data: ')) {
+          const content = line.trim().substring(6).trim()
           if (content === '[DONE]') break
           
           try {
             const parsed = JSON.parse(content)
             
-            // 🚨 5. 核心：解析后端的思维链新协议
             if (parsed.type === 'status') {
-              // 如果是状态，塞进 statuses 数组里展示在面板上
               chatData.value[reqSessionId][aiMsgIndex].statuses.push(parsed.msg)
             } else if (parsed.type === 'content') {
-              // 如果是正文，拼接到 content 里
               chatData.value[reqSessionId][aiMsgIndex].content += parsed.delta
             } else if (parsed.delta) {
-              // 兼容没有加 type 的旧格式兜底
               chatData.value[reqSessionId][aiMsgIndex].content += parsed.delta
             }
             
-            // 🚨 6. 只有当用户正看着这个房间时，才滚动屏幕（防止切走后屏幕乱跳）
             if (currentSessionId.value === reqSessionId) {
               scrollToBottom()
             }
           } catch (e) {
-            console.error("流式解析出错", e)
+            console.error("流式解析出错:", content, e)
           }
         }
       }
@@ -253,96 +263,98 @@ onMounted(async () => {
 .empty-icon { font-size: 48px; margin-bottom: 16px; }
 .empty-state h2 { color: #1e293b; margin-bottom: 12px; font-weight: 600;}
 
-/* 🚨 修改点 1：消息容器的布局控制 */
-.message { 
-  display: flex; 
-  gap: 16px; 
-  align-items: flex-start; /* 确保头像和文字气泡顶部对齐 */
-  margin: 0 auto; 
-  width: 100%; 
-  max-width: 800px; 
-}
-.message.user { 
-  flex-direction: row-reverse; /* 用户消息靠右对齐 */
-}
+/* 🚨 消息布局控制 */
+.message { display: flex; gap: 16px; align-items: flex-start; margin: 0 auto; width: 100%; max-width: 800px; }
+.message.user { flex-direction: row-reverse; }
 
-.avatar { 
-  font-size: 20px; 
-  width: 36px; 
-  height: 36px; 
-  display: flex; 
-  align-items: center; 
-  justify-content: center; 
-  background: #f8fafc; 
-  border-radius: 50%; /* 圆形裁切 */
-  flex-shrink: 0; 
-  border: 1px solid #e2e8f0; 
-  overflow: hidden; /* 👇 这句最关键，超出的角会被切掉，变成完美的圆头像 */
+/* 🚨 新增：右侧内容区，让思维链和正文上下排列 */
+.message-body { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.message.user .message-body {
+  align-items: flex-end;
 }
+.avatar { font-size: 20px; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; background: #f8fafc; border-radius: 50%; flex-shrink: 0; border: 1px solid #e2e8f0; overflow: hidden; }
+.ai-avatar-img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
 
-/* 👇 新增控制 SVG 图片的样式 */
-.ai-avatar-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover; /* 保证图片不变形铺满 */
-  image-rendering: pixelated; /* 💡 极客小妙招：这能让像素画放大缩小时保持边缘硬朗，不发虚 */
+/* 🚨 用户气泡样式（保留蓝色底框） */
+.shadow-bubble { padding: 12px 18px; border-radius: 12px; font-size: 15px; line-height: 1.6; max-width: 80%; word-break: break-word; background: #3b82f6; color: #ffffff; border-top-right-radius: 2px; }
+
+/* 🚨 AI 正文样式（Gemini 风格：无背景框，直接白底黑字展开） */
+.ai-content { font-size: 15px; line-height: 1.7; color: #334155; width: 100%; overflow-x: auto; padding-top: 4px; }
+:deep(.ai-content > *:first-child) { margin-top: 0 !important; }
+:deep(.ai-content > *:last-child) { margin-bottom: 0 !important; }
+:deep(.ai-content p) { color: #334155 !important; margin-bottom: 8px; }
+
+/* 🚨 Gemini 风格的折叠思维链面板 */
+.gemini-thoughts {
+  width: fit-content;
+  background: #f8fafc;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  overflow: hidden;
+  transition: all 0.3s ease;
 }
-/* 🚨 修改点 2：控制气泡的宽高与断行 */
-.shadow-bubble { 
-  padding: 12px 18px; 
-  border-radius: 12px; 
-  font-size: 15px; 
-  line-height: 1.6; 
-  max-width: 80%; /* 防止气泡过长撑破外框 */
-  word-break: break-word; /* 核心：防止长文本/英文冲出气泡边界 */
-}
-
-/* 气泡小角样式优化 */
-.message.user .content { background: #3b82f6; color: #ffffff; border-top-right-radius: 2px; }
-.message.ai .content { background: #f8fafc; border: 1px solid #e2e8f0; color: #334155; border-top-left-radius: 2px; overflow-x: auto; }
-
-/* 🚨 修改点 3：强杀 Markdown 的默认边距（解决文字在头像下面的 Bug） */
-:deep(.message.ai .content > *:first-child) { margin-top: 0 !important; }
-:deep(.message.ai .content > *:last-child) { margin-bottom: 0 !important; }
-:deep(.message.ai .content p) { color: #334155 !important; margin-bottom: 8px; }
-
-.input-area { position: absolute; bottom: 0; left: 0; width: 100%; padding: 24px 0 32px 0; background: linear-gradient(180deg, rgba(255,255,255,0) 0%, #ffffff 30%); display: flex; justify-content: center; }
-.input-wrapper { width: 100%; max-width: 800px; display: flex; gap: 12px; padding: 0 24px; }
-input { flex: 1; background: #ffffff; border: 1px solid #e2e8f0; padding: 16px 20px; color: #1e293b; border-radius: 16px; outline: none; font-size: 15px; box-shadow: 0 4px 20px rgba(0,0,0,0.06); transition: all 0.3s; }
-input:focus { border-color: #3b82f6; box-shadow: 0 4px 20px rgba(59, 130, 246, 0.15); }
-.send-btn { padding: 0 28px; background: #3b82f6; color: white; border-radius: 16px; border: none; cursor: pointer; font-weight: bold; font-size: 15px; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2); }
-/* 新增：思维链状态面板样式 */
-.agent-thoughts {
-  background: #f1f5f9;
-  border-radius: 8px;
-  padding: 12px 16px;
-  margin-bottom: 12px;
-  border-left: 3px solid #3b82f6;
-  font-family: monospace; 
-}
-.thought-item {
+.gemini-thoughts summary {
   font-size: 13px;
-  color: #475569;
-  margin-bottom: 6px;
+  color: #64748b;
+  font-weight: 500;
+  padding: 6px 12px;
+  cursor: pointer;
+  user-select: none;
+  list-style: none; /* 隐藏默认的三角形 */
   display: flex;
   align-items: center;
-  gap: 8px;
+}
+.gemini-thoughts summary::-webkit-details-marker {
+  display: none; /* 兼容部分浏览器隐藏默认三角形 */
+}
+/* 自定义折叠小箭头 */
+.gemini-thoughts summary::after {
+  content: '▼';
+  font-size: 10px;
+  margin-left: 8px;
+  transform: rotate(-90deg);
+  transition: transform 0.2s;
+}
+.gemini-thoughts[open] summary::after {
+  transform: rotate(0deg);
+}
+.thought-list {
+  padding: 8px 12px 12px 12px;
+  border-top: 1px dashed #e2e8f0;
+  background: #f1f5f9;
+}
+.thought-item {
+  font-size: 12.5px;
+  color: #475569;
+  font-family: monospace;
+  margin-bottom: 6px;
   animation: fadeIn 0.3s ease-in;
 }
 .thought-item:last-child { margin-bottom: 0; }
+
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* 光标动画 */
 .typing-cursor {
   font-size: 14px;
   color: #94a3b8;
   font-style: italic;
   animation: pulse 1.5s infinite;
+  padding-top: 4px;
 }
 @keyframes pulse {
   0%, 100% { opacity: 0.5; }
   50% { opacity: 1; }
 }
 
+/* 底部输入框 */
+.input-area { position: absolute; bottom: 0; left: 0; width: 100%; padding: 24px 0 32px 0; background: linear-gradient(180deg, rgba(255,255,255,0) 0%, #ffffff 30%); display: flex; justify-content: center; }
+.input-wrapper { width: 100%; max-width: 800px; display: flex; gap: 12px; padding: 0 24px; }
+input { flex: 1; background: #ffffff; border: 1px solid #e2e8f0; padding: 16px 20px; color: #1e293b; border-radius: 16px; outline: none; font-size: 15px; box-shadow: 0 4px 20px rgba(0,0,0,0.06); transition: all 0.3s; }
+input:focus { border-color: #3b82f6; box-shadow: 0 4px 20px rgba(59, 130, 246, 0.15); }
+.send-btn { padding: 0 28px; background: #3b82f6; color: white; border-radius: 16px; border: none; cursor: pointer; font-weight: bold; font-size: 15px; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2); }
+.send-btn:disabled { background: #94a3b8; cursor: not-allowed; box-shadow: none; }
 </style>

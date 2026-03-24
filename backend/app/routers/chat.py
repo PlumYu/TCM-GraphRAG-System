@@ -30,128 +30,129 @@ STOP_WORDS = {
 
 @router.post("/chat/stream")
 async def chat_stream(
-    request: Request, # 🚨 核心 1: 引入 request 监听前端断连
+    request: Request,
     question: str, 
     session_id: str = "default",
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """
-    🌿 本草·循证 - 流式聊天接口
-    保留原有的分词、图谱检索、风控拦截逻辑
+    🌿 本草·循证 - 流式聊天接口 (Agent 思维链透明版)
     """
-    # --- 1. 存入用户消息 ---
-    user_msg = ChatHistory(
-        user_id=current_user.id, 
-        session_id=session_id, 
-        role="user", 
-        content=question
-    )
+    # --- 1. 存入用户消息与 AI 占位符 ---
+    user_msg = ChatHistory(user_id=current_user.id, session_id=session_id, role="user", content=question)
     db.add(user_msg)
 
-    # 🚨 核心 2: 提前给 AI 占个位置，立刻提交！
-    ai_msg = ChatHistory(
-        user_id=current_user.id, 
-        session_id=session_id, 
-        role="ai", 
-        content="正在思考..." # 占位符
-    )
+    ai_msg = ChatHistory(user_id=current_user.id, session_id=session_id, role="ai", content="正在思考...")
     db.add(ai_msg)
-
     await db.commit()
-
     await db.refresh(ai_msg)
-    ai_msg_id = ai_msg.id # 记住这个占位符的 ID
+    ai_msg_id = ai_msg.id 
 
-    # --- 2. 智能检索与风控逻辑 (完全保留你原有的代码) ---
-    cut_words = list(jieba.cut(question))
-    keywords = [w for w in cut_words if w not in STOP_WORDS and len(w) > 1]
-    if not keywords: 
-        keywords = [question]
-        
-    graph_context = ""
-    found_any_data = False
-
-    for word in keywords:
-        drugs = tcm_graph.find_drugs_by_symptom(word)
-        if drugs:
-            found_any_data = True
-            graph_context += f"- 知识图谱显示，能治疗【{word}】的药物有：{', '.join(drugs)}。\n"
-            
-        details = tcm_graph.get_drug_details(word)
-        if details:
-            found_any_data = True
-            graph_context += f"- 知识图谱显示，【{details['drug']}】的成分包含: {', '.join(details['ingredients'])}；主要治疗: {', '.join(details['symptoms'])}。\n"
-    
-    context_str = "我从本草图谱中为您找到了以下精准关联信息（请严格基于此回答）：\n" + graph_context if found_any_data else "（本次提问未触发图谱知识库检索内容）"
-
-    # 风控雷达
-    conflicts = tcm_graph.detect_conflicts_in_text(question)
-    warning_prompt = ""
-    if conflicts:
-        warning_prompt = "【🚨 严重风控警告（系统强制注入）】\n用户的提问中包含了以下严重的用药配伍禁忌：\n"
-        for c in conflicts:
-            warning_prompt += f"- {c['drugs'][0]} 与 {c['drugs'][1]} 属于【{c['type']}】。原因：{c['reason']}\n"
-        warning_prompt += "\n作为专业AI，你必须在回答的最开头，用加粗和显眼的警告标识提醒用户该风险！\n\n"
-
-    # --- 3. 构建历史上下文 ---
+    # --- 2. 提前查好历史记录 ---
     history_stmt = select(ChatHistory).where(
         ChatHistory.user_id == current_user.id,
         ChatHistory.session_id == session_id
     ).order_by(ChatHistory.created_at.desc(), ChatHistory.id.desc()).limit(6)
     
     history_result = await db.execute(history_stmt)
-    # 获取除了刚刚存入的 user_msg 之外的过去消息
     past_messages_raw = history_result.scalars().all()
     past_messages = [m for m in past_messages_raw if m.id != user_msg.id]
-    past_messages.reverse() # 转回正序
+    past_messages.reverse()
 
-    messages = [
-        {
-            "role": "system", 
-            "content": (
-                "你的名字叫“小元”，是一个专业、贴心、带点小俏皮的中医药小助手。\n"
-                "说话风格要求：专业严谨但语气亲切，强制使用原生Emoji，利用Markdown排版。\n"
-                "如果资料里没找到，礼貌告知暂时没收录。✨"
-            )
-        }
-    ]
-
-    for msg in past_messages:
-        role = "assistant" if msg.role == "ai" else "user"
-        messages.append({"role": role, "content": msg.content})
-
-    current_round_prompt = f"{warning_prompt}\n【图谱参考资料】：\n{context_str}\n\n【用户问题】：\n{question}"
-    messages.append({"role": "user", "content": current_round_prompt})
-
-    # --- 4. 流式响应生成器 ---
+    # --- 3. 全新的流式响应生成器（Agent 直播间） ---
     async def event_generator():
         full_answer = ""
-        
         try:
-            # 🚨 核心大换血：直接遍历咱们刚写的真流式函数！
-            # 千问吐几个字，这里就循环几次，绝对真实的流式！
+            # 🚨 播报状态 1：开始分词
+            yield f"data: {json.dumps({'type': 'status', 'msg': '🔍 小元正在拆解症状关键词...'})}\n\n"
+            await asyncio.sleep(0.1) # 强制推送到前端
+            
+            # --- 原来的智能检索逻辑挪到了这里！ ---
+            cut_words = list(jieba.cut(question))
+            keywords = [w for w in cut_words if w not in STOP_WORDS and len(w) > 1]
+            if not keywords: 
+                keywords = [question]
+
+            kw_str = "、".join(keywords)
+            status_msg = f"📚 正在《本草图谱》中翻阅关于【{kw_str}】的记载..."
+            yield f"data: {json.dumps({'type': 'status', 'msg': status_msg})}\n\n"
+            await asyncio.sleep(0.1)
+            
+            graph_context = ""
+            found_any_data = False
+            for word in keywords:
+                drugs = tcm_graph.find_drugs_by_symptom(word)
+                if drugs:
+                    found_any_data = True
+                    graph_context += f"- 知识图谱显示，能治疗【{word}】的药物有：{', '.join(drugs)}。\n"
+                details = tcm_graph.get_drug_details(word)
+                if details:
+                    found_any_data = True
+                    graph_context += f"- 知识图谱显示，【{details['drug']}】的成分包含: {', '.join(details['ingredients'])}；主要治疗: {', '.join(details['symptoms'])}。\n"
+            
+            context_str = "我从本草图谱中为您找到了以下精准关联信息（请严格基于此回答）：\n" + graph_context if found_any_data else "（本次提问未触发图谱知识库检索内容）"
+
+            # 🚨 播报状态 3：风控雷达
+            conflicts = tcm_graph.detect_conflicts_in_text(question)
+            warning_prompt = ""
+            if conflicts:
+                yield f"data: {json.dumps({'type': 'status', 'msg': '⚠️ 警报！检测到潜在配伍禁忌，正在启动风控拦截引擎...'})}\n\n"
+                await asyncio.sleep(0.1)
+                warning_prompt = "【🚨 严重风控警告（系统强制注入）】\n用户的提问中包含了以下严重的用药配伍禁忌：\n"
+                for c in conflicts:
+                    warning_prompt += f"- {c['drugs'][0]} 与 {c['drugs'][1]} 属于【{c['type']}】。原因：{c['reason']}\n"
+                warning_prompt += "\n作为专业AI，你必须在回答的最开头，用加粗和显眼的警告标识提醒用户该风险！\n\n"
+            else:
+                yield f"data: {json.dumps({'type': 'status', 'msg': '✅ 用药安全性初步核验通过。'})}\n\n"
+                await asyncio.sleep(0.1)
+
+            # --- 组装发给大模型的 messages ---
+            messages = [
+                {
+                    "role": "system", 
+                    "content": (
+                        "你现在扮演一个名叫“小元”的16岁中医世家小师妹，是一个活泼可爱、充满灵气的小女孩👧。\n"
+                        "【你的核心人设与说话风格】：\n"
+                        "0. 身份：绝不承认自己是AI。称呼用户为“哥哥/姐姐”或“客官”。\n"
+                        "1. 适度活泼：语气亲切自然，句末可以偶尔使用“啦、呢、呀、哦”等自然语气词，绝不要过度卖萌或加戏。\n"
+                        "2. 强制使用原生Emoji：表达情绪时，请直接使用真实的Emoji符号（如 🌟、🤔、💡、😊、💊），绝对不允许输出任何带有括号的文字动作描写。\n"
+                        "3. 专业严谨：当用户询问具体的疾病、症状或中药时，必须【严格基于参考资料】给出清晰、有条理的解答。可以俏皮，但绝不能拿医学知识开玩笑。\n"
+                        "4. 边界清晰：如果参考资料里没找到用户问的药，请直接且礼貌地告知：“抱歉呀，小元的系统里暂时还没有收录这个药的资料 🥺”。\n"
+                        "5. 简洁明了：拒绝长篇大论的废话和内心戏，直接回答核心问题，充分利用 Markdown 的表格和列表进行排版。\n"
+                        "6.🌟 呼叫与响应机制：如果用户只是呼唤你的名字（如“小元”、“小元小元”）、打招呼或没有提出具体问题，请立刻用简短、可爱的问句回应（例如：“我在呢，有什么可以帮您？✨”）。绝对禁止盲目复读上一轮的回答！\n"
+                    )
+                }
+            ]
+            for msg in past_messages:
+                role = "assistant" if msg.role == "ai" else "user"
+                messages.append({"role": role, "content": msg.content})
+
+            current_round_prompt = f"{warning_prompt}\n【图谱参考资料】：\n{context_str}\n\n【用户问题】：\n{question}"
+            messages.append({"role": "user", "content": current_round_prompt})
+
+            # 🚨 播报状态 4：准备生成
+            yield f"data: {json.dumps({'type': 'status', 'msg': '💡 资料整理完毕，小元正在组织语言...'})}\n\n"
+            await asyncio.sleep(0.1) # 🚨 极其关键的防憋气停顿！逼迫 FastAPI 吐出状态！
+
+            # --- 4. 真实流式输出内容 ---
             for chunk_char in call_qwen_stream(messages):
-                
-                # 防跑路机制：如果用户彻底关了浏览器，打断推理，立省 Token！
                 if await request.is_disconnected():
                     print(f"用户切走，立刻打断大模型推理。Session: {session_id}")
                     break
                     
                 full_answer += chunk_char
-                yield f"data: {json.dumps({'delta': chunk_char})}\n\n"
-                # 🚨 彻底删除了 await asyncio.sleep(0.01)，不再需要假装停顿！
+                # 🚨 真正的正文变成了 type: 'content'
+                yield f"data: {json.dumps({'type': 'content', 'delta': chunk_char})}\n\n"
             
             yield "data: [DONE]\n\n"
             
-        except Exception as e: # 捕获更宽泛的异常
+        except Exception as e:
             print(f"流式传输被意外中断或报错: {e}")
             
         finally:
-            # 🚨 终极护盾原封不动！不管怎样，把真实接到的字安全落库
             with anyio.CancelScope(shield=True):
                 final_content = full_answer if full_answer else "❌ 生成失败或被打断"
-                
                 try:
                     await db.execute(
                         update(ChatHistory)
@@ -160,7 +161,6 @@ async def chat_stream(
                     )
                     await db.commit()
                 except Exception as e:
-                    # 兜底报错，防止内部异常导致死锁
                     print(f"护盾内保存数据库失败: {e}")
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")

@@ -16,7 +16,8 @@ from app.deps import get_current_user       # ✅ 找回登录验证
 
 # ✅ 引入图谱检索大杀器
 from app.services.graph_service import tcm_graph
-
+from app.agent.graph import build_tcm_graph
+tcm_agent = build_tcm_graph()
 
 router = APIRouter()
 
@@ -65,33 +66,24 @@ async def chat_stream(
         full_answer = ""
         try:
             # 🚨 播报状态 1：开始分词
-            yield f"data: {json.dumps({'type': 'status', 'msg': '🔍 小元正在拆解症状关键词...'})}\n\n"
-            await asyncio.sleep(0.1) # 强制推送到前端
+            yield f"data: {json.dumps({'type': 'status', 'msg': '🔍 小元正在呼叫智能体提取关键实体...'})}\n\n"
+            await asyncio.sleep(0.1) 
             
-            # --- 原来的智能检索逻辑挪到了这里！ ---
-            cut_words = list(jieba.cut(question))
-            keywords = [w for w in cut_words if w not in STOP_WORDS and len(w) > 1]
-            if not keywords: 
-                keywords = [question]
-
-            kw_str = "、".join(keywords)
-            status_msg = f"📚 正在《本草图谱》中翻阅关于【{kw_str}】的记载..."
+            rag_result = await asyncio.to_thread(tcm_agent.invoke, {"question": question})
+            extracted_entities = rag_result.get("entities", [])
+            graph_context_raw = rag_result.get("graph_context", "")
+            
+            if extracted_entities:
+                ent_str = "、".join(extracted_entities)
+                status_msg = f"📚 在图谱中锁定了【{ent_str}】，正在翻阅关联记载..."
+            else:
+                status_msg = f"📚 正在《本草图谱》中进行全库检索..."
+                
             yield f"data: {json.dumps({'type': 'status', 'msg': status_msg})}\n\n"
             await asyncio.sleep(0.1)
             
-            graph_context = ""
-            found_any_data = False
-            for word in keywords:
-                drugs = tcm_graph.find_drugs_by_symptom(word)
-                if drugs:
-                    found_any_data = True
-                    graph_context += f"- 知识图谱显示，能治疗【{word}】的药物有：{', '.join(drugs)}。\n"
-                details = tcm_graph.get_drug_details(word)
-                if details:
-                    found_any_data = True
-                    graph_context += f"- 知识图谱显示，【{details['drug']}】的成分包含: {', '.join(details['ingredients'])}；主要治疗: {', '.join(details['symptoms'])}。\n"
-            
-            context_str = "我从本草图谱中为您找到了以下精准关联信息（请严格基于此回答）：\n" + graph_context if found_any_data else "（本次提问未触发图谱知识库检索内容）"
+            found_any_data = bool(extracted_entities and graph_context_raw and "未检索到" not in graph_context_raw)
+            context_str = "我从本草图谱中为您找到了以下精准关联信息（请严格基于此回答）：\n" + graph_context_raw if found_any_data else "（本次提问未触发图谱知识库检索内容）"
 
             # 🚨 播报状态 3：风控雷达
             conflicts = tcm_graph.detect_conflicts_in_text(question)

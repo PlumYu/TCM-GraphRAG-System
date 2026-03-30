@@ -65,41 +65,98 @@ async def chat_stream(
     async def event_generator():
         full_answer = ""
         try:
-            # 🚨 播报状态 1：开始分词
-            yield f"data: {json.dumps({'type': 'status', 'msg': '🔍 小元正在呼叫智能体提取关键实体...'})}\n\n"
+            # 🚨 播报状态 1：开始呼叫 Agent
+            yield f"data: {json.dumps({'type': 'status', 'msg': '🔍 小元正在呼叫智能体分析病情...'})}\n\n"
             await asyncio.sleep(0.1) 
             
-            rag_result = await asyncio.to_thread(tcm_agent.invoke, {"question": question})
-            extracted_entities = rag_result.get("entities", [])
-            graph_context_raw = rag_result.get("graph_context", "")
-            
-            if extracted_entities:
-                ent_str = "、".join(extracted_entities)
-                status_msg = f"📚 在图谱中锁定了【{ent_str}】，正在翻阅关联记载..."
+            # 👇 --- 核心修改：给 Agent 注入短期记忆 --- 👇
+            if past_messages:
+                # 只取最近两轮（4条）对话，防止太长干扰提取
+                recent_msgs = past_messages[-4:]
+                history_str = "\n".join([f"{'用户' if m.role == 'user' else '小元'}: {m.content}" for m in recent_msgs])
+                agent_input = f"【历史对话】:\n{history_str}\n\n【用户最新补充】:\n{question}"
             else:
-                status_msg = f"📚 正在《本草图谱》中进行全库检索..."
-                
-            yield f"data: {json.dumps({'type': 'status', 'msg': status_msg})}\n\n"
-            await asyncio.sleep(0.1)
-            
-            found_any_data = bool(extracted_entities and graph_context_raw and "未检索到" not in graph_context_raw)
-            context_str = "我从本草图谱中为您找到了以下精准关联信息（请严格基于此回答）：\n" + graph_context_raw if found_any_data else "（本次提问未触发图谱知识库检索内容）"
+                agent_input = question
 
-            # 🚨 播报状态 3：风控雷达
-            conflicts = tcm_graph.detect_conflicts_in_text(question)
+            # 获取 LangGraph 智能体的完整返回结果 (传入带记忆的 agent_input)
+            rag_result = await asyncio.to_thread(tcm_agent.invoke, {"question": agent_input})
+            # 👆 ----------------------------------------- 👆
+            # --- 解析分诊大夫的信号 ---
+            needs_clarification = rag_result.get("needs_clarification", False)
+            clarify_msg = rag_result.get("clarify_msg", "")
+            
             warning_prompt = ""
-            if conflicts:
-                yield f"data: {json.dumps({'type': 'status', 'msg': '⚠️ 警报！检测到潜在配伍禁忌，正在启动风控拦截引擎...'})}\n\n"
-                await asyncio.sleep(0.1)
-                warning_prompt = "【🚨 严重风控警告（系统强制注入）】\n用户的提问中包含了以下严重的用药配伍禁忌：\n"
-                for c in conflicts:
-                    warning_prompt += f"- {c['drugs'][0]} 与 {c['drugs'][1]} 属于【{c['type']}】。原因：{c['reason']}\n"
-                warning_prompt += "\n作为专业AI，你必须在回答的最开头，用加粗和显眼的警告标识提醒用户该风险！\n\n"
-            else:
-                yield f"data: {json.dumps({'type': 'status', 'msg': '✅ 用药安全性初步核验通过。'})}\n\n"
-                await asyncio.sleep(0.1)
+            context_str = ""
 
-            # --- 组装发给大模型的 messages ---
+            # ==========================================
+            # 🌿 分支 A：触发追问机制（不查图谱，直接让小元反问）
+            # ==========================================
+            if needs_clarification:
+                yield f"data: {json.dumps({'type': 'status', 'msg': '🤔 症状有点模糊，小元正在核对细节...'})}\n\n"
+                await asyncio.sleep(0.1)
+                
+                # 给小元下达“追问指令”
+                current_round_prompt = f"""
+                【系统强制拦截】：用户的提问或症状描述过于模糊。
+                后台老中医给出的追问建议是：“{clarify_msg}”
+                
+                【你的任务】：
+                请完全基于上述建议，用你“小元”的可爱、贴心语气向用户反问，收集更多细节。
+                严禁在此刻直接给出任何诊断、推荐任何药物，或者随意脑补疗效！你现在的作用只是一个分诊台小护士。
+                """
+
+            # ==========================================
+            # 🌿 分支 B：问题清晰，正常走图谱检索与风控逻辑
+            # ==========================================
+            else:
+                extracted_entities = rag_result.get("entities", [])
+                graph_context_raw = rag_result.get("graph_context", "")
+                
+                if extracted_entities:
+                    ent_str = "、".join(extracted_entities)
+                    status_msg = f"📚 在图谱中锁定了【{ent_str}】，正在翻阅关联记载..."
+                else:
+                    status_msg = f"📚 正在《本草图谱》中进行全库检索..."
+                    
+                yield f"data: {json.dumps({'type': 'status', 'msg': status_msg})}\n\n"
+                await asyncio.sleep(0.1)
+                
+                found_any_data = bool(extracted_entities and graph_context_raw and "未检索到" not in graph_context_raw)
+                context_str = "我从本草图谱中为您找到了以下精准关联信息（请严格基于此回答）：\n" + graph_context_raw if found_any_data else "（本次提问未触发图谱知识库检索内容）"
+
+                # 🚨 播报状态 3：风控雷达
+                conflicts = tcm_graph.detect_conflicts_in_text(question)
+                if conflicts:
+                    yield f"data: {json.dumps({'type': 'status', 'msg': '⚠️ 警报！检测到潜在配伍禁忌，正在启动风控拦截引擎...'})}\n\n"
+                    await asyncio.sleep(0.1)
+                    warning_prompt = "【🚨 严重风控警告（系统强制注入）】\n用户的提问中包含了以下严重的用药配伍禁忌：\n"
+                    for c in conflicts:
+                        warning_prompt += f"- {c['drugs'][0]} 与 {c['drugs'][1]} 属于【{c['type']}】。原因：{c['reason']}\n"
+                    warning_prompt += "\n作为专业AI，你必须在回答的最开头，用加粗和显眼的警告标识提醒用户该风险！\n\n"
+                else:
+                    yield f"data: {json.dumps({'type': 'status', 'msg': '✅ 用药安全性初步核验通过。'})}\n\n"
+                    await asyncio.sleep(0.1)
+
+                # 拼装我们天下无敌的 Strict Grounding 防幻觉 Prompt
+                current_round_prompt = f"""
+                {warning_prompt}
+                【知识图谱检索结果】：
+                {context_str}
+                
+                【用户提问】：
+                {question}
+
+                【🚨 核心溯源指令（最高优先级，决定系统生死）】：
+                1. 唯一事实来源：你必须、且只能把【知识图谱检索结果】作为你唯一的医学知识来源。
+                2. 证据匹配原则：无论用户询问任何药物组合是否能治疗某疾病，你必须在检索结果中寻找“明确支持该组合整体疗效”的证据。如果检索结果中只有单味药的独立功效，而**没有任何一句话明确指出**它们合用能治这个病，你必须回答：“抱歉，目前的本草图谱数据库中未查询到将上述药物组合用于治疗该病症的明确记录。”
+                3. 绝对禁止脑补：严禁使用你预训练模型自带的中医知识来补全或推断疗效。即使你“认为”这个方子有效，只要图谱没写，就当作无效处理。
+                4. 客观陈述边界：在声明图谱未收录该配方后，你可以仅基于检索结果，客观以表格形式列出被识别出的单味药材属性，但绝不能在总结中暗示它们具有协同治疗作用。
+                5. 🌿 信息过载控制：如果知识图谱返回了大量（超过5个）能治疗该症状的药物，你绝对不要全部列出或画长表格！请最多只挑选 3 个最具代表性的药物列举，并直接温柔地告诉用户：“能治疗该症状的药物有很多哦，但为了更对症下药，小元需要再结合您具体的体质来看看~”
+                """
+
+            # ==========================================
+            # 统一组装发给大模型的 messages (保留你的人设和历史记录)
+            # ==========================================
             messages = [
                 {
                     "role": "system", 
@@ -116,16 +173,18 @@ async def chat_stream(
                     )
                 }
             ]
+            
+            # 塞入历史对话
             for msg in past_messages:
                 role = "assistant" if msg.role == "ai" else "user"
                 messages.append({"role": role, "content": msg.content})
 
-            current_round_prompt = f"{warning_prompt}\n【图谱参考资料】：\n{context_str}\n\n【用户问题】：\n{question}"
+            # 把刚才生成的带有分支逻辑的 Prompt 塞进去
             messages.append({"role": "user", "content": current_round_prompt})
 
             # 🚨 播报状态 4：准备生成
             yield f"data: {json.dumps({'type': 'status', 'msg': '💡 资料整理完毕，小元正在组织语言...'})}\n\n"
-            await asyncio.sleep(0.1) # 🚨 极其关键的防憋气停顿！逼迫 FastAPI 吐出状态！
+            await asyncio.sleep(0.1) 
 
             # --- 4. 真实流式输出内容 ---
             for chunk_char in call_qwen_stream(messages):
@@ -134,7 +193,6 @@ async def chat_stream(
                     break
                     
                 full_answer += chunk_char
-                # 🚨 真正的正文变成了 type: 'content'
                 yield f"data: {json.dumps({'type': 'content', 'delta': chunk_char})}\n\n"
             
             yield "data: [DONE]\n\n"

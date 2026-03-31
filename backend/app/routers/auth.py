@@ -15,7 +15,8 @@ router = APIRouter()
 class UserCreate(BaseModel):
     username: str
     password: str
-    email: EmailStr  # 强制验证邮箱格式
+    email: EmailStr  # 强制验证邮箱格式\
+    gender: str
 
 # 用来接收登录数据
 class UserLogin(BaseModel):
@@ -49,6 +50,7 @@ async def register(user_data: UserCreate, db: AsyncSession = Depends(get_db)):
         username=user_data.username,
         email=user_data.email,
         hashed_password=get_password_hash(user_data.password),
+        gender=user_data.gender,
         is_active=True,
         is_superuser=False,
     )

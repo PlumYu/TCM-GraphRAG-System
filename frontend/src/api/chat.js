@@ -1,4 +1,4 @@
-import request from '../utils/request'
+import request from "../utils/request";
 
 /**
  * 🚀 聊天相关 API 封装
@@ -6,23 +6,23 @@ import request from '../utils/request'
 export const chatApi = {
   // 1. 发送消息接口
   sendMessage(question, sessionId) {
-    return request.post('/chat/chat', null, {
-      params: { 
-        question: question, 
-        session_id: sessionId 
-      }
-    })
+    return request.post("/chat", null, {
+      params: {
+        question: question,
+        session_id: sessionId,
+      },
+    });
   },
 
   // 2. 获取特定会话的历史记录
   getHistory(sessionId) {
-    return request.get('/chat/history', {
-      params: { session_id: sessionId }
-    })
+    return request.get("/chat/history", {
+      params: { session_id: sessionId },
+    });
   },
 
   // 3. 获取所有会话列表
   getSessions() {
-    return request.get('/chat/sessions')
-  }
-}
+    return request.get("/chat/sessions");
+  },
+};

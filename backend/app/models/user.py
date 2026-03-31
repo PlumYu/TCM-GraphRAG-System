@@ -1,4 +1,4 @@
-from sqlalchemy import Integer, String, DateTime, Boolean
+from sqlalchemy import Integer, String, DateTime, Boolean, Column, JSON
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -23,6 +23,9 @@ class User(Base, TimestampMixin, SoftDeleteMixin):
     is_superuser: Mapped[bool] = mapped_column(Boolean, default=False, comment="是否管理员")
 
     chat_histories = relationship("ChatHistory", back_populates="user", cascade="all, delete-orphan")
+    gender: Mapped[str] = mapped_column(String(10), nullable=False, comment="性别: 男/女")
+    # 🌟 新增：用户的中医体质标签列表（存 JSON 数组）
+    constitutions = Column(JSON, nullable=True, default=["未知"], comment="中医九种体质标签列表")
 
     def __repr__(self):
         return f"<User(id={self.id}, username={self.username})>"

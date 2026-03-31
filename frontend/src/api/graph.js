@@ -1,4 +1,4 @@
-import request from '../utils/request'
+import request from "../utils/request";
 
 /**
  * 🕸️ 知识图谱相关 API 封装
@@ -6,8 +6,8 @@ import request from '../utils/request'
 export const graphApi = {
   // 1. 获取图谱可视化数据
   getVisualizeData(keyword) {
-    return request.get('/graph/graph/visualize', {
-      params: { keyword: keyword }
-    })
-  }
-}
+    return request.get("/graph/visualize", {
+      params: { keyword: keyword },
+    });
+  },
+};

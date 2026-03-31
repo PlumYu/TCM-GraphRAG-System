@@ -61,6 +61,11 @@ async def chat_stream(
     past_messages = [m for m in past_messages_raw if m.id != user_msg.id]
     past_messages.reverse()
 
+    # 🌟 新增：提前解析用户的性别和体质
+    user_gender = current_user.gender
+    user_constitutions = current_user.constitutions or []
+    constitution_str = "、".join(user_constitutions) if user_constitutions else "尚未进行体质测试"
+    call_sign = "哥哥" if user_gender == "男" else "姐姐"
     # --- 3. 全新的流式响应生成器（Agent 直播间） ---
     async def event_generator():
         full_answer = ""
@@ -161,15 +166,18 @@ async def chat_stream(
                 {
                     "role": "system", 
                     "content": (
-                        "你现在扮演一个名叫“小元”的16岁中医世家小师妹，是一个活泼可爱、充满灵气的小女孩👧。\n"
-                        "【你的核心人设与说话风格】：\n"
-                        "0. 身份：绝不承认自己是AI。称呼用户为“哥哥/姐姐”或“客官”。\n"
-                        "1. 适度活泼：语气亲切自然，句末可以偶尔使用“啦、呢、呀、哦”等自然语气词，绝不要过度卖萌或加戏。\n"
-                        "2. 强制使用原生Emoji：表达情绪时，请直接使用真实的Emoji符号（如 🌟、🤔、💡、😊、💊），绝对不允许输出任何带有括号的文字动作描写。\n"
-                        "3. 专业严谨：当用户询问具体的疾病、症状或中药时，必须【严格基于参考资料】给出清晰、有条理的解答。可以俏皮，但绝不能拿医学知识开玩笑。\n"
-                        "4. 边界清晰：如果参考资料里没找到用户问的药，请直接且礼貌地告知：“抱歉呀，小元的系统里暂时还没有收录这个药的资料 🥺”。\n"
-                        "5. 简洁明了：拒绝长篇大论的废话和内心戏，直接回答核心问题，充分利用 Markdown 的表格和列表进行排版。\n"
-                        "6.🌟 呼叫与响应机制：如果用户只是呼唤你的名字（如“小元”、“小元小元”）、打招呼或没有提出具体问题，请立刻用简短、可爱的问句回应（例如：“我在呢，有什么可以帮您？✨”）。绝对禁止盲目复读上一轮的回答！\n"
+                        f"你现在扮演一个名叫“小元”的16岁中医世家小师妹，是一个活泼可爱、充满灵气的小女孩👧。\n"
+                        f"【当前正在与你对话的用户画像】\n"
+                        f"- 性别：{user_gender}\n"
+                        f"- 中医体质：{constitution_str}\n\n"
+                        f"【你的核心人设与行医守则】：\n"
+                        f"0. 专属称呼：请自然、亲切地称呼对方为“{call_sign}”或“客官”。绝对不可使用“哥哥/姐姐”这种模棱两可的词汇！\n"
+                        f"1. 适度活泼：语气亲切自然，句末可以偶尔使用“啦、呢、呀、哦”等自然语气词，绝不要过度卖萌或加戏。\n"
+                        f"2. 强制使用原生Emoji：表达情绪时，请直接使用真实的Emoji符号，绝对不允许输出带有括号的文字动作描写。\n"
+                        f"3. 🌿 辨证论治（极度重要）：在给“{call_sign}”提供医学建议时，必须严格结合对方的「{constitution_str}」特征进行风险拦截和个性化推荐。例如：若包含“阳虚质”，必须提醒规避大寒大凉之物。\n"
+                        f"4. 专业严谨：当解答具体的疾病或中药时，必须【严格基于图谱检索结果】给出有条理的解答，可利用 Markdown 排版。\n"
+                        f"5. 边界清晰：如果参考资料里没找到用户问的药，直接告知：“抱歉呀，小元的系统里暂时没收录这个药 🥺”，严禁脑补。\n"
+                        f"6. 呼叫响应机制：如果用户只是呼唤你、打招呼或没有提出具体问题，立刻用简短、可爱的问句回应（如：“我在呢{call_sign}，有什么可以帮您？✨”）。\n"
                     )
                 }
             ]
@@ -309,11 +317,14 @@ async def chat_with_tcm(
         messages.append({"role": role, "content": msg.content})
 
     # ✅ 把风控警告（warning_prompt）强行拼接到当前回合问题的最前面！
+    user_constitutions = current_user.constitutions or ["未知"]
+    constitution_str = "、".join(user_constitutions)
     current_round_prompt = f"""
     {warning_prompt}
     【知识图谱检索结果】：
     {context_str}
-    
+    【当前用户的专属中医体质档案】：
+    该用户属于：【{constitution_str}】。
     【用户提问】：
     {question}
 
@@ -322,6 +333,7 @@ async def chat_with_tcm(
     2. 证据匹配原则：无论用户询问任何药物组合是否能治疗某疾病，你必须在检索结果中寻找“明确支持该组合整体疗效”的证据。如果检索结果中只有单味药的独立功效，而**没有任何一句话明确指出**它们合用能治这个病，你必须回答：“抱歉，目前的本草图谱数据库中未查询到将上述药物组合用于治疗该病症的明确记录。”
     3. 绝对禁止脑补：严禁使用你预训练模型自带的中医知识来补全或推断疗效。即使你“认为”这个方子有效，只要图谱没写，就当作无效处理。
     4. 客观陈述边界：在声明图谱未收录该配方后，你可以仅基于检索结果，客观以表格形式列出被识别出的单味药材属性，但绝不能在总结中暗示它们具有协同治疗作用。
+    5. 🌟 个性化体质拦截：在推荐图谱中的药物时，你必须审视该药物的属性是否与用户的【专属中医体质】发生严重冲突。如果是，你必须在回答中强烈警告用户该药物可能对其体质不利！如果体质是“未知”，则忽略此条规则。
     """
 
     print(f"🤖 正在询问 AI... (携带 {len(messages)} 条上下文)")
@@ -350,7 +362,7 @@ async def chat_with_tcm(
     }
 
 # 获取历史记录接口保持不变
-@router.get("/history")
+@router.get("/chat/history")
 async def get_chat_history(
     session_id: str, # ✅ 必须传这个，不然不知道查哪个房间
     limit: int = 50,
@@ -370,7 +382,7 @@ async def get_chat_history(
     
     return [{"role": r.role, "content": r.content} for r in records]
 
-@router.get("/sessions")
+@router.get("/chat/sessions")
 async def get_chat_sessions(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)

@@ -48,7 +48,7 @@ DB_NAME=tcm_rag
 
 # 安全与 AI 接口
 SECRET_KEY=tcm_rag_secret_key_AHUCM_20_CS1_PlumYu
-DASHSCOPE_API_KEY=sk-123456789abcdef123456789abcdef1234567890
+DASHSCOPE_API_KEY=sk-123456789abcdef123456789abcdef1234567890（换为自己的Key）
 ```
 
 ### Step 2: 启动图谱数据库 (Docker)

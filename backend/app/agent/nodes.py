@@ -36,9 +36,10 @@ llm = ChatOpenAI(
 # [新增] 节点 A：分诊大夫 (Triage) 所需的结构与绑定
 # ------------------------------------------
 class TriageDecision(BaseModel):
-    """定义分诊大夫输出的数据结构：是否需要追问，以及追问的话术"""
-    needs_clarification: bool = Field(description="用户的问题或症状是否过于模糊，必须进一步追问细节才能给出严谨的中医建议？")
-    clarify_msg: str = Field(description="如果需要追问，请给出委婉、专业的反问话术（如果不需要追问，留空即可）。")
+    """定义分诊大夫输出的数据结构：是否需要追问，以及是否属于闲聊"""
+    needs_clarification: bool = Field(description="用户的问题或症状是否过于模糊，必须进一步追问细节？")
+    is_chat: bool = Field(description="用户是否在进行日常打招呼、闲聊、吐槽或情感交流，而非具体的医疗咨询？")
+    clarify_msg: str = Field(description="如果需要追问，请给出专业的反问话术；如果是闲聊，可留空。")
 
 # 让 LLM 强制按照 TriageDecision 的格式输出 JSON
 triage_llm = llm.with_structured_output(TriageDecision)
@@ -63,36 +64,39 @@ structured_llm = llm.with_structured_output(TCMEntities)
 # ------------------------------------------
 def triage_node(state: GraphState) -> dict:
     """
-    判断用户的提问是否足够清晰。如果太模糊（比如只说“头痛”），则判定需要追问。
+    负责意图识别：将流量分发给 [闲聊] 或 [问药]。
     """
     question = state["question"]
-    print(f"--- [Agent Node] 分诊大夫 --- 正在评估问题质量: {question}")
+    print(f"--- [Agent Node] 分诊大夫 --- 正在识别意图: {question}")
     
-    # 构建分诊大夫的提示词
     prompt = ChatPromptTemplate.from_messages([
-        ("system", """你是一个中医分诊大夫。你需要判断用户的症状描述是否足以去医药图谱中进行初步检索。
-        【极其重要的放行规则（防止死循环）】：
-        1. 见好就收：只要用户提供的症状包含了 2 个及以上的具体表现（例如：头痛+模糊，或者打喷嚏+咳嗽），哪怕没有说明寒热虚实，你也必须判定 needs_clarification=False，立即放行！
-        2. 识别补充回答：如果【用户最新补充】是在回答你历史对话中的追问，证明用户已经在努力提供信息了，必须判定 needs_clarification=False，立即放行！严禁再次追问！
-        3. 仅拦截孤立词汇：只有当且仅当用户发了单一词汇（如仅有“头痛”、“救命”），且历史对话中完全没有其他信息时，才判定 needs_clarification=True，并给出极简短的1句反问。
+        ("system", """你是一个中医诊室的分诊助手。你需要判断用户的意图：
+        
+        1. 【闲聊意图 (is_chat=True)】：
+           - 用户在打招呼（你好、在吗）。
+           - 用户在分享心情、吐槽工作、聊天气。
+           - 用户在开玩笑或进行非医疗目的的对话。
+        
+        2. 【医疗意图 (is_chat=False)】：
+           - 用户描述症状（头晕、胃痛）。
+           - 用户询问某种中成药或药材。
+           - 用户咨询体质调理。
+           
+        3. 【拦截规则】：
+           - 只有在判定为医疗意图，且描述极度模糊（如只发一个词“疼”）时，才设置 needs_clarification=True。
+           - 闲聊意图下，needs_clarification 永远为 False。
         """),
         ("user", "{question}")
     ])
     
-    # 将 prompt 和 结构化输出的 LLM 串联成一条流水线
     chain = prompt | triage_llm
-    # 执行推理，拿到结构化的判断结果
     decision = chain.invoke({"question": question})
     
-    # 打印一下大模型的判断结果，方便后端调试
-    if decision.needs_clarification:
-        print(f"   -> 判定: 描述模糊，需要追问！话术: {decision.clarify_msg}")
-    else:
-        print("   -> 判定: 描述清晰，放行给药师！")
-        
-    # 将结果更新到 LangGraph 的状态字典 (GraphState) 中
+    print(f"   -> 意图判定: {'[闲聊]' if decision.is_chat else '[医疗]'}")
+    
     return {
         "needs_clarification": decision.needs_clarification,
+        "is_chat": decision.is_chat,
         "clarify_msg": decision.clarify_msg
     }
 
@@ -140,7 +144,9 @@ def retrieve_from_neo4j(state: GraphState) -> dict:
     # 2. MATCH (n)-[r]-(m)：找到所有和节点 n 有直接关系 r 的节点 m
     # 3. RETURN ...：返回两端的节点标签、节点名称，以及它们的关系类型。限制最多返回50条防止大模型上下文爆栈。
     query = """
-    MATCH (n) WHERE n.name IN $entities
+    UNWIND $entities AS entity
+    MATCH (n) 
+    WHERE n.name CONTAINS entity  // 👈 核心改动：逐个提取实体进行模糊包含匹配
     MATCH (n)-[r]-(m)
     RETURN labels(n)[0] AS n_label, n.name AS n_name,
            type(r) AS rel_type,

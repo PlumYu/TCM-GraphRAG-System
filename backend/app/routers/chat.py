@@ -84,9 +84,16 @@ async def chat_stream(
                 agent_input = question
 
             # 获取 LangGraph 智能体的完整返回结果 (传入带记忆的 agent_input)
-            rag_result = await asyncio.to_thread(tcm_agent.invoke, {"question": agent_input})
-            # 👆 ----------------------------------------- 👆
-            # --- 解析分诊大夫的信号 ---
+            rag_result = await asyncio.to_thread(tcm_agent.invoke, {
+                "question": agent_input,
+                "user_profile": {
+                    "gender": user_gender,
+                    "constitutions": user_constitutions
+                }
+            })
+            
+            # --- 提取三大信号灯 ---
+            is_chat = rag_result.get("is_chat", False)
             needs_clarification = rag_result.get("needs_clarification", False)
             clarify_msg = rag_result.get("clarify_msg", "")
             
@@ -94,24 +101,35 @@ async def chat_stream(
             context_str = ""
 
             # ==========================================
-            # 🌿 分支 A：触发追问机制（不查图谱，直接让小元反问）
+            # 🌿 分支 A：[新增] 判定为闲聊 -> 开启陪聊模式
             # ==========================================
-            if needs_clarification:
-                yield f"data: {json.dumps({'type': 'status', 'msg': '🤔 症状有点模糊，小元正在核对细节...'})}\n\n"
-                await asyncio.sleep(0.1)
+            if is_chat:
+                yield f"data: {json.dumps({'type': 'status', 'msg': f'✨ 正在和{call_sign}谈心...'})}\n\n"
                 
-                # 给小元下达“追问指令”
+                # 🌟 这里的 Prompt 必须包含用户的具体问题，否则它不知道你在委屈啥
                 current_round_prompt = f"""
-                【系统强制拦截】：用户的提问或症状描述过于模糊。
-                后台老中医给出的追问建议是：“{clarify_msg}”
-                
+                【用户正在跟你分享心情/闲聊】：
+                "{question}"
+
+                【你的身份】：中医小师妹“小元”。
                 【你的任务】：
-                请完全基于上述建议，用你“小元”的可爱、贴心语气向用户反问，收集更多细节。
-                严禁在此刻直接给出任何诊断、推荐任何药物，或者随意脑补疗效！你现在的作用只是一个分诊台小护士。
+                1. 针对用户上面这句话，给出极高情绪价值的回复。被骂了要抱抱，委屈了要安慰。
+                2. 绝对严禁推荐药物！
+                3. 顺带提一句体质关怀（当前用户是 {constitution_str}）。例如：“哥哥别难过啦，气郁了对身体不好，记得喝点玫瑰花茶疏肝解郁呀~”
                 """
 
             # ==========================================
-            # 🌿 分支 B：问题清晰，正常走图谱检索与风控逻辑
+            # 🌿 分支 B：[原有] 判定为模糊 -> 触发追问机制
+            # ==========================================
+            elif needs_clarification:
+                yield f"data: {json.dumps({'type': 'status', 'msg': '🤔 描述有点模糊，小元想再确认下...'})}\n\n"
+                current_round_prompt = f"""
+                【系统拦截】：描述模糊。建议追问：{clarify_msg}
+                【任务】：用小元的语气向{call_sign}进行反问，收集细节，不准给药。
+                """
+
+            # ==========================================
+            # 🌿 分支 C：[原有] 判定为专业 -> 走图谱与风控
             # ==========================================
             else:
                 extracted_entities = rag_result.get("entities", [])

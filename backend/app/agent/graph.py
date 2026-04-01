@@ -9,17 +9,21 @@ from .nodes import triage_node, extract_entities, retrieve_from_neo4j
 # ==========================================
 def route_triage(state: GraphState) -> str:
     """
-    这是一个路由函数。它负责检查 'triage_node' 的输出状态，
-    并决定下一步把数据流推向哪个节点。
+    负责检查 'triage_node' 的输出，决定流向。
     """
-    # 检查状态字典里，分诊大夫是否判定需要追问
+    # 1. 新增分支：如果判定为闲聊意图
+    if state.get("is_chat"):
+        print("   [路由机制] -> 判定为日常闲聊，准备由 chat.py 开启陪聊模式。")
+        return END  # 👈 这里直接 END，不跳节点了
+
+    # 2. 原有逻辑：检查分诊大夫是否判定需要追问
     if state.get("needs_clarification"):
         print("   [路由机制] -> 触发追问分支，提前结束 Agent 图谱流转。")
-        # 返回 END，意味着终止图谱节点的向下流转，直接把当前数据返回给主程序
         return END
+    
+    # 3. 原有逻辑：问题清晰，进入专业问药流程
     else:
         print("   [路由机制] -> 问题清晰，流转至 [提取实体] 节点。")
-        # 返回下一个节点的名称，让数据流向药师
         return "extract_entities"
 
 
@@ -31,7 +35,6 @@ def build_tcm_graph():
     workflow.add_node("triage_node", triage_node)
     workflow.add_node("extract_entities", extract_entities)
     workflow.add_node("retrieve_from_neo4j", retrieve_from_neo4j)
-
     # 3. 设置大门（起点）：所有人必须先过分诊大夫这一关
     workflow.set_entry_point("triage_node")
 
@@ -42,14 +45,15 @@ def build_tcm_graph():
         "triage_node",         # 数据从哪个节点出来
         route_triage,          # 经过哪个路由函数进行判断
         {
-            # 路由函数的返回值 : 实际指向的下一个节点
-            END: END, 
-            "extract_entities": "extract_entities" 
+           # 路由函数的返回值 : 实际指向的下一个节点
+            "extract_entities": "extract_entities",
+            END: END
         }
     )
 
     # 5. 接通“普通网线”（单向无脑流转）
-    # 如果走到了提取实体，那下一步必然是去查图谱，查完必然是结束。
+
+    # 💊 专业路径：提取 -> 查图谱 -> 结束
     workflow.add_edge("extract_entities", "retrieve_from_neo4j")
     workflow.add_edge("retrieve_from_neo4j", END)
 

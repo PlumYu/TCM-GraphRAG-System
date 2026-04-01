@@ -66,7 +66,7 @@ docker-compose up -d
 cd backend
 ```
 
-#### 1. 注入中药基础说明书数据至 MySQL
+#### 1. 注入中药基础说明书数据至 MySQL 和 Neo4j
 ```python
 python scripts/init_db_data.py
 ```
@@ -75,6 +75,7 @@ python scripts/init_db_data.py
 
 ```python
 python scripts/import_risk_data.py
+python sync_mysql_to_neo4j.py
 ```
 ### Step 4: 启动正式服务
 🐍 启动后端 (Backend)

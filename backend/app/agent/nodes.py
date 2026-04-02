@@ -82,11 +82,31 @@ structured_llm = llm.with_structured_output(TCMEntities)
 # ------------------------------------------
 # [新增节点] 1. 分诊大夫：负责评估问题质量
 # ------------------------------------------
-def triage_node(state: GraphState) -> dict:
+def triage_node(state: GraphState | AgentState) -> dict:
     """
     负责意图识别：将流量分发给 [闲聊] 或 [问药]。
+    支持 GraphState 和 AgentState 两种状态类型。
     """
-    question = state["question"]
+    # Extract question from either state type
+    if "messages" in state and state.get("messages"):
+        # AgentState: get question from last user message or state
+        question = state.get("question", "")
+        if not question:
+            # Try to extract from messages
+            from langchain_core.messages import HumanMessage
+
+            for msg in reversed(state["messages"]):
+                if isinstance(msg, HumanMessage):
+                    question = msg.content
+                    break
+    else:
+        # GraphState: question is direct field
+        question = state.get("question", "")
+
+    if not question:
+        # Default to non-chat if no question found
+        return {"is_chat": False, "needs_clarification": False, "clarify_msg": ""}
+
     logger.info("分诊大夫识别意图", extra={"node": "triage", "question": question})
 
     prompt = ChatPromptTemplate.from_messages(

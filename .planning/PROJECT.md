@@ -50,6 +50,17 @@
 - [x] 结构化日志（logging.py with JSON/text modes） — Phase 1
 - [x] 测试框架（pytest + fixtures） — Phase 1
 
+### Validated in Phase 5
+
+<!-- Phase 5 - API + SSE Protocol 完成的能力 -->
+
+- [x] SSE 事件类型系统（SSEEventType enum: agent_start, tool_call, tool_result, content, conflict_warning, done, error） — Phase 5
+- [x] 终端事件保证（try/except/else 模式确保 done/error 必定发出） — Phase 5
+- [x] 工具调用事件流（tool_call → tool_result 序列） — Phase 5
+- [x] 冲突警告结构化事件（conflict_warning with severity, pairs, reasons） — Phase 5
+- [x] astream(version="v2") 流式集成 — Phase 5
+- [x] Pydantic 事件模型（Swagger UI 文档支持） — Phase 5
+
 ### Out of Scope
 
 - 移动端 App — 先做好 Web 端

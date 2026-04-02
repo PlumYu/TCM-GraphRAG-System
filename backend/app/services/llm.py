@@ -1,53 +1,112 @@
-# backend/app/services/llm.py
-import os
-from http import HTTPStatus
-import dashscope
-from dashscope import Generation
+"""Unified LLM service supporting Qwen, GLM, DeepSeek via ChatOpenAI."""
+
+import logging
+from typing import AsyncIterator, Dict, List
+
+from langchain_openai import ChatOpenAI
+
 from app.core.config import settings
-# 从环境变量读取 Key，防止硬编码泄露
-dashscope.api_key = settings.DASHSCOPE_API_KEY
 
-def call_qwen_multi_turn(messages: list) -> str:
-    """
-    🚀 升级版：调用通义千问 (多轮对话原生支持)
-    接收标准的 messages 数组: [{"role": "system", "content": "..."}, {"role": "user", ...}]
-    """
-    try:
-        response = Generation.call(
-            model='qwen-turbo', 
-            messages=messages,
-            result_format='message'
-        )
-        
-        if response.status_code == HTTPStatus.OK:
-            return response.output.choices[0].message.content
-        else:
-            return f"❌ AI 调用失败: {response.code} - {response.message}"
-            
-    except Exception as e:
-        return f"❌ 发生错误: {str(e)}"
+logger = logging.getLogger(__name__)
 
-def call_qwen_stream(messages: list):
+
+class LLMService:
     """
-    🌊 真流式版：调用通义千问
-    利用 generator 机制，模型蹦出几个字，就向外 yield 几个字
+    Unified LLM service supporting multiple providers.
+
+    Provider switching controlled by LLM_PROVIDER environment variable.
+    All providers use OpenAI-compatible interface via ChatOpenAI.
     """
-    try:
-        # 🚨 核心区别：加上 stream=True 和 incremental_output=True
-        responses = Generation.call(
-            model='qwen-turbo', 
-            messages=messages,
-            result_format='message',
-            stream=True,             # 开启流式
-            incremental_output=True  # 开启增量输出（每次只吐新字）
+
+    _instance = None
+    _llm: ChatOpenAI = None
+
+    # Provider configuration mapping (per RESEARCH.md Pattern 4)
+    PROVIDER_CONFIGS = {
+        "qwen": {
+            "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            "default_model": "qwen-plus",
+        },
+        "glm": {
+            "base_url": "https://open.bigmodel.cn/api/paas/v4/",
+            "default_model": "glm-4",
+        },
+        "deepseek": {
+            "base_url": "https://api.deepseek.com/v1",
+            "default_model": "deepseek-chat",
+        },
+    }
+
+    def __new__(cls):
+        """Singleton pattern to ensure single LLM instance."""
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+            cls._instance._initialize()
+        return cls._instance
+
+    def _initialize(self):
+        """Initialize ChatOpenAI with provider-specific configuration."""
+        provider = settings.LLM_PROVIDER.lower()
+        if provider not in self.PROVIDER_CONFIGS:
+            logger.warning(
+                "Unknown LLM provider, falling back to qwen",
+                extra={"requested": provider, "fallback": "qwen"},
+            )
+            provider = "qwen"
+
+        config = self.PROVIDER_CONFIGS[provider]
+
+        # Allow override from settings (per CONTEXT.md discretion)
+        base_url = settings.LLM_BASE_URL or config["base_url"]
+        model = settings.LLM_MODEL_NAME or config["default_model"]
+        api_key = settings.LLM_API_KEY_RESOLVED  # Handles backward compatibility
+
+        self._llm = ChatOpenAI(
+            api_key=api_key,
+            base_url=base_url,
+            model=model,
+            temperature=0,  # Per existing nodes.py pattern
         )
-        
-        for response in responses:
-            if response.status_code == HTTPStatus.OK:
-                # 拿到最新的字，立刻 yield 交出去
-                yield response.output.choices[0].message.content
-            else:
-                yield f"❌ AI 调用失败: {response.code} - {response.message}"
-                
-    except Exception as e:
-        yield f"\n❌ 发生错误: {str(e)}"
+
+        logger.info(
+            "LLM service initialized",
+            extra={
+                "provider": provider,
+                "model": model,
+                "base_url": base_url,
+            },
+        )
+
+    def get_llm(self) -> ChatOpenAI:
+        """Get the ChatOpenAI instance for direct use."""
+        return self._llm
+
+    async def call(self, messages: List[Dict]) -> str:
+        """
+        Non-streaming call.
+
+        Args:
+            messages: List of message dicts with role and content
+
+        Returns:
+            Response content string
+        """
+        response = await self._llm.ainvoke(messages)
+        return response.content
+
+    async def stream(self, messages: List[Dict]) -> AsyncIterator[str]:
+        """
+        Streaming call for SSE responses.
+
+        Args:
+            messages: List of message dicts with role and content
+
+        Yields:
+            Content chunks as strings
+        """
+        async for chunk in self._llm.astream(messages):
+            yield chunk.content
+
+
+# Singleton instance for application-wide use
+llm_service = LLMService()

@@ -88,13 +88,15 @@ def route_triage_react(state: AgentState) -> str:
 
 
 def build_react_agent_graph():
-    """构建 ReAct Agent StateGraph (AGNT-01)."""
+    """构建 ReAct Agent StateGraph (AGNT-01, AGNT-02)."""
     builder = StateGraph(AgentState)
 
     # 注册节点
     builder.add_node("triage", triage_node)
     builder.add_node("agent", agent_node)
     builder.add_node("tools", ToolNode(ALL_TOOLS))
+    builder.add_node("conflict_guard", conflict_guard_node)
+    builder.add_node("update_state", update_state_after_tools)
 
     # 入口
     builder.add_edge(START, "triage")
@@ -110,9 +112,15 @@ def build_react_agent_graph():
     builder.add_conditional_edges(
         "agent",
         should_continue,
-        {"tools": "tools", "conflict_guard": "agent", "end": END},
+        {"tools": "tools", "conflict_guard": "conflict_guard", "end": END},
     )
-    builder.add_edge("tools", "agent")  # 循环回来
+
+    # conflict_guard -> tools (execute check)
+    builder.add_edge("conflict_guard", "tools")
+
+    # tools -> update_state -> agent (loop back)
+    builder.add_edge("tools", "update_state")
+    builder.add_edge("update_state", "agent")
 
     return builder.compile()
 

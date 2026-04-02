@@ -313,3 +313,99 @@ def _contains_drug_names(state: AgentState) -> bool:
     ]
     content = last_message.content or ""
     return any(kw in content for kw in drug_keywords)
+
+
+# ==========================================
+# 5. State Guard: Conflict Detection (AGNT-02)
+# ==========================================
+
+# Drug list for conflict detection
+DRUG_LIST = [
+    "人参",
+    "黄芪",
+    "当归",
+    "附子",
+    "白术",
+    "茯苓",
+    "甘草",
+    "川芎",
+    "白芍",
+    "熟地",
+    "桂枝",
+    "麻黄",
+    "细辛",
+    "干姜",
+    "藜芦",
+    "大戟",
+    "甘遂",
+    "芫花",
+    "乌头",
+    "半夏",
+    "瓜蒌",
+    "贝母",
+    "白蔹",
+    "白及",
+    "硫黄",
+    "朴硝",
+    "水银",
+    "砒霜",
+]
+
+
+def conflict_guard_node(state: AgentState) -> dict:
+    """
+    State Guard: Enforce conflict detection before drug-related responses (AGNT-02).
+
+    When a response contains drug names but conflicts_checked is False,
+    forces a check_drug_conflicts tool call.
+    """
+    last_message = state["messages"][-1]
+
+    # Already checked conflicts, allow
+    if state.get("conflicts_checked", False):
+        return {}
+
+    # Extract drug names from message
+    drug_names = _extract_drug_names_from_message(last_message)
+
+    if not drug_names:
+        return {}  # No drug names, allow
+
+    # Force check_drug_conflicts tool call
+    tool_call = {
+        "name": "check_drug_conflicts",
+        "args": {"drug_names": drug_names},
+        "id": f"guard_{len(state.get('tool_call_history', []))}",
+    }
+
+    # Create AI message with tool call
+    from langchain_core.messages import AIMessage
+
+    ai_message = AIMessage(content="", tool_calls=[tool_call])
+
+    logger.info(
+        "Conflict guard triggered",
+        extra={"drug_names": drug_names, "tool_call_id": tool_call["id"]},
+    )
+
+    return {"messages": [ai_message]}
+
+
+def _extract_drug_names_from_message(message) -> list[str]:
+    """Extract drug names from a message."""
+    if not hasattr(message, "content") or not message.content:
+        return []
+
+    content = message.content
+    return [drug for drug in DRUG_LIST if drug in content]
+
+
+def update_state_after_tools(state: AgentState) -> dict:
+    """Update state after tool execution."""
+    last_message = state["messages"][-1]
+
+    # If check_drug_conflicts returned, mark conflicts_checked
+    if hasattr(last_message, "name") and last_message.name == "check_drug_conflicts":
+        return {"conflicts_checked": True}
+
+    return {}

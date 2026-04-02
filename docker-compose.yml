@@ -14,3 +14,13 @@ services:
     volumes:
       - ./neo4j_data/data:/data            # 把图谱数据存到本地，防止重启后数据丢失
       - ./neo4j_data/logs:/logs
+
+  qdrant:
+    image: qdrant/qdrant:v1.17.1
+    container_name: tcm_qdrant
+    restart: unless-stopped
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - ./qdrant_data:/qdrant/storage

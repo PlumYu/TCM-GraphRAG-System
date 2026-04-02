@@ -31,6 +31,15 @@ class Settings(BaseSettings):
     # Logging configuration
     LOG_FORMAT: str = "text"  # text (dev) | json (prod)
 
+    # Qdrant configuration
+    QDRANT_HOST: str = "localhost"
+    QDRANT_PORT: int = 6333
+
+    # Embedding model configuration
+    EMBEDDING_MODEL: str = "BAAI/bge-large-zh-v1.5"
+    EMBEDDING_DEVICE: str = "cuda"
+    EMBEDDING_BATCH_SIZE: int = 16
+
     @property
     def DATABASE_URL(self) -> str:
         """Tortoise ORM format: mysql:// (NOT mysql+aiomysql://)"""

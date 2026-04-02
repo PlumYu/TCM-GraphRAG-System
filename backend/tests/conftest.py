@@ -1,5 +1,12 @@
 """Shared pytest fixtures for TCM-GraphRAG backend tests."""
 
+import sys
+from unittest.mock import MagicMock
+
+# Mock VectorService before any imports to avoid CUDA initialization
+mock_vector_service_module = MagicMock()
+sys.modules["app.services.vector_service"] = mock_vector_service_module
+
 from pytest_asyncio import fixture
 from tortoise import Tortoise
 

@@ -25,7 +25,7 @@ def test_all_responses_have_neo4j_id():
     assert hasattr(summary, "neo4j_id")
 
     # HybridSearchResult
-    result = HybridSearchResult(name="人参", rrf_score=0.5)
+    result = HybridSearchResult(name="人参", source="vector", rrf_score=0.5)
     assert hasattr(result, "neo4j_id")
 
 

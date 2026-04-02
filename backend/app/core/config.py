@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     # Qdrant configuration
     QDRANT_HOST: str = "localhost"
     QDRANT_PORT: int = 6333
+    QDRANT_API_KEY: Optional[str] = None  # Optional API key for authenticated Qdrant
 
     # Embedding model configuration
     EMBEDDING_MODEL: str = "BAAI/bge-large-zh-v1.5"

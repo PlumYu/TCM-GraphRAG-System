@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(wc -l .planning/codebase/*.md)",
+      "Bash(grep -E '\\(sk-[a-zA-Z0-9]{20,}|sk_live_[a-zA-Z0-9]+|sk_test_[a-zA-Z0-9]+|ghp_[a-zA-Z0-9]{36}|gho_[a-zA-Z0-9]{36}|glpat-[a-zA-Z0-9_-]+|AKIA[A-Z0-9]{16}|xox[baprs]-[a-zA-Z0-9-]+|-----BEGIN.*PRIVATE KEY|eyJ[a-zA-Z0-9_-]+\\\\.eyJ[a-zA-Z0-9_-]+\\\\.\\)' .planning/codebase/*.md)",
+      "WebSearch",
+      "Skill(gsd:execute-phase)",
+      "Bash(docker --version)",
+      "Bash(docker compose:*)",
+      "Bash(nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader)",
+      "Bash(docker-compose version:*)",
+      "Bash(grep -l \"## Validation Architecture\" .planning/phases/02-vector-store/*-RESEARCH.md)",
+      "Bash(sed:*)",
+      "Bash(grep -h \"requirements_addressed\\\\|requirements:\" .planning/phases/02-vector-store/*-PLAN.md)",
+      "Bash(docker-compose up:*)",
+      "Bash(docker start:*)",
+      "Bash(QDRANT_API_KEY=Y1tR4eW7qA9sD2f uv run python -m pytest tests/test_vector_integration.py -v --tb=short)",
+      "Bash(docker port wm-ai-qdrant:*)",
+      "Bash(curl:*)"
+    ]
+  }
+}

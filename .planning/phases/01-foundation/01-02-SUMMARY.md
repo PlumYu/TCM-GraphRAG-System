@@ -110,3 +110,9 @@ None - no external service configuration required. LOG_FORMAT defaults to "text"
 ---
 *Phase: 01-foundation*
 *Completed: 2026-04-02*
+
+## Self-Check: PASSED
+
+- FOUND: backend/app/core/logging.py
+- FOUND: 4f472ff (Task 1 commit)
+- FOUND: 9ddd2c9 (Task 2 commit)

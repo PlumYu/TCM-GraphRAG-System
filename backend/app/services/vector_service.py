@@ -48,10 +48,14 @@ class VectorService:
     """Singleton service for Qdrant vector operations and embedding generation."""
 
     def __init__(self) -> None:
-        self.client = QdrantClient(
-            host=settings.QDRANT_HOST,
-            port=settings.QDRANT_PORT,
-        )
+        client_kwargs: dict = {
+            "host": settings.QDRANT_HOST,
+            "port": settings.QDRANT_PORT,
+            "https": False,  # HTTP for local development
+        }
+        if settings.QDRANT_API_KEY:
+            client_kwargs["api_key"] = settings.QDRANT_API_KEY
+        self.client = QdrantClient(**client_kwargs)
         self.model = SentenceTransformer(
             settings.EMBEDDING_MODEL,
             device=settings.EMBEDDING_DEVICE,

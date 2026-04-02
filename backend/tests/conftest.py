@@ -5,6 +5,13 @@ from tortoise import Tortoise
 
 from app.core.config import Settings
 
+# Import mock fixtures for service testing
+from tests.fixtures.mock_services import (  # noqa: F401
+    mock_graph_service,
+    mock_user,
+    mock_vector_service,
+)
+
 
 @fixture
 async def tortoise_session():

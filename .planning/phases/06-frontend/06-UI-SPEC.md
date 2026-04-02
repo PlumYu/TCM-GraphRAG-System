@@ -1,10 +1,11 @@
 ---
 phase: 06
 slug: frontend
-status: draft
+status: approved
 shadcn_initialized: false
 preset: none
 created: 2026-04-03
+approved: 2026-04-03
 ---
 
 # Phase 6 — UI Design Contract
@@ -369,14 +370,14 @@ interface ConflictWarningCardProps {
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS — Chinese labels defined, AI persona documented
-- [ ] Dimension 2 Visuals: PASS — Component specs with structure diagrams
-- [ ] Dimension 3 Color: PASS — 60/30/10 split, accent reserved-for list explicit
-- [ ] Dimension 4 Typography: PASS — 4 sizes declared, line heights specified
-- [ ] Dimension 5 Spacing: PASS — 7 tokens, multiples of 4, exceptions documented
-- [ ] Dimension 6 Registry Safety: PASS — npm packages only, no third-party registries
+- [x] Dimension 1 Copywriting: PASS — Chinese labels defined, AI persona documented
+- [x] Dimension 2 Visuals: PASS — Component specs with structure diagrams (FLAG: focal point not declared, non-blocking)
+- [x] Dimension 3 Color: PASS — 60/30/10 split, accent reserved-for list explicit
+- [x] Dimension 4 Typography: PASS — 4 sizes declared, line heights specified
+- [x] Dimension 5 Spacing: PASS — 7 tokens, multiples of 4, exceptions documented
+- [x] Dimension 6 Registry Safety: PASS — npm packages only, no third-party registries
 
-**Approval:** pending
+**Approval:** approved 2026-04-03
 
 ---
 

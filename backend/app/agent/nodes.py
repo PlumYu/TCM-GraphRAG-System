@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from app.core.config import settings
 
-from .state import GraphState
+from .state import AgentState, GraphState
 
 # 加载 .env 文件中的环境变量
 load_dotenv()
@@ -226,3 +226,90 @@ def retrieve_from_neo4j(state: GraphState) -> dict:
 
     # 更新状态：把组装好的图谱文本塞进 state 的 'graph_context' 字段，供主控台调用
     return {"graph_context": graph_context}
+
+
+# ==========================================
+# 4. ReAct Agent 节点 (AGNT-01, AGNT-04)
+# ==========================================
+
+
+def agent_node(state: AgentState) -> dict:
+    """
+    ReAct Agent 节点：LLM 决定调用哪些工具 (AGNT-01).
+    """
+    from app.services.llm import llm_service
+    from app.tools import ALL_TOOLS
+
+    llm = llm_service.get_llm()
+    llm_with_tools = llm.bind_tools(ALL_TOOLS)
+
+    response = llm_with_tools.invoke(state["messages"])
+
+    # 更新迭代计数和工具调用历史
+    new_history = []
+    if hasattr(response, "tool_calls") and response.tool_calls:
+        for tc in response.tool_calls:
+            new_history.append({"name": tc["name"], "args": str(tc.get("args", {}))})
+
+    logger.info(
+        "Agent node executed",
+        extra={
+            "iterations": state.get("iterations", 0) + 1,
+            "tool_calls": len(new_history),
+        },
+    )
+
+    return {
+        "messages": [response],
+        "iterations": state.get("iterations", 0) + 1,
+        "tool_call_history": state.get("tool_call_history", []) + new_history,
+    }
+
+
+def should_continue(state: AgentState) -> str:
+    """
+    条件路由：决定下一步是工具调用、冲突守卫还是结束 (AGNT-02, AGNT-04).
+    """
+    last_message = state["messages"][-1]
+
+    # 无工具调用 → 检查是否需要冲突守卫
+    if not hasattr(last_message, "tool_calls") or not last_message.tool_calls:
+        # D-03: 检查是否包含药物名称且未检查冲突
+        if _contains_drug_names(state) and not state.get("conflicts_checked", False):
+            return "conflict_guard"
+        return "end"
+
+    # D-04: max_steps 检查
+    if state.get("iterations", 0) >= state.get("max_iterations", 5):
+        return "end"  # 优雅降级
+
+    # D-05: 重复工具调用检测
+    for tc in last_message.tool_calls:
+        call_sig = {"name": tc["name"], "args": str(tc.get("args", {}))}
+        if call_sig not in state.get("tool_call_history", []):
+            return "tools"  # 有新工具调用
+
+    return "end"  # 所有调用都是重复的
+
+
+def _contains_drug_names(state: AgentState) -> bool:
+    """检查最后一条消息是否包含药物名称"""
+    last_message = state["messages"][-1]
+    if not hasattr(last_message, "content"):
+        return False
+
+    # 使用工具注册中的药物关键词
+    drug_keywords = [
+        "人参",
+        "黄芪",
+        "当归",
+        "附子",
+        "白术",
+        "茯苓",
+        "甘草",
+        "川芎",
+        "白芍",
+        "熟地",
+    ]
+    content = last_message.content or ""
+    return any(kw in content for kw in drug_keywords)

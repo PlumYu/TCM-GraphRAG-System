@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     EMBEDDING_DEVICE: str = "cuda"
     EMBEDDING_BATCH_SIZE: int = 16
 
+    # Agent configuration (AGNT-04)
+    AGENT_MAX_STEPS: int = 5
+
     @property
     def DATABASE_URL(self) -> str:
         """Tortoise ORM format: mysql:// (NOT mysql+aiomysql://)"""

@@ -80,3 +80,10 @@ Each task was committed atomically:
 ## Next Steps
 
 Ready for Plan 03-01: Response models + Drug tools implementation.
+
+## Self-Check: PASSED
+
+- mock_services.py: FOUND
+- Commit a1647d8: FOUND
+- Commit 70db183: FOUND
+- Commit 06f3a47: FOUND

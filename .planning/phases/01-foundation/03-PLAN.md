@@ -157,15 +157,15 @@ async with engine.begin() as conn:
     Convert mixin classes to work with Tortoise (keep as classes, not Model subclasses):
     ```python
     """Mixin classes for Tortoise ORM models."""
-    
+
     from tortoise import fields
     from datetime import datetime
-    
+
     class TimestampMixin:
         """Mixin for created_at and updated_at timestamps."""
         created_at = fields.DatetimeField(auto_now_add=True, null=False)
         updated_at = fields.DatetimeField(auto_now=True, null=False)
-    
+
     class SoftDeleteMixin:
         """Mixin for soft delete functionality."""
         deleted_at = fields.DatetimeField(null=True, default=None)
@@ -178,10 +178,10 @@ async with engine.begin() as conn:
     **2. Rewrite backend/app/models/user.py:**
     ```python
     """User model for TCM GraphRAG system."""
-    
+
     from tortoise import Model, fields
     from app.models.mixins import TimestampMixin, SoftDeleteMixin
-    
+
     class User(Model, TimestampMixin, SoftDeleteMixin):
         """User model for authentication and profile."""
         
@@ -207,10 +207,10 @@ async with engine.begin() as conn:
     **3. Rewrite backend/app/models/drug.py:**
     ```python
     """Drug model for TCM knowledge."""
-    
+
     from tortoise import Model, fields
     from app.models.mixins import TimestampMixin
-    
+
     class Drug(Model, TimestampMixin):
         """中药模型."""
         
@@ -233,9 +233,9 @@ async with engine.begin() as conn:
     **4. Rewrite backend/app/models/history.py:**
     ```python
     """ChatHistory model for conversation storage."""
-    
+
     from tortoise import Model, fields
-    
+
     class ChatHistory(Model):
         """Chat history model."""
         
@@ -409,7 +409,7 @@ async with engine.begin() as conn:
   </done>
 </task>
 
-<task type="auto">
+<task type="auto" tdd="true">
   <name>Task 3: Update router database dependency injection</name>
   <files>backend/app/routers/*.py, backend/app/deps.py</files>
   <read_first>
@@ -420,6 +420,12 @@ async with engine.begin() as conn:
     - backend/app/routers/drugs.py (uses get_db)
     - .planning/phases/01-foundation/01-RESEARCH.md (Pattern: Tortoise doesn't need explicit DI)
   </read_first>
+  <behavior>
+    - Test 1: grep finds NO Depends(get_db) in routers or deps.py
+    - Test 2: deps.py uses await User.get_or_none() for user lookup
+    - Test 3: router functions no longer have db: AsyncSession parameter
+    - Test 4: all routers use direct Tortoise model methods (get, all, filter, save)
+  </behavior>
   <action>
     **Note:** Tortoise ORM models can be used directly without dependency injection.
     The `get_db()` pattern from SQLAlchemy is not needed for Tortoise.

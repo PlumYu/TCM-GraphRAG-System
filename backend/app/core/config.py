@@ -1,26 +1,64 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Optional
 
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
 class Settings(BaseSettings):
-    # 数据库配置
+    # Database configuration
     DB_HOST: str
     DB_PORT: int
     DB_USER: str
     DB_PASSWORD: str
     DB_NAME: str
-    # 项目密钥
+
+    # Project secret key
     SECRET_KEY: str
-# ✅ 【新增】阿里云 API Key
-    # Optional[str] = None 表示如果不填也不会立刻报错（但用的时候会报错）
+
+    # Neo4j configuration
+    NEO4J_URI: str = "neo4j://localhost:7687"
+    NEO4J_USER: str = "neo4j"
+    NEO4J_PASSWORD: str = "tcm_password_123"
+
+    # LLM configuration
+    LLM_PROVIDER: str = "qwen"  # qwen | glm | deepseek
+    LLM_API_KEY: str  # Required - primary API key
+    LLM_BASE_URL: Optional[str] = None  # Optional override
+    LLM_MODEL_NAME: Optional[str] = None  # Optional override
+
+    # Backward compatibility - DASHSCOPE_API_KEY maps to LLM_API_KEY
     DASHSCOPE_API_KEY: Optional[str] = None
+
+    # Logging configuration
+    LOG_FORMAT: str = "text"  # text (dev) | json (prod)
+
     @property
     def DATABASE_URL(self) -> str:
-        return f"mysql+aiomysql://{self.DB_USER}:{self.DB_PASSWORD}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
+        """Tortoise ORM format: mysql:// (NOT mysql+aiomysql://)"""
+        return f"mysql://{self.DB_USER}:{self.DB_PASSWORD}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
+
+    @property
+    def LLM_API_KEY_RESOLVED(self) -> str:
+        """Resolve API key from LLM_API_KEY or DASHSCOPE_API_KEY for backward compatibility."""
+        return self.LLM_API_KEY or self.DASHSCOPE_API_KEY or ""
 
     model_config = SettingsConfigDict(
-        env_file=".env", 
+        env_file=".env",
         env_ignore_empty=True,
-        extra='ignore'  # 关键：忽略 .env 里那些没定义的多余变量，防止报错
+        extra="ignore",  # Ignore undefined env variables
     )
 
+
 settings = Settings()
+
+# TORTOISE_ORM configuration for Aerich
+TORTOISE_ORM = {
+    "connections": {
+        "default": f"mysql://{settings.DB_USER}:{settings.DB_PASSWORD}@{settings.DB_HOST}:{settings.DB_PORT}/{settings.DB_NAME}"
+    },
+    "apps": {
+        "models": {
+            "models": ["app.models.user", "app.models.drug", "app.models.history"],
+            "default_connection": "default",
+        }
+    },
+}

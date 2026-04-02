@@ -11,6 +11,25 @@ from enum import Enum
 import orjson
 
 
+# Custom exception classes for error_code mapping
+class LLMError(Exception):
+    """LLM API call failure."""
+
+    pass
+
+
+class ToolError(Exception):
+    """Tool execution failure."""
+
+    pass
+
+
+class DatabaseError(Exception):
+    """Database connection or query failure."""
+
+    pass
+
+
 class SSEEventType(str, Enum):
     """Semantic SSE event types for chat streaming.
 

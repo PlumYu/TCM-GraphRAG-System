@@ -44,6 +44,16 @@ class Settings(BaseSettings):
     # Agent configuration (AGNT-04)
     AGENT_MAX_STEPS: int = 5
 
+    # Mem0 configuration (MEMO-01)
+    MEM0_COLLECTION: str = "tcm_memories"
+    MEM0_EMBEDDING_MODEL: str = "BAAI/bge-large-zh-v1.5"  # Reuse Phase 2 model
+
+    # Memory TTL configuration (MEMO-06)
+    MEMORY_TTL_CONSTITUTION_DAYS: int = (
+        36500  # Constitution type: permanent (100 years)
+    )
+    MEMORY_TTL_SYMPTOM_DAYS: int = 30  # Symptom type: 30 days expiry
+
     @property
     def DATABASE_URL(self) -> str:
         """Tortoise ORM format: mysql:// (NOT mysql+aiomysql://)"""

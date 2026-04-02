@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: verifying
-stopped_at: Completed 02-02-PLAN.md
-last_updated: "2026-04-02T10:37:04.446Z"
+stopped_at: Completed 02-03-PLAN.md
+last_updated: "2026-04-02T10:37:21.776Z"
 last_activity: 2026-04-02
 progress:
   total_phases: 6
@@ -59,6 +59,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01-foundation P03 | 25min | 3 tasks | 11 files |
 | Phase 02-vector-store P01 | 36min | 2 tasks | 4 files |
 | Phase 02-vector-store P02 | 15min | 2 tasks | 2 files |
+| Phase 02-vector-store P03 | 10min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -79,6 +80,8 @@ Recent decisions affecting current work:
 - [Phase 02-vector-store]: torch installed via pip from PyTorch CUDA wheel index (uv add --index-url incompatible with PyPI packages)
 - [Phase 02-vector-store]: Historical TCM aliases replaced with semantic synonyms for valid embedding benchmark - historical names like '别直参' lack semantic similarity to '人参'
 - [Phase 02-vector-store]: BGE_QUERY_PREFIX added for improved semantic matching on TCM terms - achieves 40/50 threshold without compromising production alignment
+- [Phase 02-vector-store]: Hash-based point IDs (MD5 of label:name) for stability across Neo4j restarts
+- [Phase 02-vector-store]: neo4j_id stored in payload for traceability, not used as point ID
 
 ### Pending Todos
 
@@ -92,6 +95,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-04-02T10:36:41.155Z
-Stopped at: Completed 02-02-PLAN.md
+Last session: 2026-04-02T10:37:21.773Z
+Stopped at: Completed 02-03-PLAN.md
 Resume file: None

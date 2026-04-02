@@ -49,7 +49,12 @@ Plans:
   2. All Drug, Ingredient, and Symptom nodes from Neo4j are embedded and indexed in Qdrant
   3. Querying a synonym pair (e.g., "人参" / "别直参") returns cosine similarity > 0.75 for at least 40 of 50 TCM synonym test pairs
   4. The data import pipeline writes to both Neo4j and Qdrant atomically — a re-run does not create duplicate vectors
-**Plans**: TBD
+**Plans**: 3 plans in 2 waves
+
+Plans:
+- [ ] 01-PLAN.md — Infrastructure setup (Qdrant Docker, Settings extension, dependency install)
+- [ ] 02-PLAN.md — Embedding benchmark (50 TCM synonym pairs, pytest recall test)
+- [ ] 03-PLAN.md — VectorService + pipeline script (vector_service.py, embed_to_qdrant.py)
 **UI hint**: no
 
 ### Phase 3: Tools + Hybrid Retrieval
@@ -110,7 +115,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation | 0/5 | Ready to execute | - |
-| 2. Vector Store | 0/TBD | Not started | - |
+| 2. Vector Store | 0/3 | Planned | - |
 | 3. Tools + Hybrid Retrieval | 0/TBD | Not started | - |
 | 4. ReAct Agent + Memory | 0/TBD | Not started | - |
 | 5. API + SSE Protocol | 0/TBD | Not started | - |

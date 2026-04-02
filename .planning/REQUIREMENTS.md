@@ -13,7 +13,7 @@ Requirements for this milestone. Each maps to roadmap phases.
 - [x] **FOUN-02**: 构建 LLM 抽象层，支持 Qwen/GLM/DeepSeek 通过 OpenAI 兼容接口切换
 - [x] **FOUN-03**: Neo4j 连接参数从 nodes.py 和 graph_service.py 硬编码统一到集中配置（pydantic-settings）
 - [x] **FOUN-04**: 包管理从 requirements.txt 迁移到 pyproject.toml + uv
-- [ ] **FOUN-05**: 结构化日志替换现有 print 语句（使用 logging 模块 + extra 字段）
+- [x] **FOUN-05**: 结构化日志替换现有 print 语句（使用 logging 模块 + extra 字段）
 
 ### Retrieval
 
@@ -116,7 +116,7 @@ Deferred to future release. Tracked but not in current roadmap.
 | FOUN-02 | Phase 1 | Complete |
 | FOUN-03 | Phase 1 | Complete |
 | FOUN-04 | Phase 1 | Complete |
-| FOUN-05 | Phase 1 | Pending |
+| FOUN-05 | Phase 1 | Complete |
 | RETR-01 | Phase 2 | Pending |
 | RETR-02 | Phase 2 | Pending |
 | RETR-03 | Phase 3 | Pending |

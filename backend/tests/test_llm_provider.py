@@ -1,7 +1,6 @@
 """Tests for LLMService abstraction layer."""
 
 
-
 def test_llm_service_exists():
     """Verify LLMService can be imported."""
     from app.services.llm import LLMService
@@ -20,7 +19,7 @@ def test_llm_service_provider_configs():
 
 def test_llm_service_singleton():
     """Verify llm_service singleton is exported."""
-    from app.services.llm import llm_service
+    from app.services.llm import LLMService, llm_service
 
     assert llm_service is not None
     assert isinstance(llm_service, LLMService)

@@ -1,23 +1,31 @@
-from sqlalchemy import Column, Integer, String, Text, ForeignKey, DateTime, Index
-from sqlalchemy.orm import relationship
-from sqlalchemy.sql import func
-from app.db.base import Base
+"""ChatHistory model for conversation storage."""
 
-class ChatHistory(Base):
-    __tablename__ = "chat_history"
+from datetime import datetime
 
-    id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    session_id = Column(String(64), nullable=False, index=True, server_default="default")
+from tortoise import Model, fields
 
-    role = Column(String(20), nullable=False)  # "user" 或 "ai"
-    content = Column(Text, nullable=False)     # 聊天内容
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
 
-    # 关联用户（可选，方便反向查询）
-    user = relationship("User", back_populates="chat_histories")
+class ChatHistory(Model):
+    """Chat history model."""
 
-    # ✅ 联合索引：加速特定用户在特定会话下的查询
-    __table_args__ = (
-        Index('ix_chat_history_user_session', 'user_id', 'session_id'),
+    id = fields.IntField(primary_key=True, autoincrement=True)
+    user_id = fields.IntField(null=False, db_index=True)
+    session_id = fields.CharField(
+        max_length=64, null=False, db_index=True, default="default"
     )
+    role = fields.CharField(max_length=20, null=False)  # "user" or "ai"
+    content = fields.TextField(null=False)
+    created_at: datetime = fields.DatetimeField(auto_now_add=True)
+
+    # Foreign key to User
+    user: fields.ForeignKeyRelation["User"] = fields.ForeignKeyField(
+        "models.User", related_name="chat_histories", field_name="user_id"
+    )
+
+    class Meta:
+        table = "chat_history"
+        # Composite index for user_id + session_id
+        indexes = [("user_id", "session_id")]
+
+    def __repr__(self) -> str:
+        return f"<ChatHistory(id={self.id}, user_id={self.user_id}, role={self.role})>"

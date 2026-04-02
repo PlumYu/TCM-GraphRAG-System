@@ -116,7 +116,15 @@ Plans:
   3. A CRITICAL conflict warning renders as a red card above the response text — not as inline text — and a WARNING renders as a yellow card
   4. A user can navigate to their profile page, see their current constitution, and initiate a re-assessment
   5. A user can navigate to their memory page, see what "小元" has remembered about them, and delete individual memories
-**Plans**: TBD
+**Plans**: 6 plans in 4 waves
+
+Plans:
+- [ ] 06-00-PLAN.md — Wave 0: Test infrastructure (Vitest + @vue/test-utils + happy-dom)
+- [ ] 06-01-PLAN.md — Pinia stores + Element Plus + Tailwind setup (FRNT-01)
+- [ ] 06-02-PLAN.md — SSE composable + ConflictWarningCard + Chat.vue refactor (FRNT-02, FRNT-03, FRNT-04)
+- [ ] 06-03-PLAN.md — Session management UI + backend APIs (FRNT-05)
+- [ ] 06-04-PLAN.md — Profile page + navigation update (FRNT-06)
+- [ ] 06-05-PLAN.md — Memories page + memory API integration (FRNT-07)
 **UI hint**: yes
 
 ## Progress
@@ -127,8 +135,8 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation | 0/5 | Ready to execute | - |
-| 2. Vector Store | 0/3 | Complete    | 2026-04-02 |
+| 2. Vector Store | 3/3 | Complete | 2026-04-02 |
 | 3. Tools + Hybrid Retrieval | 0/4 | Planned | - |
 | 4. ReAct Agent + Memory | 0/TBD | Not started | - |
-| 5. API + SSE Protocol | 0/3 | Planned | - |
-| 6. Frontend | 0/TBD | Not started | - |
+| 5. API + SSE Protocol | 1/3 | Planned | - |
+| 6. Frontend | 0/6 | Planned | - |

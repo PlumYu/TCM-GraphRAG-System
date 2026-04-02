@@ -20,7 +20,7 @@ Requirements for this milestone. Each maps to roadmap phases.
 - [x] **RETR-01**: Qdrant 向量库部署（Docker），TCM 药材/成分/症状节点向量化索引
 - [x] **RETR-02**: Embedding 模型验证，中医术语同义词对召回率 cosine > 0.75
 - [ ] **RETR-03**: 混合检索实现（向量 + 图谱），使用 RRF 融合排序
-- [ ] **RETR-04**: 结构化来源引用，标注哪个图谱节点/路径支撑了回答
+- [x] **RETR-04**: 结构化来源引用，标注哪个图谱节点/路径支撑了回答
 
 ### Tools
 
@@ -120,7 +120,7 @@ Deferred to future release. Tracked but not in current roadmap.
 | RETR-01 | Phase 2 | Complete |
 | RETR-02 | Phase 2 | Complete |
 | RETR-03 | Phase 3 | Pending |
-| RETR-04 | Phase 3 | Pending |
+| RETR-04 | Phase 3 | Complete |
 | TOOL-01 | Phase 3 | Pending |
 | TOOL-02 | Phase 3 | Pending |
 | TOOL-03 | Phase 3 | Pending |

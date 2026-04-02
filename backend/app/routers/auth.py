@@ -1,51 +1,55 @@
-# backend/app/routers/auth.py
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, or_
+"""Authentication router for user registration and login."""
+
+from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, EmailStr
-from app.db.session import get_db
+
+from app.core.security import create_access_token, get_password_hash, verify_password
 from app.models.user import User
-from app.core.security import get_password_hash, verify_password, create_access_token
-from datetime import datetime
 
 router = APIRouter()
 
-# --- 1. 定义数据模型 (Schema) ---
-# 用来接收前端发来的注册数据
+
+# --- 1. Define data models (Schema) ---
+
+
 class UserCreate(BaseModel):
+    """User registration request data."""
+
     username: str
     password: str
-    email: EmailStr  # 强制验证邮箱格式\
+    email: EmailStr  # Force email format validation
     gender: str
 
-# 用来接收登录数据
+
 class UserLogin(BaseModel):
+    """User login request data."""
+
     username: str
     password: str
 
-# 用来返回 Token 给前端
+
 class Token(BaseModel):
+    """Token response data."""
+
     access_token: str
     token_type: str
     username: str
 
-# --- 2. 注册接口 ---
-@router.post("/register", response_model=Token)
-async def register(user_data: UserCreate, db: AsyncSession = Depends(get_db)):
-    # A. 检查用户名或邮箱是否已经存在
-    # select * from users where username=xxx OR email=xxx
-    result = await db.execute(
-        select(User).where(
-            or_(User.username == user_data.username, User.email == user_data.email)
-        )
-    )
-    if result.scalars().first():
-        raise HTTPException(
-            status_code=400, 
-            detail="用户名或邮箱已存在"
-        )
 
-    # B. 创建新用户 (记得加密密码！)
+# --- 2. Registration endpoint ---
+@router.post("/register", response_model=Token)
+async def register(user_data: UserCreate):
+    """Register a new user and return authentication token."""
+    # Check if username or email already exists
+    existing_user = (
+        await User.filter(username=user_data.username).first()
+        or await User.filter(email=user_data.email).first()
+    )
+
+    if existing_user:
+        raise HTTPException(status_code=400, detail="用户名或邮箱已存在")
+
+    # Create new user with hashed password
     new_user = User(
         username=user_data.username,
         email=user_data.email,
@@ -54,27 +58,26 @@ async def register(user_data: UserCreate, db: AsyncSession = Depends(get_db)):
         is_active=True,
         is_superuser=False,
     )
-    
-    db.add(new_user)
-    await db.commit()
-    await db.refresh(new_user)
 
-    # C. 注册成功后，直接给用户发一个 Token，让他自动登录
+    await new_user.save()
+
+    # Generate token for auto-login
     access_token = create_access_token(subject=new_user.username)
     return {
-        "access_token": access_token, 
+        "access_token": access_token,
         "token_type": "bearer",
-        "username": new_user.username
+        "username": new_user.username,
     }
 
-# --- 3. 登录接口 ---
-@router.post("/login", response_model=Token)
-async def login(user_data: UserLogin, db: AsyncSession = Depends(get_db)):
-    # A. 去数据库找这个人
-    result = await db.execute(select(User).where(User.username == user_data.username))
-    user = result.scalars().first()
 
-    # B. 验证用户是否存在，以及密码是否匹配
+# --- 3. Login endpoint ---
+@router.post("/login", response_model=Token)
+async def login(user_data: UserLogin):
+    """Authenticate user and return token."""
+    # Find user by username
+    user = await User.get_or_none(username=user_data.username)
+
+    # Validate user exists and password matches
     if not user or not verify_password(user_data.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -82,10 +85,10 @@ async def login(user_data: UserLogin, db: AsyncSession = Depends(get_db)):
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # C. 生成 Token
+    # Generate token
     access_token = create_access_token(subject=user.username)
     return {
-        "access_token": access_token, 
+        "access_token": access_token,
         "token_type": "bearer",
-        "username": user.username
+        "username": user.username,
     }

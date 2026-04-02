@@ -24,9 +24,9 @@ Requirements for this milestone. Each maps to roadmap phases.
 
 ### Tools
 
-- [ ] **TOOL-01**: 定义 `search_drug_by_name` 工具，按名称查询中药详情
-- [ ] **TOOL-02**: 定义 `search_drugs_by_symptom` 工具，按症状查询推荐中药（含体质兼容过滤）
-- [ ] **TOOL-03**: 定义 `check_drug_conflicts` 工具，检测配伍禁忌（返回冲突对 + 严重性 + 原因）
+- [x] **TOOL-01**: 定义 `search_drug_by_name` 工具，按名称查询中药详情
+- [x] **TOOL-02**: 定义 `search_drugs_by_symptom` 工具，按症状查询推荐中药（含体质兼容过滤）
+- [x] **TOOL-03**: 定义 `check_drug_conflicts` 工具，检测配伍禁忌（返回冲突对 + 严重性 + 原因）
 - [ ] **TOOL-04**: 定义 `get_constitution_profile` 工具，获取用户体质档案
 - [ ] **TOOL-05**: 定义 `retrieve_hybrid` 工具，混合检索（向量 + 图谱）
 - [ ] **TOOL-06**: 工具注册表（registry），统一收集所有 @tool 函数
@@ -121,9 +121,9 @@ Deferred to future release. Tracked but not in current roadmap.
 | RETR-02 | Phase 2 | Complete |
 | RETR-03 | Phase 3 | Pending |
 | RETR-04 | Phase 3 | Complete |
-| TOOL-01 | Phase 3 | Pending |
-| TOOL-02 | Phase 3 | Pending |
-| TOOL-03 | Phase 3 | Pending |
+| TOOL-01 | Phase 3 | Complete |
+| TOOL-02 | Phase 3 | Complete |
+| TOOL-03 | Phase 3 | Complete |
 | TOOL-04 | Phase 3 | Pending |
 | TOOL-05 | Phase 3 | Pending |
 | TOOL-06 | Phase 3 | Pending |

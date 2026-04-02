@@ -56,8 +56,8 @@ Requirements for this milestone. Each maps to roadmap phases.
 ### API
 
 - [ ] **APIL-01**: 聊天路由重构，使用 `astream_events(version="v2")` 替换现有流式方案
-- [ ] **APIL-02**: 结构化 SSE 事件协议（tool_call, tool_result, content, done, error）
-- [ ] **APIL-03**: 所有代码路径必须发送终端事件（无静默流关闭）
+- [x] **APIL-02**: 结构化 SSE 事件协议（tool_call, tool_result, content, done, error）
+- [x] **APIL-03**: 所有代码路径必须发送终端事件（无静默流关闭）
 - [ ] **APIL-04**: 冲突警告作为严重性分级的结构化 SSE 事件推送
 
 ### Frontend
@@ -141,8 +141,8 @@ Deferred to future release. Tracked but not in current roadmap.
 | SAFE-02 | Phase 4 | Pending |
 | SAFE-03 | Phase 4 | Pending |
 | APIL-01 | Phase 5 | Pending |
-| APIL-02 | Phase 5 | Pending |
-| APIL-03 | Phase 5 | Pending |
+| APIL-02 | Phase 5 | Complete |
+| APIL-03 | Phase 5 | Complete |
 | APIL-04 | Phase 5 | Pending |
 | FRNT-01 | Phase 6 | Pending |
 | FRNT-02 | Phase 6 | Pending |

@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 4 context gathered
-last_updated: "2026-04-02T15:35:01.613Z"
+stopped_at: Completed 05-02-PLAN.md
+last_updated: "2026-04-02T16:22:24.405Z"
 last_activity: 2026-04-02
 progress:
   total_phases: 6
   completed_phases: 4
-  total_plans: 18
-  completed_plans: 18
+  total_plans: 21
+  completed_plans: 19
   percent: 0
 ---
 
@@ -21,13 +21,13 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-01)
 
 **Core value:** 用户能通过自然对话获得有知识图谱依据的中医药建议，AI 能记住用户体质和历史偏好，自主调用工具，给出可解释、可溯源的回答。
-**Current focus:** Phase 04 — react-agent-memory
+**Current focus:** Phase 05 — api-sse-protocol
 
 ## Current Position
 
-Phase: 5
-Plan: Not started
-Status: Executing Phase 04
+Phase: 05 (api-sse-protocol) — EXECUTING
+Plan: 2 of 3
+Status: Ready to execute
 Last activity: 2026-04-02
 
 Progress: [░░░░░░░░░░] 0%
@@ -62,6 +62,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 02-vector-store P03 | 10min | 3 tasks | 3 files |
 | Phase 03-tools-hybrid-retrieval P00 | 4min | 4 tasks | 4 files |
 | Phase 03-tools-hybrid-retrieval P01 | 8min | 4 tasks | 6 files |
+| Phase 05 P02 | 3min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -86,6 +87,8 @@ Recent decisions affecting current work:
 - [Phase 02-vector-store]: neo4j_id stored in payload for traceability, not used as point ID
 - [Phase 03-tools-hybrid-retrieval]: HybridSearchResult neo4j_id default=-1 for Pydantic optional field validation
 - [Phase 03-tools-hybrid-retrieval]: LangChain @tool decorator pattern for all Agent tool functions
+- [Phase 05]: Semantic SSE event types (tool_call, tool_result, conflict_warning) decouple frontend from LangGraph astream_events internals
+- [Phase 05]: Tool output parsed as JSON string from ToolMessage.content or output field for conflict extraction
 
 ### Pending Todos
 
@@ -99,6 +102,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-04-02T14:09:40.372Z
-Stopped at: Phase 4 context gathered
-Resume file: .planning/phases/04-react-agent-memory/04-CONTEXT.md
+Last session: 2026-04-02T16:22:24.402Z
+Stopped at: Completed 05-02-PLAN.md
+Resume file: None

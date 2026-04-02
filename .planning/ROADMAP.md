@@ -13,7 +13,7 @@ Upgrade the existing TCM consultation system from a fixed three-branch LangGraph
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [ ] **Phase 1: Foundation** - ORM migration, LLM abstraction, centralized config, and package tooling
-- [ ] **Phase 2: Vector Store** - Qdrant deployment, TCM node embedding, and validated recall
+- [x] **Phase 2: Vector Store** - Qdrant deployment, TCM node embedding, and validated recall (completed 2026-04-02)
 - [ ] **Phase 3: Tools + Hybrid Retrieval** - All agent tools defined and hybrid RRF retrieval implemented
 - [ ] **Phase 4: ReAct Agent + Memory** - ReAct agent replaces fixed pipeline; Mem0 cross-session memory integrated
 - [ ] **Phase 5: API + SSE Protocol** - Structured SSE event protocol; conflict warnings as typed events
@@ -115,7 +115,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation | 0/5 | Ready to execute | - |
-| 2. Vector Store | 0/3 | Planned | - |
+| 2. Vector Store | 0/3 | Complete    | 2026-04-02 |
 | 3. Tools + Hybrid Retrieval | 0/TBD | Not started | - |
 | 4. ReAct Agent + Memory | 0/TBD | Not started | - |
 | 5. API + SSE Protocol | 0/TBD | Not started | - |

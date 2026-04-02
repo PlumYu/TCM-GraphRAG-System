@@ -61,6 +61,10 @@ asyncio_mode = "auto"
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_functions = ["test_*"]
+markers = [
+    "unit: Unit tests for isolated component testing",
+    "integration: Integration tests for multi-component testing",
+]
 
 [tool.ruff]
 line-length = 88

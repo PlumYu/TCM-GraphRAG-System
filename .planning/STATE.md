@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 01-foundation-01-PLAN.md
-last_updated: "2026-04-02T07:17:55.616Z"
+stopped_at: Completed 01-foundation-04-PLAN.md
+last_updated: "2026-04-02T07:24:41.591Z"
 last_activity: 2026-04-02
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 5
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-04-01)
 ## Current Position
 
 Phase: 01 (Foundation) — EXECUTING
-Plan: 3 of 5
+Plan: 4 of 5
 Status: Ready to execute
 Last activity: 2026-04-02
 
@@ -54,6 +54,7 @@ Progress: [░░░░░░░░░░] 0%
 *Updated after each plan completion*
 | Phase 01-foundation P00 | 2 | 2 tasks | 5 files |
 | Phase 01-foundation P01 | 7min | 2 tasks | 4 files |
+| Phase 01-foundation P04 | 3min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -67,6 +68,8 @@ Recent decisions affecting current work:
 - [Pre-phase]: Embedding model selection (bge-large-zh-v1.5 vs text-embedding-v3) deferred to Phase 2 planning — needs TCM synonym benchmark before commit
 - [Phase 01-foundation]: tortoise-orm version locked to 0.25.x for aerich 0.9.2 compatibility (research specified 1.1.7 incorrectly)
 - [Phase 01-foundation]: LLM_API_KEY required field with DASHSCOPE_API_KEY backward compatibility via resolver property
+- [Phase 01-foundation]: LLMService uses singleton pattern for single ChatOpenAI instance across application
+- [Phase 01-foundation]: Provider selection via LLM_PROVIDER env var with fallback to qwen
 
 ### Pending Todos
 
@@ -80,6 +83,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-04-02T07:17:55.613Z
-Stopped at: Completed 01-foundation-01-PLAN.md
+Last session: 2026-04-02T07:24:41.589Z
+Stopped at: Completed 01-foundation-04-PLAN.md
 Resume file: None

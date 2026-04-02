@@ -10,7 +10,7 @@ Requirements for this milestone. Each maps to roadmap phases.
 ### Foundation
 
 - [ ] **FOUN-01**: 从 SQLAlchemy 迁移到 Tortoise ORM，所有现有模型（User, Drug, ChatHistory, RiskRule）功能不变
-- [ ] **FOUN-02**: 构建 LLM 抽象层，支持 Qwen/GLM/DeepSeek 通过 OpenAI 兼容接口切换
+- [x] **FOUN-02**: 构建 LLM 抽象层，支持 Qwen/GLM/DeepSeek 通过 OpenAI 兼容接口切换
 - [x] **FOUN-03**: Neo4j 连接参数从 nodes.py 和 graph_service.py 硬编码统一到集中配置（pydantic-settings）
 - [x] **FOUN-04**: 包管理从 requirements.txt 迁移到 pyproject.toml + uv
 - [ ] **FOUN-05**: 结构化日志替换现有 print 语句（使用 logging 模块 + extra 字段）
@@ -113,7 +113,7 @@ Deferred to future release. Tracked but not in current roadmap.
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | FOUN-01 | Phase 1 | Pending |
-| FOUN-02 | Phase 1 | Pending |
+| FOUN-02 | Phase 1 | Complete |
 | FOUN-03 | Phase 1 | Complete |
 | FOUN-04 | Phase 1 | Complete |
 | FOUN-05 | Phase 1 | Pending |

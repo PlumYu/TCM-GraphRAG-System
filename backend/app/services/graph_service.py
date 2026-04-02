@@ -1,6 +1,10 @@
+import logging
+
 from neo4j import GraphDatabase
 
 from app.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 
 class TCMGraphService:
@@ -32,7 +36,9 @@ class TCMGraphService:
                 # 把查到的药名组装成一个列表
                 return [record["drug_name"] for record in result]
         except Exception as e:
-            print(f"❌ 图谱查询出错: {e}")
+            logger.error(
+                "图谱查询出错", extra={"error": str(e), "symptom": symptom_name}
+            )
             return []
 
     def get_drug_details(self, drug_name: str) -> dict:
@@ -61,7 +67,7 @@ class TCMGraphService:
                     }
                 return None
         except Exception as e:
-            print(f"❌ 图谱查询出错: {e}")
+            logger.error("图谱查询出错", extra={"error": str(e), "drug": drug_name})
             return None
 
     def get_visual_graph(self, keyword: str) -> dict:
@@ -119,7 +125,9 @@ class TCMGraphService:
 
             return {"nodes": list(nodes_dict.values()), "links": links}
         except Exception as e:
-            print(f"❌ 可视化图谱查询出错: {e}")
+            logger.error(
+                "可视化图谱查询出错", extra={"error": str(e), "keyword": keyword}
+            )
             return {"nodes": [], "links": []}
 
     def detect_conflicts_in_text(self, user_text: str) -> list:
@@ -154,7 +162,7 @@ class TCMGraphService:
 
             return conflicts
         except Exception as e:
-            print(f"❌ 风控雷达异常: {str(e)}")
+            logger.error("风控雷达异常", extra={"error": str(e)})
             return []
 
 

@@ -1,3 +1,4 @@
+import logging
 import os
 from typing import List
 
@@ -13,6 +14,8 @@ from .state import GraphState
 
 # 加载 .env 文件中的环境变量
 load_dotenv()
+
+logger = logging.getLogger(__name__)
 
 # ==========================================
 # 1. 数据库配置与初始化
@@ -84,7 +87,7 @@ def triage_node(state: GraphState) -> dict:
     负责意图识别：将流量分发给 [闲聊] 或 [问药]。
     """
     question = state["question"]
-    print(f"--- [Agent Node] 分诊大夫 --- 正在识别意图: {question}")
+    logger.info("分诊大夫识别意图", extra={"node": "triage", "question": question})
 
     prompt = ChatPromptTemplate.from_messages(
         [
@@ -114,7 +117,10 @@ def triage_node(state: GraphState) -> dict:
     chain = prompt | triage_llm
     decision = chain.invoke({"question": question})
 
-    print(f"   -> 意图判定: {'[闲聊]' if decision.is_chat else '[医疗]'}")
+    logger.info(
+        "意图判定完成",
+        extra={"node": "triage", "is_chat": decision.is_chat},
+    )
 
     return {
         "needs_clarification": decision.needs_clarification,
@@ -131,7 +137,7 @@ def extract_entities(state: GraphState) -> dict:
     拿着用户清晰的提问，去提取出里面的专有名词（药名、病名），准备去查数据库。
     """
     question = state["question"]
-    print(f"--- [Agent Node] 提取实体 --- 正在分析: {question}")
+    logger.info("提取实体", extra={"node": "extract", "question": question})
 
     # 构建实体提取专家的提示词
     prompt = ChatPromptTemplate.from_messages(
@@ -162,7 +168,7 @@ def retrieve_from_neo4j(state: GraphState) -> dict:
     """
     # 从上一个节点的状态中获取实体列表，如果没有则默认空列表
     entities = state.get("entities", [])
-    print(f"--- [Agent Node] 图谱检索 --- 匹配实体: {entities}")
+    logger.info("图谱检索", extra={"node": "retrieve", "entities": entities})
 
     # 防御机制：如果啥也没提取出来，直接返回提示，不再去查库
     if not entities:

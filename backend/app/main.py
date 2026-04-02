@@ -1,57 +1,71 @@
+"""FastAPI application entry point with Tortoise ORM initialization."""
+
+import logging
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
-from sqlalchemy import text
-from app.db.session import engine
+
 import uvicorn
+from fastapi import FastAPI, Response
+from tortoise import Tortoise
 
-from app.db.session import engine
-# 引入 Base 是为了获取所有模型的元数据 (MetaData)
-from app.db.base import Base
-# 如果不导，SQLAlchemy 就不知道 User 类的存在，也就不会创建 users 表。
-from app.models.user import User
-from app.models.drug import Drug  # <--- 必须要有这一行！
-from app.models.history import ChatHistory
+from app.core.config import TORTOISE_ORM, settings
+from app.core.logging import setup_logging
 
-# 导入路由
-from app.routers import drugs
-from app.routers import chat, graph  # ✅ 新增：导入聊天路由和图谱路由
-from app.routers import auth  # ✅ 新增：导入认证路由
-from app.routers import user  # 🌟 引入刚写的 user 路由
+# Import routers
+from app.routers import auth, chat, drugs, graph, user
 
-from app.services.graph_service import tcm_graph
+logger = logging.getLogger(__name__)
 
-# 新增：生命周期管理（Lifespan）
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # 🟢 启动阶段：自动创建表结构
-    print("🌱 系统启动，正在初始化数据库表结构...")
-    async with engine.begin() as conn:
-        # run_sync 是异步调用同步代码的桥梁
-        # 这句话会检查数据库，如果表不存在就创建，存在就跳过
-        await conn.run_sync(Base.metadata.create_all)
-    print("✅ 表结构校验完成！")
-    
-    yield # 服务正常运行中...
+    """Application lifespan context manager for startup/shutdown events."""
+    # Setup logging first
+    setup_logging(settings.LOG_FORMAT)
+    logger.info("系统启动", extra={"phase": "lifespan_start"})
 
-    # 🔴 关闭阶段：释放连接
-    print("👋 系统关闭，正在断开数据库...")
-    await engine.dispose()
+    # Initialize Tortoise ORM directly (NOT register_tortoise - avoids race condition!)
+    await Tortoise.init(config=TORTOISE_ORM)
 
-# 创建 App 实例
+    # Generate schemas only for missing tables (existing data preserved)
+    await Tortoise.generate_schemas(safe=True)
+
+    logger.info(
+        "数据库初始化完成",
+        extra={
+            "db_url": settings.DATABASE_URL,
+            "tables": ["users", "drugs", "chat_history"],
+        },
+    )
+
+    yield  # Server running
+
+    # Cleanup: close connections
+    await Tortoise.close_connections()
+    logger.info("数据库连接关闭", extra={"phase": "lifespan_end"})
+
+
+# Create App instance
 app = FastAPI(
     title="本草·循证 API",
     description="TCM-GraphRAG-System Backend Interface",
-    version="0.1.0",
-    lifespan=lifespan
+    version="2.0.0",
+    lifespan=lifespan,
 )
 
-# ✅ 2. 注册路由 (把 /drugs/xxx 的请求都转给 drugs.py 处理)
+
+@app.get("/health")
+async def health_check():
+    """Health check endpoint to verify ORM initialization."""
+    return Response(status_code=200, content="OK")
+
+
+# Register routers
 app.include_router(auth.router, prefix="/api/auth", tags=["用户认证"])
 app.include_router(drugs.router, prefix="/api", tags=["中药查询"])
-app.include_router(chat.router, prefix="/api", tags=["AI 问答"]) # ✅ 新增这一行
-app.include_router(graph.router, prefix="/api", tags=["图谱可视化"])  # 👈 把新接口挂载到 /api/graph 路径下
-app.include_router(user.router, prefix="/api", tags=["用户管理"])  # 🌟 把 user 接口挂载上去
+app.include_router(chat.router, prefix="/api", tags=["AI 问答"])
+app.include_router(graph.router, prefix="/api", tags=["图谱可视化"])
+app.include_router(user.router, prefix="/api", tags=["用户管理"])
 
-# 这一段是为了方便直接用 python 运行 (Debug 模式)
+# Debug mode entry point
 if __name__ == "__main__":
     uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)

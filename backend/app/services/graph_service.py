@@ -1,11 +1,14 @@
 from neo4j import GraphDatabase
 
+from app.core.config import settings
+
+
 class TCMGraphService:
     def __init__(self):
-        # 初始化连接（和之前一样）
-        self.uri = "neo4j://localhost:7687"
-        self.user = "neo4j"
-        self.password = "tcm_password_123"
+        # Neo4j 连接从 Settings 获取，不再硬编码
+        self.uri = settings.NEO4J_URI
+        self.user = settings.NEO4J_USER
+        self.password = settings.NEO4J_PASSWORD
         self.driver = GraphDatabase.driver(self.uri, auth=(self.user, self.password))
 
     def close(self):
@@ -54,7 +57,7 @@ class TCMGraphService:
                     return {
                         "drug": result["drug"],
                         "ingredients": result["ingredients"],
-                        "symptoms": result["symptoms"]
+                        "symptoms": result["symptoms"],
                     }
                 return None
         except Exception as e:
@@ -62,12 +65,12 @@ class TCMGraphService:
             return None
 
     def get_visual_graph(self, keyword: str) -> dict:
-            """
-            绝招三：可视化图谱提取
-            根据关键词，把周围相关的节点和连线全部打包成前端绘图需要的格式
-            """
-            # 查询包含该关键词的节点，以及它的一度关联节点（限制 50 条连线防卡死）
-            query = """
+        """
+        绝招三：可视化图谱提取
+        根据关键词，把周围相关的节点和连线全部打包成前端绘图需要的格式
+        """
+        # 查询包含该关键词的节点，以及它的一度关联节点（限制 50 条连线防卡死）
+        query = """
             MATCH (n)-[r]-(m)
             WHERE n.name CONTAINS $keyword OR m.name CONTAINS $keyword
             RETURN n.name AS source, labels(n)[0] AS source_label, 
@@ -75,44 +78,57 @@ class TCMGraphService:
                 m.name AS target, labels(m)[0] AS target_label
             LIMIT 50
             """
-            nodes_dict = {}
-            links = []
-            try:
-                with self.driver.session() as session:
-                    result = session.run(query, keyword=keyword)
-                    for record in result:
-                        s_name = record["source"]
-                        s_label = record["source_label"]
-                        t_name = record["target"]
-                        t_label = record["target_label"]
-                        r_type = record["rel_type"]
-                        
-                        # 收集去重后的节点
-                        if s_name not in nodes_dict:
-                            nodes_dict[s_name] = {"id": s_name, "name": s_name, "category": s_label}
-                        if t_name not in nodes_dict:
-                            nodes_dict[t_name] = {"id": t_name, "name": t_name, "category": t_label}
-                            
-                        # 收集连线
-                        links.append({
-                            "source": s_name, 
-                            "target": t_name, 
+        nodes_dict = {}
+        links = []
+        try:
+            with self.driver.session() as session:
+                result = session.run(query, keyword=keyword)
+                for record in result:
+                    s_name = record["source"]
+                    s_label = record["source_label"]
+                    t_name = record["target"]
+                    t_label = record["target_label"]
+                    r_type = record["rel_type"]
+
+                    # 收集去重后的节点
+                    if s_name not in nodes_dict:
+                        nodes_dict[s_name] = {
+                            "id": s_name,
+                            "name": s_name,
+                            "category": s_label,
+                        }
+                    if t_name not in nodes_dict:
+                        nodes_dict[t_name] = {
+                            "id": t_name,
+                            "name": t_name,
+                            "category": t_label,
+                        }
+
+                    # 收集连线
+                    links.append(
+                        {
+                            "source": s_name,
+                            "target": t_name,
                             "value": r_type,
-                            "label": {"show": True, "formatter": r_type} # 让连线上显示字
-                        })
-                        
-                return {"nodes": list(nodes_dict.values()), "links": links}
-            except Exception as e:
-                print(f"❌ 可视化图谱查询出错: {e}")
-                return {"nodes": [], "links": []}
-            
+                            "label": {
+                                "show": True,
+                                "formatter": r_type,
+                            },  # 让连线上显示字
+                        }
+                    )
+
+            return {"nodes": list(nodes_dict.values()), "links": links}
+        except Exception as e:
+            print(f"❌ 可视化图谱查询出错: {e}")
+            return {"nodes": [], "links": []}
+
     def detect_conflicts_in_text(self, user_text: str) -> list:
         """
         🚀 风控雷达：直接用 Neo4j 扫描用户输入的纯文本，寻找冲突组合！
         """
         if not user_text:
             return []
-            
+
         # 这个 Cypher 查询极其巧妙：直接判断用户的文本里是否同时包含有冲突关系的两个药名！
         query = """
         MATCH (d1:Drug)-[r:CONFLICTS_WITH]->(d2:Drug)
@@ -120,7 +136,7 @@ class TCMGraphService:
         WHERE $text CONTAINS d1.name AND $text CONTAINS d2.name
         RETURN d1.name AS drug1, d2.name AS drug2, r.type AS type, r.reason AS reason
         """
-        
+
         conflicts = []
         try:
             with self.driver.session() as session:
@@ -131,15 +147,16 @@ class TCMGraphService:
                     conflict_info = {
                         "drugs": conflict_pair,
                         "type": record["type"],
-                        "reason": record["reason"]
+                        "reason": record["reason"],
                     }
                     if conflict_info not in conflicts:
                         conflicts.append(conflict_info)
-                        
+
             return conflicts
         except Exception as e:
             print(f"❌ 风控雷达异常: {str(e)}")
             return []
+
 
 # 实例化一个单例，方便后面在 FastAPI 里直接调用
 tcm_graph = TCMGraphService()

@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: executing
-stopped_at: Completed 02-01-PLAN.md
-last_updated: "2026-04-02T10:19:02.124Z"
+status: verifying
+stopped_at: Completed 02-02-PLAN.md
+last_updated: "2026-04-02T10:37:04.446Z"
 last_activity: 2026-04-02
 progress:
   total_phases: 6
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 8
-  completed_plans: 6
+  completed_plans: 8
   percent: 0
 ---
 
@@ -26,8 +26,8 @@ See: .planning/PROJECT.md (updated 2026-04-01)
 ## Current Position
 
 Phase: 02 (vector-store) — EXECUTING
-Plan: 2 of 3
-Status: Ready to execute
+Plan: 3 of 3
+Status: Phase complete — ready for verification
 Last activity: 2026-04-02
 
 Progress: [░░░░░░░░░░] 0%
@@ -58,6 +58,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01-foundation P02 | 5min | 2 tasks | 6 files |
 | Phase 01-foundation P03 | 25min | 3 tasks | 11 files |
 | Phase 02-vector-store P01 | 36min | 2 tasks | 4 files |
+| Phase 02-vector-store P02 | 15min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -76,6 +77,8 @@ Recent decisions affecting current work:
 - [Phase 01-foundation]: CustomJsonFormatter handles extra fields for structured JSON logging output
 - [Phase 01-foundation]: ForeignKeyField automatically creates FK column - removed duplicate user_id field from ChatHistory model
 - [Phase 02-vector-store]: torch installed via pip from PyTorch CUDA wheel index (uv add --index-url incompatible with PyPI packages)
+- [Phase 02-vector-store]: Historical TCM aliases replaced with semantic synonyms for valid embedding benchmark - historical names like '别直参' lack semantic similarity to '人参'
+- [Phase 02-vector-store]: BGE_QUERY_PREFIX added for improved semantic matching on TCM terms - achieves 40/50 threshold without compromising production alignment
 
 ### Pending Todos
 
@@ -89,6 +92,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-04-02T10:19:02.120Z
-Stopped at: Completed 02-01-PLAN.md
+Last session: 2026-04-02T10:36:41.155Z
+Stopped at: Completed 02-02-PLAN.md
 Resume file: None

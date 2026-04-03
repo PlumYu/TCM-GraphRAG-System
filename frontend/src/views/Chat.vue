@@ -12,10 +12,42 @@
           v-for="session in sessions"
           :key="session.id"
           :class="['session-item', { active: currentSessionId === session.id }]"
-          @click="switchSession(session.id)"
+          @click="editingSessionId !== session.id && switchSession(session.id)"
         >
           <span class="chat-icon">💬</span>
-          <span class="session-title">{{ session.title }}</span>
+
+          <!-- Inline edit mode -->
+          <template v-if="editingSessionId === session.id">
+            <input
+              ref="editInputRef"
+              v-model="editTitle"
+              class="edit-input"
+              @keyup.enter="saveEdit(session.id)"
+              @keyup.escape="cancelEdit"
+              @blur="cancelEdit"
+            />
+          </template>
+
+          <!-- Normal display mode -->
+          <template v-else>
+            <span
+              class="session-title"
+              @click.stop="startEdit(session.id, session.title)"
+              title="点击编辑标题"
+            >
+              {{ session.title }}
+            </span>
+          </template>
+
+          <!-- Delete button -->
+          <button
+            v-if="editingSessionId !== session.id"
+            class="delete-btn"
+            @click.stop="handleDeleteSession(session.id)"
+            title="删除对话"
+          >
+            🗑️
+          </button>
         </div>
       </div>
     </div>
@@ -150,6 +182,7 @@
 <script setup lang="ts">
 import { ref, nextTick, onMounted } from "vue"
 import { storeToRefs } from "pinia"
+import { ElMessageBox, ElMessage } from "element-plus"
 import { useChatStore } from "../stores/chatStore"
 import { useAuthStore } from "../stores/authStore"
 import { useSSEStream } from "../composables/useSSEStream"
@@ -165,6 +198,11 @@ const { username } = storeToRefs(authStore)
 const userInput = ref("")
 const messagesRef = ref<HTMLElement | null>(null)
 const { content: streamContent, streamChat } = useSSEStream()
+
+// Inline edit state for session rename
+const editingSessionId = ref<string | null>(null)
+const editTitle = ref("")
+const editInputRef = ref<HTMLInputElement | null>(null)
 
 const scrollToBottom = () => {
   nextTick(() => {
@@ -233,6 +271,49 @@ const sendMessage = async () => {
   }
 
   scrollToBottom()
+}
+
+const startEdit = (sessionId: string, currentTitle: string) => {
+  editingSessionId.value = sessionId
+  editTitle.value = currentTitle.replace("...", "").trim()
+  nextTick(() => {
+    editInputRef.value?.focus()
+  })
+}
+
+const saveEdit = async (sessionId: string) => {
+  if (!editTitle.value.trim()) return
+  try {
+    await chatStore.renameSession(sessionId, editTitle.value.trim())
+  } catch (error) {
+    console.error("Rename failed:", error)
+  }
+  editingSessionId.value = null
+}
+
+const cancelEdit = () => {
+  editingSessionId.value = null
+}
+
+const handleDeleteSession = async (sessionId: string) => {
+  try {
+    await ElMessageBox.confirm(
+      "删除后无法恢复，对话记录将永久清除。",
+      "确定删除此对话？",
+      {
+        confirmButtonText: "确定删除",
+        cancelButtonText: "取消",
+        type: "warning",
+      }
+    )
+
+    // User confirmed - call store action
+    await chatStore.deleteSession(sessionId)
+    ElMessage.success("对话已删除")
+  } catch {
+    // User cancelled or closed
+    ElMessage.info("已取消删除")
+  }
 }
 
 onMounted(async () => {
@@ -320,6 +401,31 @@ onMounted(async () => {
   overflow: hidden;
   text-overflow: ellipsis;
   flex: 1;
+  cursor: text;
+}
+.edit-input {
+  flex: 1;
+  border: 1px solid #3b82f6;
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 14px;
+  background: white;
+  outline: none;
+}
+.delete-btn {
+  opacity: 0;
+  transition: opacity 0.2s;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: 14px;
+  padding: 4px;
+}
+.session-item:hover .delete-btn {
+  opacity: 0.6;
+}
+.delete-btn:hover {
+  opacity: 1;
 }
 .chat-main {
   flex: 1;

@@ -335,3 +335,85 @@ async def get_chat_sessions(current_user: User = Depends(get_current_user)):
             )
 
     return sessions
+
+
+class RenameSessionRequest(BaseModel):
+    """Request body for session rename."""
+
+    title: str
+
+
+@router.patch("/chat/sessions/{session_id}")
+async def rename_session(
+    session_id: str,
+    request: RenameSessionRequest,
+    current_user: User = Depends(get_current_user),
+):
+    """Rename a session by updating its first user message content.
+
+    The session title is derived from the first user message content,
+    truncated to 15 characters. This endpoint updates that message.
+    """
+    # Find the first user message in this session for this user
+    first_msg = (
+        await ChatHistory.filter(
+            user_id=current_user.id, session_id=session_id, role="user"
+        )
+        .order_by("created_at")
+        .first()
+    )
+
+    if not first_msg:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    # Update the message content (which serves as title source)
+    # Truncate to 50 chars for reasonable title length
+    new_title = request.title[:50] if len(request.title) > 50 else request.title
+    first_msg.content = new_title
+    await first_msg.save()
+
+    logger.info(
+        "Session renamed",
+        extra={
+            "user_id": current_user.id,
+            "session_id": session_id,
+            "title": new_title,
+        },
+    )
+
+    display_title = new_title + "..." if len(new_title) >= 15 else new_title
+    return {"id": session_id, "title": display_title}
+
+
+@router.delete("/chat/sessions/{session_id}")
+async def delete_session(
+    session_id: str,
+    current_user: User = Depends(get_current_user),
+):
+    """Delete all messages in a session.
+
+    Removes all chat history records for the given session_id belonging to the user.
+    """
+    # Verify session belongs to user
+    count = await ChatHistory.filter(
+        user_id=current_user.id, session_id=session_id
+    ).count()
+
+    if count == 0:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    # Delete all messages in this session
+    deleted_count = await ChatHistory.filter(
+        user_id=current_user.id, session_id=session_id
+    ).delete()
+
+    logger.info(
+        "Session deleted",
+        extra={
+            "user_id": current_user.id,
+            "session_id": session_id,
+            "messages_deleted": deleted_count,
+        },
+    )
+
+    return {"id": session_id, "deleted": True, "messages_count": deleted_count}

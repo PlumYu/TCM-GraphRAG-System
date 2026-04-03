@@ -1,2 +1,34 @@
-# 忽略数据库和日志文件
+# Dependencies
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+
+# Data directories
 neo4j_data/
+qdrant_data/
+
+# Cache
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# Environment
+.env
+.env.local
+
+# Build
+dist/
+build/
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db

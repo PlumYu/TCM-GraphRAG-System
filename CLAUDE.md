@@ -6,14 +6,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **本草·循证 (TCM-GraphRAG-System)** — 基于 GraphRAG 的中医药可解释性智能诊疗系统 v1.0。
 
-通过双数据库架构（MySQL + Neo4j 知识图谱）消除 LLM 幻觉，提供有依据的中药推荐，内置"十八反/十九畏"配伍禁忌检测，集成用户记忆系统实现个性化回答。
+通过三核驱动架构（MySQL + Neo4j 知识图谱 + Qdrant 向量库）消除 LLM 幻觉，提供有依据的中药推荐，内置"十八反/十九畏"配伍禁忌检测，集成 Mem0 用户记忆系统实现个性化回答。
 
 ## 常用命令
 
 ### 启动服务
 
 ```bash
-# 启动 Neo4j（项目根目录）
+# 启动 Neo4j + Qdrant（项目根目录）
 docker-compose up -d
 
 # 启动后端（backend 目录下）
@@ -33,9 +33,9 @@ npm run test         # 运行测试
 
 ```bash
 cd backend
-python scripts/init_db_data.py       # 中药说明书数据 -> MySQL + Neo4j
-python scripts/import_risk_data.py   # 配伍禁忌规则 -> Neo4j + MySQL
-python scripts/embed_to_qdrant.py    # 向量索引构建
+python scripts/init_db_data.py       # 中药数据 -> MySQL + Neo4j
+python scripts/import_risk_data.py   # 配伍禁忌 -> Neo4j
+python scripts/embed_to_qdrant.py    # 向量索引 -> Qdrant
 ```
 
 ### 测试 & 调试
@@ -44,19 +44,35 @@ python scripts/embed_to_qdrant.py    # 向量索引构建
 - 后端测试: `cd backend && pytest`
 - FastAPI Swagger UI: `http://localhost:8000/docs`
 - Neo4j 浏览器: `http://localhost:7474` (neo4j / tcm_password_123)
+- Qdrant Dashboard: `http://localhost:6333/dashboard`
 
 ## 核心架构
 
-### LangGraph Agent 流水线
+### 三库协同
+
+| 数据库 | 存储内容 | 用途 |
+|--------|----------|------|
+| MySQL | 用户、中药字典、聊天历史 | 结构化业务数据 |
+| Neo4j | Drug/Ingredient/Symptom 节点 + 关系 | 知识图谱结构化查询 |
+| Qdrant | 中药/症状向量索引 | 语义相似度检索 |
+
+### 混合检索流程
 
 ```
-用户提问 -> POST /api/chat/stream (SSE)
-         -> LangGraph StateGraph 工作流：
-            1. triage_node    — 意图分流（闲聊 / 追问 / 专业问药）
-            2. extract_entities — LLM 结构化提取中医实体
-            3. retrieve_from_neo4j — Cypher 模糊匹配查询知识图谱
-         -> 风控雷达：detect_conflicts() 检测配伍禁忌
-         -> Qwen LLM 流式生成回答（严格基于图谱检索结果）
+用户提问 -> Qdrant 向量检索 (语义匹配)
+         -> Neo4j Cypher 查询 (结构化查询)
+         -> RRF 融合排序
+         -> 返回最终结果
+```
+
+### ReAct Agent 流水线
+
+```
+用户提问 -> triage_node (意图分流)
+         -> extract_entities (实体提取)
+         -> hybrid_retrieve (混合检索)
+         -> detect_conflicts (配伍禁忌检测)
+         -> LLM 生成回答
          -> SSE 事件推送前端
 ```
 
@@ -68,6 +84,9 @@ python scripts/embed_to_qdrant.py    # 向量索引构建
 | **ORM** | Tortoise ORM 0.25.x |
 | **LLM 框架** | LangChain 1.2.x + LangGraph 1.1.x |
 | **图数据库** | Neo4j 5.15.0 (Docker) |
+| **向量数据库** | Qdrant (Docker) |
+| **嵌入模型** | BAAI/bge-large-zh-v1.5 |
+| **记忆系统** | Mem0 |
 | **关系数据库** | MySQL 5.7+ |
 | **前端框架** | Vue 3 + Vite |
 | **状态管理** | Pinia 3.0.4 |
@@ -81,16 +100,10 @@ frontend/src/
 ├── api/           # API 封装 (chat.js, memory.js, user.js)
 ├── components/    # 组件 (MarkdownRenderer, ConflictWarningCard)
 ├── composables/   # 组合式函数 (useSSEStream.ts)
-├── layout/        # 布局 (MainLayout.vue)
-├── router/        # 路由配置
 ├── stores/        # Pinia 状态管理
 │   ├── authStore.ts   # 认证 + 体质 + localStorage 持久化
 │   └── chatStore.ts   # 会话 + 消息 + SSE 状态
-└── views/         # 页面
-    ├── Chat.vue       # AI 对话（核心）
-    ├── Profile.vue    # 体质档案
-    ├── Memories.vue   # 记忆管理
-    └── ...
+└── views/         # 页面 (Chat, Profile, Memories, ...)
 ```
 
 ### SSE 事件类型
@@ -104,37 +117,44 @@ frontend/src/
 | `conflict_warning` | 配伍禁忌警告 | 显示红色卡片 |
 | `done` | 流式结束 | 关闭 loading |
 
-### 关键设计决策
-
-- **GraphState** (`agent/state.py`): TypedDict 工作流状态
-- **三分支路由** (`agent/graph.py`): triage 决定闲聊/追问/专业问药
-- **风控注入**: 检测到 CONFLICTS_WITH 关系时，红色警告强制注入
-- **SSE 状态管理**: 每条新消息清空 activeToolCalls/activeConflictWarnings
-- **Pinia Setup Store**: Composition API 风格，localStorage 持久化
-
 ## 环境配置
 
 后端需要 `backend/.env` 文件：
 
 ```env
+# 数据库
 DB_HOST=127.0.0.1
 DB_PORT=3306
 DB_USER=root
 DB_PASSWORD=root
 DB_NAME=tcm_rag
-SECRET_KEY=<JWT 密钥>
-LLM_API_KEY=sk-<通义千问 API Key>
-LLM_PROVIDER=qwen
-```
 
-Neo4j 连接配置在 `app/core/config.py` 中（默认 `neo4j://localhost:7687`）。
+# Neo4j
+NEO4J_URI=neo4j://localhost:7687
+NEO4J_USER=neo4j
+NEO4J_PASSWORD=tcm_password_123
+
+# Qdrant
+QDRANT_HOST=localhost
+QDRANT_PORT=6333
+
+# Embedding
+EMBEDDING_MODEL=BAAI/bge-large-zh-v1.5
+EMBEDDING_DEVICE=cuda
+
+# LLM
+LLM_PROVIDER=qwen
+LLM_API_KEY=sk-xxx
+SECRET_KEY=<JWT 密钥>
+```
 
 ## 注意事项
 
 - 后端依赖管理用 `uv` + `pyproject.toml`
 - 前端状态管理用 Pinia（已替换原来的组件内 ref）
-- 前端测试用 Vitest，运行 `npm run test`
-- Tortoise ORM 使用 `await Tortoise.init()` 初始化，避免 `register_tortoise` 的竞态条件
+- 向量索引使用 Qdrant，嵌入模型使用 BGE 中文模型
+- Tortoise ORM 使用 `await Tortoise.init()` 初始化
+- Mem0 用于持久化用户记忆（体质、过敏、偏好）
 
 <!-- GSD:workflow-start source:GSD defaults -->
 ## GSD Workflow Enforcement

@@ -121,7 +121,7 @@ Plans:
 Plans:
 - [x] 06-00-PLAN.md — Wave 0: Test infrastructure (Vitest + @vue/test-utils + happy-dom)
 - [x] 06-01-PLAN.md — Pinia stores + Element Plus + Tailwind setup (FRNT-01)
-- [ ] 06-02-PLAN.md — SSE composable + ConflictWarningCard + Chat.vue refactor (FRNT-02, FRNT-03, FRNT-04)
+- [x] 06-02-PLAN.md — SSE composable + ConflictWarningCard + Chat.vue refactor (FRNT-02, FRNT-03, FRNT-04)
 - [ ] 06-03-PLAN.md — Session management UI + backend APIs (FRNT-05)
 - [ ] 06-04-PLAN.md — Profile page + navigation update (FRNT-06)
 - [ ] 06-05-PLAN.md — Memories page + memory API integration (FRNT-07)

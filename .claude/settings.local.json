@@ -17,7 +17,8 @@
       "Bash(QDRANT_API_KEY=Y1tR4eW7qA9sD2f uv run python -m pytest tests/test_vector_integration.py -v --tb=short)",
       "Bash(docker port wm-ai-qdrant:*)",
       "Bash(curl:*)",
-      "Skill(gsd:plan-phase)"
+      "Skill(gsd:plan-phase)",
+      "Skill(gsd:discuss-phase)"
     ]
   }
 }

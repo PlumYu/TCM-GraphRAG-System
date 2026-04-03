@@ -11,7 +11,7 @@ from app.core.config import TORTOISE_ORM, settings
 from app.core.logging import setup_logging
 
 # Import routers
-from app.routers import auth, chat, drugs, graph, user
+from app.routers import auth, chat, drugs, graph, memory, user
 
 logger = logging.getLogger(__name__)
 
@@ -65,7 +65,7 @@ app.include_router(drugs.router, prefix="/api", tags=["中药查询"])
 app.include_router(chat.router, prefix="/api", tags=["AI 问答"])
 app.include_router(graph.router, prefix="/api", tags=["图谱可视化"])
 app.include_router(user.router, prefix="/api", tags=["用户管理"])
-app.include_router(memory.router, tags=["记忆管理"])
+app.include_router(memory.router, prefix="/api", tags=["记忆管理"])
 
 # Debug mode entry point
 if __name__ == "__main__":

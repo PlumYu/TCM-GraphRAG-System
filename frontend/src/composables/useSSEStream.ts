@@ -1,0 +1,123 @@
+import { ref, type Ref } from 'vue'
+import { useChatStore } from '../stores/chatStore'
+import type { ToolCall, ConflictWarning } from '../stores/chatStore'
+
+interface SSEEventData {
+  type: string
+  data: Record<string, unknown>
+}
+
+export function useSSEStream() {
+  const chatStore = useChatStore()
+  const content = ref('')
+  const error = ref<string | null>(null)
+
+  function reset() {
+    content.value = ''
+    error.value = null
+    chatStore.clearSSEState()
+  }
+
+  function handleEvent(event: SSEEventData) {
+    switch (event.type) {
+      case 'agent_start':
+        // Session ID available in data, no state change needed
+        break
+
+      case 'tool_call':
+        const tc = event.data as { id: string; name: string; args: Record<string, unknown> }
+        chatStore.activeToolCalls.push({
+          ...tc,
+          status: 'pending',
+          result: undefined
+        })
+        break
+
+      case 'tool_result':
+        const tr = event.data as { id: string; name: string; result: Record<string, unknown> }
+        const idx = chatStore.activeToolCalls.findIndex(t => t.id === tr.id)
+        if (idx !== -1) {
+          chatStore.activeToolCalls[idx].status = 'done'
+          chatStore.activeToolCalls[idx].result = JSON.stringify(tr.result)
+        }
+        break
+
+      case 'content':
+        const c = event.data as { text: string }
+        content.value += c.text
+        break
+
+      case 'conflict_warning':
+        chatStore.activeConflictWarnings.push(
+          event.data as ConflictWarning
+        )
+        break
+
+      case 'done':
+        chatStore.isStreaming = false
+        break
+
+      case 'error':
+        error.value = (event.data as { message: string }).message
+        chatStore.isStreaming = false
+        break
+    }
+  }
+
+  async function streamChat(question: string, sessionId: string) {
+    reset()
+    chatStore.isStreaming = true
+
+    const token = localStorage.getItem('token')
+    const response = await fetch(
+      `/api/chat/stream?question=${encodeURIComponent(question)}&session_id=${sessionId}`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      }
+    )
+
+    if (!response.ok) {
+      error.value = 'Network error'
+      chatStore.isStreaming = false
+      return
+    }
+
+    const reader = response.body!.getReader()
+    const decoder = new TextDecoder('utf-8')
+    let buffer = ''
+
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+
+      // Handle split UTF-8 characters per RESEARCH.md Pitfall 2
+      buffer += decoder.decode(value, { stream: true })
+      const lines = buffer.split('\n')
+      buffer = lines.pop() || ''
+
+      for (const line of lines) {
+        if (!line.trim().startsWith('data: ')) continue
+        const jsonStr = line.trim().substring(6).trim()
+        if (jsonStr === '[DONE]') continue
+
+        try {
+          const event = JSON.parse(jsonStr)
+          handleEvent(event)
+        } catch (e) {
+          console.warn('SSE parse error:', jsonStr)
+        }
+      }
+    }
+
+    chatStore.isStreaming = false
+  }
+
+  return {
+    content,
+    error,
+    streamChat,
+    reset,
+    handleEvent  // Export for testing
+  }
+}

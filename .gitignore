@@ -7,6 +7,7 @@ __pycache__/
 # Data directories
 neo4j_data/
 qdrant_data/
+mysql_data/
 
 # Cache
 .pytest_cache/
@@ -32,3 +33,6 @@ build/
 # OS
 .DS_Store
 Thumbs.db
+
+# Planning artifacts
+# .planning/ is tracked in git

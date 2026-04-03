@@ -1,218 +1,263 @@
 # Coding Conventions
 
-**Analysis Date:** 2026-04-01
+**Analysis Date:** 2026-04-04
 
 ## Naming Patterns
 
-**Files:**
-- Python modules: `snake_case` (e.g., `llm.py`, `graph_service.py`)
-- Router files: `snake_case` (e.g., `auth.py`, `chat.py`)
-- Model files: `snake_case` (e.g., `user.py`, `drug.py`)
-- JavaScript files: `camelCase` (e.g., `chat.js`, `user.js`)
+**Files (Python):**
+- `snake_case` for all Python modules: `graph_service.py`, `hybrid_retrieval.py`, `memory_service.py`
+- `conftest.py` for pytest fixtures, `test_<module_name>.py` for test files
 
-**Functions:**
-- Python: `snake_case` (e.g., `call_qwen_multi_turn`, `extract_entities`, `retrieve_from_neo4j`)
-- JavaScript: `camelCase` (e.g., `eventGenerator`)
+**Files (TypeScript/Vue):**
+- `camelCase` for composables with `use` prefix: `useSSEStream.ts`
+- `PascalCase` for Vue component files: `ConflictWarningCard.vue`, `MarkdownRenderer.vue`
+- `camelCase` for stores: `authStore.ts`, `chatStore.ts`
+- `camelCase` for utilities: `request.js`, `message.js`
+- Test files inside co-located `__tests__/` directory: `useSSEStream.test.ts`
 
-**Variables:**
-- Python: `snake_case` (e.g., `user_msg`, `graph_context`, `past_messages`)
-- Python constants: `UPPER_SNAKE_CASE` (e.g., `STOP_WORDS`, `NEO4J_URI`)
+**Python Classes:**
+- `PascalCase`: `VectorService`, `MemoryService`, `HybridRetrievalService`, `TriageDecision`, `SSEEventType`
+- Pydantic models use `PascalCase` with descriptive suffix: `DrugDetailResponse`, `ConflictCheckResponse`, `HybridSearchResult`
+- TypedDicts use `PascalCase`: `GraphState`, `AgentState`
 
-**Types/Classes:**
-- Python: `PascalCase` (e.g., `User`, `ChatHistory`, `TriageDecision`, `TCMEntities`)
-- Pydantic models: `PascalCase` (e.g., `UserCreate`, `UserLogin`, `Token`)
+**Python Functions/Methods:**
+- `snake_case` for all functions: `embed_query`, `stable_point_id`, `get_password_hash`
+- Private helpers prefixed with `_`: `_contains_drug_names`, `_extract_drug_names_from_message`, `_get_memory_client`, `_calculate_expiry`
+- Async node functions suffixed with `_node`: `triage_node`, `agent_node`, `conflict_guard_node`
+
+**Python Variables/Constants:**
+- `UPPER_SNAKE_CASE` for module-level constants: `ALGORITHM`, `BGE_QUERY_PREFIX`, `COLLECTIONS`, `VECTOR_DIMENSION`, `DRUG_LIST`, `STOP_WORDS`
+- `snake_case` for local variables and instance attributes
+
+**TypeScript Interfaces/Types:**
+- `PascalCase` for interfaces: `SSEEventData`, `UserConstitution`, `ToolCall`, `ConflictWarning`
+- Imports use `type` keyword for type-only imports: `import type { ToolCall, ConflictWarning }`
 
 ## Code Style
 
-**Formatting:**
-- No explicit formatter configured (black/ruff not detected)
-- Indentation: 4 spaces (Python standard)
-- Line length: No strict limit observed, but generally kept reasonable
+**Python Formatting:**
+- Tool: `ruff format`
+- Line length: 88 characters (configured in `backend/pyproject.toml`)
+- Quote style: double quotes
+- Indent style: spaces (4-space indentation)
 
-**Linting:**
-- No linting configuration detected (.eslintrc, .prettierrc absent)
-- Code follows PEP 8 conventions informally
+**Python Linting:**
+- Tool: `ruff check`
+- Enabled rules: `E` (pycodestyle errors), `F` (pyflakes), `I` (isort)
 
-**Import Organization:**
+**TypeScript/Vue:**
+- No explicit formatter config detected; follows Vue 3 Composition API conventions
+- 2-space indentation in `.ts` and `.vue` files
 
-Order observed:
-1. Standard library imports (`os`, `asyncio`, `json`, `datetime`)
-2. Third-party imports (`fastapi`, `sqlalchemy`, `pydantic`, `langchain`, `neo4j`, `dashscope`)
-3. Local imports (`from app.db.session`, `from app.models`, `from app.services`)
+## Import Organization
 
-Example from `backend/app/routers/chat.py`:
+**Python - Standard Order (enforced by ruff isort):**
+1. Standard library: `from datetime import datetime`, `import logging`, `import asyncio`
+2. Third-party packages: `from fastapi import ...`, `from pydantic import ...`, `from tortoise import ...`
+3. Local application: `from app.core.config import settings`, `from app.models.user import User`
+
+**Python - Pattern in use:**
 ```python
-from fastapi import APIRouter, Depends, Request
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, or_, update
-from fastapi.responses import StreamingResponse
-import jieba
-import json
-import asyncio
-import anyio
+# stdlib
+import logging
+from datetime import datetime, timedelta
 
-from app.db.session import get_db
-from app.models.history import ChatHistory
-from app.services.llm import call_qwen_multi_turn, call_qwen_stream
+# third-party
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+# local
+from app.core.config import settings
+from app.deps import get_current_user
+```
+
+**TypeScript - Pattern in use:**
+```typescript
+import { ref, computed } from 'vue'
+import { defineStore } from 'pinia'
+import type { ToolCall, ConflictWarning } from '../stores/chatStore'
 ```
 
 **Path Aliases:**
-- Relative imports from `app` package root (e.g., `from app.db.session import get_db`)
-- No explicit path alias configuration detected
+- None configured — relative imports used throughout the frontend
+- Backend uses `app.*` absolute package paths (installed via `uv`)
 
 ## Error Handling
 
-**Patterns:**
-- FastAPI `HTTPException` for API errors with status codes and detail messages
-- Try-except blocks with specific error messages (e.g., in `llm.py`)
-- Graceful degradation: return error strings instead of raising (e.g., `"❌ AI 调用失败: {response.code}"`)
-- Exception handling in streaming contexts uses `anyio.CancelScope(shield=True)` for cleanup
+**Python - API Layer:**
+- FastAPI `HTTPException` for client errors with explicit HTTP status codes:
+  ```python
+  raise HTTPException(status_code=404, detail="Session not found")
+  raise HTTPException(status_code=403, detail="Not authorized")
+  raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Could not validate credentials")
+  ```
+- JWT errors caught specifically as `JWTError`, not bare `Exception`
 
-Example from `backend/app/routers/auth.py`:
-```python
-if result.scalars().first():
-    raise HTTPException(
-        status_code=400, 
-        detail="用户名或邮箱已存在"
-    )
-```
+**Python - Service Layer:**
+- `try/except Exception as e` with structured logging, then return safe fallback (empty model or `False`):
+  ```python
+  except Exception as e:
+      logger.error("记忆添加失败", extra={"user_id": user_id, "error": str(e)})
+      return ""
+  ```
+- Services never raise to caller on third-party failures — degrade gracefully and log
 
-Example from `backend/app/services/llm.py`:
-```python
-try:
-    response = Generation.call(...)
-    if response.status_code == HTTPStatus.OK:
-        return response.output.choices[0].message.content
-    else:
-        return f"❌ AI 调用失败: {response.code} - {response.message}"
-except Exception as e:
-    return f"❌ 发生错误: {str(e)}"
-```
+**Python - SSE Streaming:**
+- Inner event loop uses `except Exception` + `continue` to skip bad events without terminating the stream
+- Outer generator catches `Exception` and emits `SSEEventType.ERROR` event
+- `finally` block with `anyio.CancelScope(shield=True)` protects database writes from cancellation
+
+**TypeScript - SSE Client:**
+- `AbortError` (DOMException) treated as user-initiated, not an error
+- Other errors set `error.value` for UI display; stream reset via `finally` block:
+  ```typescript
+  } catch (e: unknown) {
+    if (e instanceof DOMException && e.name === 'AbortError') return
+    error.value = e instanceof Error ? e.message : 'Stream failed'
+  }
+  ```
+- Axios interceptor handles 401 globally in `frontend/src/utils/request.js`
 
 ## Logging
 
-**Framework:** `print()` statements (no structured logging library detected)
+**Framework:** Python `logging` module with structlog-style `extra` dict
 
-**Patterns:**
-- Debug output with emoji prefixes (e.g., `print(f"🔍 原始分词: {cut_words}")`)
-- Status messages with emoji indicators (e.g., `"🌱 系统启动"`, `"✅ 表结构校验完成"`)
-- Agent node logging: `print(f"--- [Agent Node] {node_name} --- {message}")`
+**Configuration:** `backend/app/core/logging.py` — `setup_logging()` called in `lifespan`
+- `text` format for development (human-readable)
+- `json` format for production (pythonjsonlogger `CustomJsonFormatter`)
 
-Example from `backend/app/agent/nodes.py`:
+**Pattern — all logging uses structured `extra` dict, never string interpolation:**
 ```python
-print(f"--- [Agent Node] 分诊大夫 --- 正在识别意图: {question}")
-print(f"   -> 意图判定: {'[闲聊]' if decision.is_chat else '[医疗]'}")
+logger = logging.getLogger(__name__)   # module-level logger
+
+logger.info("向量检索完成", extra={"query": query, "count": len(vector_results)})
+logger.warning("跳过事件: %s (kind=%s)", str(event_err), event.get("event", "unknown"))
+logger.error("记忆添加失败", extra={"user_id": user_id, "category": category, "error": str(e)})
 ```
+- String interpolation only used for positional `%s` args in warning/error (stdlib `logging` style)
+- `extra={}` dict used for all contextual fields (user_id, session_id, collection, error)
 
 ## Comments
 
-**When to Comment:**
-- Inline comments explain non-obvious logic (e.g., `# 👈 核心改动：逐个提取实体进行模糊包含匹配`)
-- Section headers with emoji and dashes (e.g., `# ==========================================`)
-- Chinese comments for business logic and domain-specific explanations
-
-**JSDoc/TSDoc:**
-- Not detected in codebase
-- Python docstrings used minimally (e.g., in `llm.py` functions)
-
-Example from `backend/app/agent/nodes.py`:
+**Module-level docstrings:** All Python files open with a `"""..."""` docstring explaining purpose:
 ```python
-def triage_node(state: GraphState) -> dict:
-    """
-    负责意图识别：将流量分发给 [闲聊] 或 [问药]。
+"""向量检索服务，封装 Qdrant 客户端与 SentenceTransformer 嵌入模型。
+
+提供嵌入生成、集合管理、数据写入和语义检索功能，
+服务于中医药知识图谱的向量索引。
+"""
+```
+
+**Function docstrings:** All public functions/methods have docstrings with Args/Returns sections in Chinese:
+```python
+def embed_query(self, query: str) -> list[float]:
+    """对查询文本生成嵌入向量（用于检索）。
+
+    添加 BGE_QUERY_PREFIX 实现非对称检索。
     """
 ```
+
+**Inline comments:**
+- Written in Chinese for business logic notes
+- Written in English for technical implementation notes
+- Decision/rationale comments reference ticket codes: `# D-09`, `# AGNT-02`, `# MEMO-06`
+
+**Section dividers:** Used in long modules with `# ========= Section Name =========` style
 
 ## Function Design
 
-**Size:** Functions range from 10-50 lines; longer functions (100+ lines) exist for complex workflows (e.g., `chat_stream` in `chat.py`)
+**Size:** Functions generally stay under 40 lines; long router handlers are broken into numbered sections with inline comment headers (e.g., `# --- 1. 保存用户消息 ---`)
 
-**Parameters:**
-- Explicit parameter types with type hints (e.g., `question: str`, `db: AsyncSession`)
-- Dependency injection via FastAPI `Depends()` for database and authentication
-- Pydantic models for request validation
-
-**Return Values:**
-- Explicit return type hints (e.g., `-> dict`, `-> str`)
-- Functions return dictionaries for state updates in LangGraph nodes
-- Streaming functions use generators with `yield`
-
-Example from `backend/app/agent/nodes.py`:
+**Async:** All I/O-bound operations use `async def`. Synchronous blocking calls (Neo4j driver, Mem0) are wrapped in `asyncio.to_thread()`:
 ```python
-def extract_entities(state: GraphState) -> dict:
-    question = state["question"]
-    # ... logic ...
-    return {"entities": result.entities}
+context_list = await asyncio.to_thread(_run_query)
+result = await asyncio.to_thread(self.memory.add, content, user_id=user_id, metadata=full_metadata)
 ```
+
+**Return types:** All functions have explicit return type annotations:
+```python
+def stable_point_id(label: str, name: str) -> int:
+def embed_texts(self, texts: list[str]) -> list[list[float]]:
+async def add_memory(self, user_id: str, content: str, ...) -> str:
+```
+
+**Parameters:** Use `| None` union syntax (Python 3.10+) over `Optional[X]` in new code:
+```python
+async def get_memory_by_id(self, memory_id: str) -> dict[str, Any] | None:
+```
+Note: Some older files still use `Optional` from `typing` — preference is `X | None`.
 
 ## Module Design
 
-**Exports:**
-- Router modules export `router` object (e.g., `router = APIRouter()`)
-- Service modules export functions and class instances (e.g., `tcm_graph`, `tcm_agent`)
-- Configuration modules export singleton instances (e.g., `settings = Settings()`)
-
-**Barrel Files:**
-- Not used; imports are direct from specific modules
-
-Example from `backend/app/main.py`:
+**Singleton Pattern:** All services are module-level singletons instantiated at bottom of file:
 ```python
-from app.routers import drugs, chat, graph, auth, user
-app.include_router(auth.router, prefix="/api/auth", tags=["用户认证"])
+# backend/app/services/vector_service.py
+vector_service = VectorService()
+
+# backend/app/services/memory_service.py
+memory_service = MemoryService.get_instance()
+
+# backend/app/services/hybrid_retrieval.py
+hybrid_retrieval = HybridRetrievalService()
+```
+
+**Class-based singleton alternative** (for services needing deferred init):
+```python
+class MemoryService:
+    _instance: "MemoryService | None" = None
+
+    @classmethod
+    def get_instance(cls) -> "MemoryService":
+        if cls._instance is None:
+            cls._instance = cls()
+        return cls._instance
+```
+
+**Pydantic models for all tool responses:** Agent tools return typed Pydantic models, not dicts:
+- `backend/app/tools/responses.py` — defines all tool response models with `source: Literal[...]` field
+- Tools never return `None` — return empty model instances on not-found (e.g., `neo4j_id=-1`)
+
+**FastAPI router pattern:**
+```python
+router = APIRouter()
+# or with prefix:
+router = APIRouter(prefix="/memories", tags=["memories"])
+```
+All routers imported and registered in `backend/app/main.py` with explicit prefixes and tags.
+
+**TypeScript — Pinia store pattern (Composition API style):**
+```typescript
+export const useAuthStore = defineStore('auth', () => {
+  const token = ref<string | null>(...)
+  const isAuthenticated = computed(() => !!token.value)
+  function login(...) { ... }
+  return { token, isAuthenticated, login, ... }
+})
+```
+
+**TypeScript — Composables export `handleEvent` for testing:**
+```typescript
+return {
+  content,
+  error,
+  streamChat,
+  reset,
+  abort,
+  handleEvent  // Export for testing
+}
 ```
 
 ## Type Annotations
 
-**Strictness:** Type hints present on function signatures and class attributes
+**Python generics:** Use built-in generics (Python 3.9+) over `typing` equivalents:
+- `list[str]` not `List[str]`
+- `dict[str, Any]` not `Dict[str, Any]`
+- `tuple[str, str]` not `Tuple[str, str]`
 
-**Patterns:**
-- SQLAlchemy `Mapped` type hints for ORM models (e.g., `id: Mapped[int]`)
-- Pydantic `BaseModel` for request/response schemas
-- Optional types: `Optional[str]`, `str | None` (Python 3.10+ union syntax not observed)
-- List types: `List[str]` from `typing`
+Note: Some files import `List` from `typing` (legacy) — new code should use `list[...]`.
 
-Example from `backend/app/models/user.py`:
-```python
-id: Mapped[int] = mapped_column(primary_key=True, index=True, autoincrement=True)
-username: Mapped[str] = mapped_column(String(50), unique=True, index=True)
-```
-
-## Async/Await Patterns
-
-**Async Functions:**
-- FastAPI route handlers are async (e.g., `async def register(...)`)
-- Database operations use `await` with `AsyncSession`
-- LLM calls wrapped in `asyncio.to_thread()` for sync-to-async bridging
-
-Example from `backend/app/routers/chat.py`:
-```python
-rag_result = await asyncio.to_thread(tcm_agent.invoke, {
-    "question": agent_input,
-    "user_profile": {...}
-})
-```
-
-## Configuration Management
-
-**Environment Variables:**
-- Loaded via Pydantic `BaseSettings` in `backend/app/core/config.py`
-- `.env` file support with `env_file=".env"`
-- Optional fields with defaults (e.g., `DASHSCOPE_API_KEY: Optional[str] = None`)
-
-Example from `backend/app/core/config.py`:
-```python
-class Settings(BaseSettings):
-    DB_HOST: str
-    DB_PORT: int
-    DASHSCOPE_API_KEY: Optional[str] = None
-    
-    model_config = SettingsConfigDict(
-        env_file=".env", 
-        env_ignore_empty=True,
-        extra='ignore'
-    )
-```
+**TypeScript:** Explicit type annotations on all `ref<T>` calls, function parameters, and interface definitions.
 
 ---
 
-*Convention analysis: 2026-04-01*
+*Convention analysis: 2026-04-04*

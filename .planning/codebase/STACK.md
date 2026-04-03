@@ -1,113 +1,118 @@
 # Technology Stack
 
-**Analysis Date:** 2026-04-01
+**Analysis Date:** 2026-04-04
 
 ## Languages
 
 **Primary:**
-- Python 3.10+ - Backend services, data processing, LLM integration
-- JavaScript/TypeScript - Frontend UI and client logic
-- Cypher - Neo4j graph queries
+- Python 3.11+ - Backend application (FastAPI, LangGraph agent, services, data scripts)
+- TypeScript - Frontend composables and stores (`frontend/src/composables/`, `frontend/src/stores/`)
 
 **Secondary:**
-- SQL - MySQL relational queries
+- JavaScript - Frontend utilities and request layer (`frontend/src/utils/request.js`, `frontend/src/utils/message.js`)
+- Cypher - Neo4j knowledge graph queries (`backend/app/services/graph_service.py`)
 
 ## Runtime
 
-**Environment:**
-- Python 3.10+ (backend)
-- Node.js 16+ (frontend)
-- Docker (Neo4j containerization)
+**Backend:**
+- Python >= 3.11 (required, uses `match` statements and modern type syntax)
+
+**Frontend:**
+- Node.js (version managed by project; ES module type declared in `frontend/package.json`)
 
 **Package Manager:**
-- pip (Python) - Lockfile: `requirements.txt`
-- npm (Node.js) - Lockfile: `package-lock.json`
+- Backend: `uv` (fast Python package manager); lockfile at `backend/uv.lock`
+- Frontend: npm; lockfile at `frontend/package-lock.json`
 
 ## Frameworks
 
-**Core:**
-- FastAPI 0.128.0 - High-performance async web framework for backend API
-- Vue 3 5.5.24 - Progressive frontend framework
-- Vite (rolldown-vite 7.2.5) - Frontend build tool and dev server
+**Core (Backend):**
+- FastAPI >= 0.119.0 - Web framework, REST API, SSE streaming (`backend/app/main.py`)
+- Uvicorn >= 0.32.0 - ASGI server
+- Tortoise ORM >= 0.25.4 - Async ORM for MySQL (`backend/app/models/`)
+- LangGraph >= 1.1.3 - ReAct Agent StateGraph pipeline (`backend/app/agent/graph.py`)
+- LangChain >= 1.2.13 + langchain-openai >= 1.1.12 - LLM abstraction layer (`backend/app/services/llm.py`)
 
-**LLM & Agent:**
-- LangChain 1.2.13 - LLM orchestration framework
-- LangGraph 1.1.3 - Agentic workflow framework
-- LangGraph Prebuilt 1.0.8 - Pre-built agent components
-- LangGraph SDK 0.3.12 - SDK for LangGraph operations
+**Core (Frontend):**
+- Vue 3.5.24 - UI framework (Composition API + `<script setup>`)
+- Vue Router 4.6.4 - Client-side routing with JWT guards (`frontend/src/router/`)
+- Pinia 3.0.4 - State management (`frontend/src/stores/authStore.ts`, `frontend/src/stores/chatStore.ts`)
 
-**Testing & Utilities:**
-- Typer 0.20.0 - CLI framework for scripts
+**Testing:**
+- Backend: pytest >= 8.0, pytest-asyncio >= 0.23, pytest-cov >= 5.0 (`backend/tests/`)
+- Frontend: Vitest >= 4.1.2 + @vue/test-utils >= 2.4.6 + happy-dom
+
+**Build/Dev:**
+- Backend: hatchling (build backend declared in `backend/pyproject.toml`)
+- Frontend: rolldown-vite@7.2.5 (aliased as `vite` via npm overrides in `frontend/package.json`)
+- Frontend CSS: Tailwind CSS 4.2.2 via `@tailwindcss/vite` plugin
 
 ## Key Dependencies
 
-**Critical:**
-- openai 2.29.0 - OpenAI API client (compatibility layer)
-- dashscope - Alibaba Qwen LLM API client (primary LLM provider)
-- langsmith 0.7.22 - LangChain observability and debugging
+**AI/ML:**
+- `mem0ai >= 0.1.0` - User memory system backed by Qdrant (`backend/app/services/memory_service.py`)
+- `sentence-transformers >= 5.0.0` - BGE embedding model (`BAAI/bge-large-zh-v1.5`, 1024-dim) (`backend/app/services/vector_service.py`)
+- `torch >= 2.6.0` - Required by sentence-transformers; model loaded in FP16 to reduce VRAM
 
-**Database & ORM:**
-- SQLAlchemy 2.0.48 - Async ORM for MySQL
-- aiomysql 0.3.2 - Async MySQL driver
-- PyMySQL 1.1.2 - MySQL connector
-- neo4j 6.1.0 - Neo4j graph database driver
+**Databases:**
+- `neo4j >= 5.15.0, < 6.0.0` - Knowledge graph driver (`backend/app/services/graph_service.py`)
+- `qdrant-client >= 1.17.0` - Vector database client (`backend/app/services/vector_service.py`)
+- `asyncmy >= 0.2.0` - Async MySQL driver (used by Tortoise ORM)
+- `pymysql >= 1.1.0` - Sync MySQL driver (used by Aerich migrations)
 
-**Data Processing:**
-- pandas 3.0.1 - Data manipulation and analysis
-- numpy 2.4.3 - Numerical computing
-- scikit-learn 1.8.0 - Machine learning utilities
-- scipy 1.17.1 - Scientific computing
+**Auth & Security:**
+- `python-jose[cryptography] >= 3.3.0` - JWT token generation/validation (HS256, 24h TTL) (`backend/app/core/security.py`)
+- `passlib[bcrypt] >= 1.7.4` + `bcrypt` - Password hashing (`backend/app/core/security.py`)
 
-**Text Processing:**
-- jieba 0.42.1 - Chinese text tokenization
-- regex 2026.2.28 - Advanced regex patterns
-- python-docx 1.2.0 - Word document parsing
-- lxml 6.0.2 - XML/HTML parsing
+**Data/NLP:**
+- `jieba >= 0.42.1` - Chinese word segmentation for keyword extraction (`backend/app/routers/chat.py`)
+- `pandas >= 2.0.0` - Data processing in import scripts (`backend/scripts/`)
 
-**Frontend:**
-- axios 1.13.5 - HTTP client for API calls
-- echarts 6.0.0 - Data visualization library
-- markdown-it 14.1.1 - Markdown parser
-- highlight.js 11.11.1 - Syntax highlighting
-- github-markdown-css 5.9.0 - GitHub markdown styling
-- vue-router 4.6.4 - Vue routing
+**Configuration:**
+- `pydantic >= 2.0.0` + `pydantic-settings >= 2.0.0` - Settings management and request/response validation
+- `python-dotenv >= 1.0.0` - `.env` file loading
 
-**Utilities:**
-- httpx 0.28.1 - Async HTTP client
-- requests-toolbelt 1.0.0 - HTTP utilities
-- tenacity 9.1.4 - Retry logic
-- tiktoken 0.12.0 - Token counting for LLMs
-- orjson 3.11.7 - Fast JSON serialization
-- ormsgpack 1.12.2 - MessagePack serialization
-- python-dateutil 2.9.0.post0 - Date utilities
-- pytz 2026.1.post1 - Timezone handling
-- PyYAML 6.0.3 - YAML parsing
+**Frontend Critical:**
+- `axios >= 1.13.5` - HTTP client (`frontend/src/utils/request.js`)
+- `echarts >= 6.0.0` - Knowledge graph visualization (`frontend/src/views/Graph.vue`)
+- `element-plus >= 2.13.6` - UI component library
+- `markdown-it >= 14.1.1` + `highlight.js >= 11.11.1` - Markdown rendering with syntax highlighting (`frontend/src/components/MarkdownRenderer.vue`)
+
+**Logging:**
+- `python-json-logger` - Structured JSON logging in production (`backend/app/core/logging.py`)
+- Log format toggles: `text` (dev) / `json` (prod) via `LOG_FORMAT` env var
 
 ## Configuration
 
 **Environment:**
-- `.env` file in `backend/` directory
-- Required variables: `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `SECRET_KEY`, `DASHSCOPE_API_KEY`
-- Configuration loaded via Pydantic `BaseSettings` in `app/core/config.py`
+- Backend reads from `backend/.env` via pydantic-settings `SettingsConfigDict(env_file=".env")`
+- Settings class: `backend/app/core/config.py`
+- Required vars: `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `SECRET_KEY`, `LLM_API_KEY`
+- Optional vars: `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`, `QDRANT_HOST`, `QDRANT_PORT`, `QDRANT_API_KEY`, `EMBEDDING_MODEL`, `EMBEDDING_DEVICE`, `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_MODEL_NAME`, `LOG_FORMAT`
+
+**Database Migrations:**
+- Tool: Aerich (configured in `backend/pyproject.toml` under `[tool.aerich]`)
+- Migration dir: `backend/migrations/`
 
 **Build:**
-- `vite.config.js` - Frontend build configuration
-- `docker-compose.yml` - Neo4j container orchestration
+- Backend build config: `backend/pyproject.toml`
+- Frontend build config: `frontend/vite.config.*` (implied by rolldown-vite)
+- Ruff linting config: `backend/pyproject.toml` `[tool.ruff]`, line-length 88, selects E, F, I
 
 ## Platform Requirements
 
 **Development:**
-- Docker (for Neo4j 5.15.0)
-- MySQL 5.7+ (local or remote)
-- Python 3.10+
-- Node.js 16+
+- CUDA-capable GPU strongly recommended (embedding model loads on `EMBEDDING_DEVICE=cuda`; FP16 mode uses ~621MB VRAM)
+- Docker + Docker Compose for database services
+- Python >= 3.11, Node.js (any LTS)
 
 **Production:**
-- Docker Compose for Neo4j deployment
-- MySQL database server
-- Python ASGI server (uvicorn)
-- Node.js for frontend build artifacts
+- Three containerized database services defined in `docker-compose.yml`:
+  - MySQL 5.7 on port 3306
+  - Neo4j 5.15.0 on ports 7474 (browser) and 7687 (Bolt)
+  - Qdrant v1.17.1 on ports 6333 (REST+dashboard) and 6334 (gRPC)
+- FastAPI served via Uvicorn; no reverse proxy config present in repo
 
 ---
 
-*Stack analysis: 2026-04-01*
+*Stack analysis: 2026-04-04*

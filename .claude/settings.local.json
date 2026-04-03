@@ -18,7 +18,12 @@
       "Bash(docker port wm-ai-qdrant:*)",
       "Bash(curl:*)",
       "Skill(gsd:plan-phase)",
-      "Skill(gsd:discuss-phase)"
+      "Skill(gsd:discuss-phase)",
+      "Bash(rm:*)",
+      "Bash(rm -r .claude/worktrees/agent-a19b7c4a)",
+      "Bash(rm -r backend/.pytest_cache)",
+      "Bash(rm -r backend/.ruff_cache)",
+      "Bash(rm -r .ruff_cache)"
     ]
   }
 }

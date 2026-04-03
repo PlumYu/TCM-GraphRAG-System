@@ -62,7 +62,7 @@ Requirements for this milestone. Each maps to roadmap phases.
 
 ### Frontend
 
-- [ ] **FRNT-01**: Pinia 状态管理（auth store, chat store, tool events store）
+- [x] **FRNT-01**: Pinia 状态管理（auth store, chat store, tool events store）
 - [ ] **FRNT-02**: 全新聊天 UI — Element Plus 组件库，专业产品级界面
 - [ ] **FRNT-03**: 可折叠工具调用面板，展示 Agent 推理过程（"正在查询图谱..."）
 - [ ] **FRNT-04**: 严重性分级的冲突警告 UI（红色/黄色/蓝色卡片组件）
@@ -144,7 +144,7 @@ Deferred to future release. Tracked but not in current roadmap.
 | APIL-02 | Phase 5 | Complete |
 | APIL-03 | Phase 5 | Complete |
 | APIL-04 | Phase 5 | Pending |
-| FRNT-01 | Phase 6 | Pending |
+| FRNT-01 | Phase 6 | Complete |
 | FRNT-02 | Phase 6 | Pending |
 | FRNT-03 | Phase 6 | Pending |
 | FRNT-04 | Phase 6 | Pending |

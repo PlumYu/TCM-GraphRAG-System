@@ -1,0 +1,135 @@
+import { defineStore } from 'pinia'
+import { ref, computed } from 'vue'
+import { chatApi } from '../api/chat'
+
+// Types matching backend SSE events
+export interface ToolCall {
+  id: string
+  name: string
+  args: Record<string, unknown>
+  status: 'pending' | 'done' | 'error'
+  result?: string
+}
+
+export interface ConflictWarning {
+  severity: 'CRITICAL' | 'WARNING' | 'INFO'
+  pairs: string[]
+  reasons: string[]
+}
+
+export interface Message {
+  role: 'user' | 'ai'
+  content: string
+  statuses?: string[]
+  toolCalls?: ToolCall[]
+  conflictWarnings?: ConflictWarning[]
+}
+
+export interface Session {
+  id: string
+  title: string
+  updated_at?: string
+}
+
+export const useChatStore = defineStore('chat', () => {
+  // Session state
+  const sessions = ref<Session[]>([])
+  const currentSessionId = ref<string>('')
+  const messages = ref<Record<string, Message[]>>({})
+
+  // SSE state (cleared on each new message per D-05)
+  const activeToolCalls = ref<ToolCall[]>([])
+  const activeConflictWarnings = ref<ConflictWarning[]>([])
+  const isStreaming = ref(false)
+
+  // Getters
+  const currentMessages = computed(() =>
+    messages.value[currentSessionId.value] || []
+  )
+
+  const currentSession = computed(() =>
+    sessions.value.find(s => s.id === currentSessionId.value)
+  )
+
+  // Actions
+  function clearSSEState() {
+    activeToolCalls.value = []
+    activeConflictWarnings.value = []
+    isStreaming.value = false
+  }
+
+  async function loadSessions() {
+    try {
+      const res = await chatApi.getSessions()
+      sessions.value = res
+      if (res.length > 0 && !currentSessionId.value) {
+        currentSessionId.value = res[0].id
+      }
+    } catch (error) {
+      console.error('Failed to load sessions:', error)
+    }
+  }
+
+  async function loadHistory(sessionId: string) {
+    if (messages.value[sessionId] && messages.value[sessionId].length > 0) {
+      return // Already loaded
+    }
+    try {
+      const res = await chatApi.getHistory(sessionId)
+      messages.value[sessionId] = res.map(m => ({
+        ...m,
+        statuses: [],
+        toolCalls: [],
+        conflictWarnings: []
+      }))
+    } catch (error) {
+      console.error('Failed to load history:', error)
+    }
+  }
+
+  function switchSession(sessionId: string) {
+    if (currentSessionId.value === sessionId) return
+    currentSessionId.value = sessionId
+    loadHistory(sessionId)
+  }
+
+  function createSession(): string {
+    const newId = 'sess_' + Math.random().toString(36).substr(2, 9)
+    currentSessionId.value = newId
+    messages.value[newId] = []
+    sessions.value.unshift({ id: newId, title: '新对话...' })
+    return newId
+  }
+
+  function addMessage(sessionId: string, message: Message) {
+    if (!messages.value[sessionId]) {
+      messages.value[sessionId] = []
+    }
+    messages.value[sessionId].push(message)
+  }
+
+  function $reset() {
+    sessions.value = []
+    currentSessionId.value = ''
+    messages.value = {}
+    clearSSEState()
+  }
+
+  return {
+    sessions,
+    currentSessionId,
+    messages,
+    activeToolCalls,
+    activeConflictWarnings,
+    isStreaming,
+    currentMessages,
+    currentSession,
+    clearSSEState,
+    loadSessions,
+    loadHistory,
+    switchSession,
+    createSession,
+    addMessage,
+    $reset
+  }
+})

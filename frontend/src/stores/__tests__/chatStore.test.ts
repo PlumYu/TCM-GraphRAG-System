@@ -7,6 +7,8 @@ vi.mock('../../api/chat', () => ({
   chatApi: {
     getSessions: vi.fn(),
     getHistory: vi.fn(),
+    renameSession: vi.fn(),
+    deleteSession: vi.fn(),
   }
 }))
 
@@ -153,5 +155,41 @@ describe('chatStore', () => {
     expect(store.messages).toEqual({})
     expect(store.activeToolCalls).toEqual([])
     expect(store.isStreaming).toBe(false)
+  })
+
+  it('renameSession updates session title', async () => {
+    const store = useChatStore()
+    store.sessions = [{ id: 's1', title: 'old title' }]
+    vi.mocked(chatApi.renameSession).mockResolvedValue({ id: 's1', title: 'new title' })
+
+    await store.renameSession('s1', 'new title')
+
+    expect(store.sessions[0].title).toBe('new title')
+  })
+
+  it('deleteSession removes session and navigates', async () => {
+    const store = useChatStore()
+    store.sessions = [{ id: 's1', title: 'a' }, { id: 's2', title: 'b' }]
+    store.currentSessionId = 's1'
+    store.messages['s1'] = [{ role: 'user', content: 'test' }]
+    vi.mocked(chatApi.deleteSession).mockResolvedValue({})
+
+    await store.deleteSession('s1')
+
+    expect(store.sessions.length).toBe(1)
+    expect(store.currentSessionId).toBe('s2')
+    expect(store.messages['s1']).toBeUndefined()
+  })
+
+  it('deleteSession creates new session when last one deleted', async () => {
+    const store = useChatStore()
+    store.sessions = [{ id: 's1', title: 'only session' }]
+    store.currentSessionId = 's1'
+    vi.mocked(chatApi.deleteSession).mockResolvedValue({})
+
+    await store.deleteSession('s1')
+
+    expect(store.sessions.length).toBe(1)
+    expect(store.sessions[0].title).toBe('新对话...')
   })
 })

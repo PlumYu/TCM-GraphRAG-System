@@ -115,6 +115,43 @@ export const useChatStore = defineStore('chat', () => {
     clearSSEState()
   }
 
+  async function renameSession(sessionId: string, newTitle: string) {
+    try {
+      const res = await chatApi.renameSession(sessionId, newTitle)
+      // Update local sessions array
+      const idx = sessions.value.findIndex(s => s.id === sessionId)
+      if (idx !== -1) {
+        sessions.value[idx].title = res.title
+      }
+      return res
+    } catch (error) {
+      console.error('Failed to rename session:', error)
+      throw error
+    }
+  }
+
+  async function deleteSession(sessionId: string) {
+    try {
+      await chatApi.deleteSession(sessionId)
+      // Remove from local sessions array
+      sessions.value = sessions.value.filter(s => s.id !== sessionId)
+      // Clear messages for this session
+      delete messages.value[sessionId]
+      // Navigate to another session or create new
+      if (currentSessionId.value === sessionId) {
+        if (sessions.value.length > 0) {
+          currentSessionId.value = sessions.value[0].id
+          loadHistory(sessions.value[0].id)
+        } else {
+          createSession()
+        }
+      }
+    } catch (error) {
+      console.error('Failed to delete session:', error)
+      throw error
+    }
+  }
+
   return {
     sessions,
     currentSessionId,
@@ -130,6 +167,8 @@ export const useChatStore = defineStore('chat', () => {
     switchSession,
     createSession,
     addMessage,
+    renameSession,
+    deleteSession,
     $reset
   }
 })

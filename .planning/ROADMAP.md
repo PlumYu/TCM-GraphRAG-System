@@ -27,7 +27,14 @@ v2.0 transforms the working v1.0 prototype into a production-quality system in f
   3. Identical queries within the cache TTL return results at least 5x faster than uncached queries, and cache invalidates automatically when knowledge data changes
   4. The RRF bug is fixed: Neo4j graph results appear in fusion output when relevant, no longer silently dropped
   5. All services use lifespan-managed dependency injection; tests can run with mock services without triggering real DB connections or GPU model loading
-**Plans**: TBD
+**Plans:** 5 plans
+
+Plans:
+- [ ] 01-01-PLAN.md -- Fix RRF neo4j_id=-1 bug and SSE done event bug
+- [ ] 01-02-PLAN.md -- Refactor singletons to lifespan DI, delete legacy dead code
+- [ ] 01-03-PLAN.md -- Add tenacity retry logic to all external service calls
+- [ ] 01-04-PLAN.md -- Add Redis caching for retrieval results
+- [ ] 01-05-PLAN.md -- Add structured source citations (backend + frontend)
 
 ### Phase 2: Retrieval Quality & Observability
 **Goal**: Retrieval results are measurably more relevant through reranking, and every retrieval operation produces observable quality metrics that validate system performance
@@ -74,7 +81,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Stability & Architecture Hardening | 0/TBD | Not started | - |
+| 1. Stability & Architecture Hardening | 0/5 | Planned | - |
 | 2. Retrieval Quality & Observability | 0/TBD | Not started | - |
 | 3. Knowledge Management Pipeline | 0/TBD | Not started | - |
 | 4. Multi-Model LLM & Multimodal | 0/TBD | Not started | - |

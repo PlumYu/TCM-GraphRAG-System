@@ -9,6 +9,7 @@ import MainLayout from "../layout/MainLayout.vue";
 import Graph from "../views/Graph.vue"; // 新增知识图谱页组件
 import ConstitutionTest from "../views/ConstitutionTest.vue";
 import Profile from "../views/Profile.vue";
+import Memories from "../views/Memories.vue";
 
 const routes = [
   // ✅ 1. 单独的登录页
@@ -35,6 +36,7 @@ const routes = [
       { path: "constitution", component: ConstitutionTest },
       { path: "chat", component: Chat },
       { path: "profile", component: Profile },
+      { path: "memories", component: Memories },
       { path: "graph", component: Graph }, // 懒加载知识图谱页
     ],
   },

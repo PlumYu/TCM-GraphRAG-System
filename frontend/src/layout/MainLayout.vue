@@ -10,16 +10,18 @@
         <router-link to="/home" class="nav-item" active-class="active">
           🏠 首页
         </router-link>
-        <router-link to="/constitution" class="nav-item" active-class="active">
-          🧬 体质测试
-        </router-link>
         <router-link to="/chat" class="nav-item" active-class="active">
-          🤖 AI 问答
+          💬 对话
+        </router-link>
+        <router-link to="/profile" class="nav-item" active-class="active">
+          🌿 体质档案
+        </router-link>
+        <router-link to="/memories" class="nav-item" active-class="active">
+          🧠 记忆管理
         </router-link>
         <router-link to="/graph" class="nav-item" active-class="active">
-          🌐 知识图谱
+          📊 知识图谱
         </router-link>
-        <div class="nav-item disabled">📚 数据管理</div>
       </nav>
 
       <div class="user-area">

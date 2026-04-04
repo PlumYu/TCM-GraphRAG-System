@@ -8,9 +8,25 @@ import logging
 from datetime import datetime, timedelta
 from typing import Any
 
+from tenacity import (
+    before_sleep_log,
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_exponential,
+)
+
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
+
+_mem0_retry = retry(
+    stop=stop_after_attempt(3),
+    wait=wait_exponential(multiplier=0.5, min=0.5, max=2),
+    retry=retry_if_exception_type((ConnectionError, TimeoutError, OSError)),
+    before_sleep=before_sleep_log(logger, logging.WARNING),
+    reraise=True,
+)
 
 # Mem0 Memory 客户端 - 延迟加载
 _memory_client = None
@@ -114,6 +130,7 @@ class MemoryService:
                 days=settings.MEMORY_TTL_CONSTITUTION_DAYS
             )
 
+    @_mem0_retry
     async def add_memory(
         self,
         user_id: str,
@@ -175,6 +192,8 @@ class MemoryService:
 
             return memory_id
 
+        except (ConnectionError, TimeoutError, OSError):
+            raise  # Let tenacity handle transient errors
         except Exception as e:
             logger.error(
                 "记忆添加失败",
@@ -182,6 +201,7 @@ class MemoryService:
             )
             return ""
 
+    @_mem0_retry
     async def get_user_memories(self, user_id: str) -> dict[str, Any]:
         """
         获取用户所有记忆，按分类组织（MEMO-02）。
@@ -235,6 +255,8 @@ class MemoryService:
 
             return result
 
+        except (ConnectionError, TimeoutError, OSError):
+            raise  # Let tenacity handle transient errors
         except Exception as e:
             logger.error("记忆获取失败", extra={"user_id": user_id, "error": str(e)})
             return {
@@ -244,6 +266,7 @@ class MemoryService:
                 "history": [],
             }
 
+    @_mem0_retry
     async def search_memories(
         self,
         user_id: str,
@@ -274,10 +297,13 @@ class MemoryService:
                 for r in results
             ]
 
+        except (ConnectionError, TimeoutError, OSError):
+            raise  # Let tenacity handle transient errors
         except Exception as e:
             logger.error("记忆搜索失败", extra={"error": str(e)})
             return []
 
+    @_mem0_retry
     async def delete_memory(self, memory_id: str) -> bool:
         """
         删除指定记忆（MEMO-05）。
@@ -293,6 +319,8 @@ class MemoryService:
             logger.info("记忆已删除", extra={"memory_id": memory_id})
             return True
 
+        except (ConnectionError, TimeoutError, OSError):
+            raise  # Let tenacity handle transient errors
         except Exception as e:
             logger.error(
                 "记忆删除失败",
@@ -300,6 +328,7 @@ class MemoryService:
             )
             return False
 
+    @_mem0_retry
     async def get_memory_by_id(self, memory_id: str) -> dict[str, Any] | None:
         """根据 ID 获取单条记忆。"""
         if self.memory is None:

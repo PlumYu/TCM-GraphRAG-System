@@ -8,12 +8,28 @@ import hashlib
 import logging
 
 from qdrant_client import QdrantClient
+from qdrant_client.http.exceptions import UnexpectedResponse
 from qdrant_client.models import Distance, PointStruct, VectorParams
 from sentence_transformers import SentenceTransformer
+from tenacity import (
+    before_sleep_log,
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_exponential,
+)
 
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
+
+_qdrant_retry = retry(
+    stop=stop_after_attempt(3),
+    wait=wait_exponential(multiplier=0.5, min=0.5, max=2),
+    retry=retry_if_exception_type((UnexpectedResponse, ConnectionError, TimeoutError)),
+    before_sleep=before_sleep_log(logger, logging.WARNING),
+    reraise=True,
+)
 
 # BGE 查询指令前缀，用于中文检索任务
 # 仅用于查询，不用于文档索引
@@ -71,6 +87,7 @@ class VectorService:
             },
         )
 
+    @_qdrant_retry
     def ensure_collections(self) -> None:
         """若集合不存在则创建（幂等操作）。
 
@@ -121,6 +138,7 @@ class VectorService:
         )
         return embedding.tolist()
 
+    @_qdrant_retry
     def upsert_points(
         self,
         collection_name: str,
@@ -138,6 +156,7 @@ class VectorService:
             points=points,
         )
 
+    @_qdrant_retry
     def search(
         self,
         collection_name: str,
@@ -160,6 +179,7 @@ class VectorService:
             for hit in response.points
         ]
 
+    @_qdrant_retry
     def get_collection_count(self, collection_name: str) -> int:
         """返回集合中的向量点数量。"""
         info = self.client.get_collection(collection_name)

@@ -68,3 +68,8 @@ def get_llm_service(request: Request) -> LLMService:
 def get_memory_service(request: Request) -> MemoryService:
     """Get MemoryService from app state."""
     return request.app.state.memory_service
+
+
+def get_cache_service(request: Request):
+    """Get CacheService from app state (may be None if Redis unavailable)."""
+    return request.app.state.cache_service

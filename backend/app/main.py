@@ -48,9 +48,33 @@ async def lifespan(app: FastAPI):
     app.state.vector_service = VectorService()
     app.state.graph_service = TCMGraphService()
     app.state.llm_service = LLMService()
+
+    # Redis + Cache (STAB-04, graceful degradation per Pitfall 4)
+    import redis.asyncio as aioredis
+
+    from app.services.cache_service import CacheService
+
+    try:
+        redis_client = aioredis.from_url(settings.REDIS_URL, decode_responses=False)
+        await redis_client.ping()
+        app.state.redis = redis_client
+        app.state.cache_service = CacheService(redis_client)
+        logger.info(
+            "Redis cache enabled",
+            extra={"redis_url": settings.REDIS_URL},
+        )
+    except Exception as e:
+        logger.warning(
+            "Redis unavailable, cache disabled",
+            extra={"error": str(e), "redis_url": settings.REDIS_URL},
+        )
+        app.state.redis = None
+        app.state.cache_service = None
+
     app.state.hybrid_retrieval = HybridRetrievalService(
         vector_service=app.state.vector_service,
         graph_service=app.state.graph_service,
+        cache_service=app.state.cache_service,
     )
     app.state.memory_service = MemoryService()
     logger.info("服务初始化完成", extra={"phase": "services_ready"})
@@ -63,12 +87,15 @@ async def lifespan(app: FastAPI):
             "llm_service": app.state.llm_service,
             "hybrid_retrieval": app.state.hybrid_retrieval,
             "memory_service": app.state.memory_service,
+            "cache_service": app.state.cache_service,  # May be None
         }
     )
 
     yield  # 服务器运行中
 
     # Cleanup: close connections
+    if app.state.redis is not None:
+        await app.state.redis.close()
     app.state.graph_service.close()
     await Tortoise.close_connections()
     logger.info("连接关闭", extra={"phase": "lifespan_end"})

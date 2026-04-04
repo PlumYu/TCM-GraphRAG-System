@@ -31,6 +31,8 @@ dependencies = [
     "pandas>=2.0.0",
     # Memory
     "mem0ai>=0.1.0",
+    # Cache
+    "redis>=5.0.0",
     # Config
     "python-dotenv>=1.0.0",
     # Resilience

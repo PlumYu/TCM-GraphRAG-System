@@ -31,7 +31,7 @@ v2.0 transforms the working v1.0 prototype into a production-quality system in f
 
 Plans:
 - [x] 01-01-PLAN.md -- Fix RRF neo4j_id=-1 bug and SSE done event bug
-- [ ] 01-02-PLAN.md -- Refactor singletons to lifespan DI, delete legacy dead code
+- [x] 01-02-PLAN.md -- Refactor singletons to lifespan DI, delete legacy dead code
 - [ ] 01-03-PLAN.md -- Add tenacity retry logic to all external service calls
 - [ ] 01-04-PLAN.md -- Add Redis caching for retrieval results
 - [ ] 01-05-PLAN.md -- Add structured source citations (backend + frontend)

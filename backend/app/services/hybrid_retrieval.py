@@ -67,20 +67,28 @@ class HybridRetrievalService:
                     extra={"error": str(e)},
                 )
 
-        # Step 1: Vector search
+        # D-13: Latency timing per retrieval step
+        import time
+
+        latency: dict[str, float] = {}
+
+        # Step 1: Vector search (timed)
+        t0 = time.perf_counter()
         vector_results = self.vector_service.search(
             collection_name=collection_name,
             query=query,
             limit=vector_limit,
         )
+        latency["vector_ms"] = (time.perf_counter() - t0) * 1000
         logger.info(
             "Vector search completed",
             extra={"query": query, "count": len(vector_results)},
         )
 
-        # Step 2: Graph search (symptom-based drug lookup)
-        # Note: Graph search is text-based, not semantic
+        # Step 2: Graph search (timed)
+        t0 = time.perf_counter()
         graph_results_raw = self.graph_service.find_drugs_by_symptom(query)
+        latency["graph_ms"] = (time.perf_counter() - t0) * 1000
         # Convert to result format with real neo4j_id from Cypher query
         graph_results = [
             {
@@ -112,8 +120,10 @@ class HybridRetrievalService:
             if doc_id not in text_lookup:
                 text_lookup[doc_id] = item["drug_name"]
 
-        # Step 3: RRF fusion
+        # Step 3: RRF fusion (timed)
+        t0 = time.perf_counter()
         merged = reciprocal_rank_fusion(vector_results, graph_results)
+        latency["rrf_ms"] = (time.perf_counter() - t0) * 1000
 
         # Step 4: Sort by RRF score and build results
         sorted_ids = sorted(
@@ -135,9 +145,10 @@ class HybridRetrievalService:
                 )
             )
 
-        # Step 5: Cross-encoder reranking (D-03, D-05)
+        # Step 5: Cross-encoder reranking (D-03, D-05, timed)
         # This code only runs on cache miss — cache hits return on line 62.
         if self.reranker is not None:
+            t0 = time.perf_counter()
             candidate_texts = [r.text for r in results[:20] if r.text]
             candidates = [r for r in results[:20] if r.text]
             if candidate_texts:
@@ -147,6 +158,14 @@ class HybridRetrievalService:
                     top_k=5,
                 )
                 results = [candidates[idx] for idx, _score in reranked_indices]
+            latency["rerank_ms"] = (time.perf_counter() - t0) * 1000
+
+        latency["total_ms"] = sum(latency.values())
+
+        logger.info(
+            "Retrieval latency breakdown",
+            extra={"latency_ms": latency, "query": query},
+        )
 
         logger.info(
             "Hybrid retrieval completed",

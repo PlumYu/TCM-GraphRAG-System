@@ -93,6 +93,7 @@ async def chat_stream(
         session_id = session_id or str(uuid.uuid4())[:8]
         full_answer = ""
         collected_citations: list[dict] = []
+        final_state_metrics: dict | None = None
 
         # Emit agent_start
         yield sse_event(SSEEventType.AGENT_START, {"session_id": session_id})
@@ -109,16 +110,31 @@ async def chat_stream(
                 "conflicts_checked": False,
                 "is_chat": False,
                 "entities": [],
+                "metrics": {"token_usage": [], "latency_ms": {}},
             }
 
             # Stream from ReAct agent using astream(v2)
+            # D-16: Include "values" mode to capture final state metrics
             async for part in react_agent.astream(
-                initial_state, version="v2", stream_mode=["messages", "tasks"]
+                initial_state,
+                version="v2",
+                stream_mode=["messages", "tasks", "values"],
             ):
                 # Check for client disconnect
                 if await request.is_disconnected():
                     logger.info("Client disconnected", extra={"session_id": session_id})
                     break
+
+                # D-16: Capture state values events for metrics
+                # In astream v2 with multiple stream_modes, part is
+                # a tuple (stream_type, data).
+                if isinstance(part, tuple) and len(part) == 2:
+                    stream_type, data = part
+                    if stream_type == "values" and isinstance(data, dict):
+                        state_metrics = data.get("metrics")
+                        if state_metrics:
+                            final_state_metrics = state_metrics
+                        continue  # Don't pass values events to SSE mapper
 
                 # Map event to SSE
                 mapped = map_astream_event(part)
@@ -171,10 +187,14 @@ async def chat_stream(
                     yield sse_event(
                         SSEEventType.SOURCES, {"citations": collected_citations}
                     )
-                yield sse_event(
-                    SSEEventType.DONE,
-                    {"session_id": session_id, "max_steps_reached": False},
-                )
+                # D-16: Include metrics in done event when available
+                done_data: dict = {
+                    "session_id": session_id,
+                    "max_steps_reached": False,
+                }
+                if final_state_metrics:
+                    done_data["metrics"] = final_state_metrics
+                yield sse_event(SSEEventType.DONE, done_data)
             # Shielded database save
             with anyio.CancelScope(shield=True):
                 try:

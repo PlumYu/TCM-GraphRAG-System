@@ -154,11 +154,13 @@
                 }}
               </div>
             </div>
-          </div>
-        </div>
-      </div>
 
-      <div class="input-area">
+            <!-- Source citations after AI answer (STAB-01) -->
+            <SourceCitationCard
+              v-if="msg.role === 'ai' && msg.sourceCitations && msg.sourceCitations.length > 0"
+              :citations="msg.sourceCitations"
+            />
+          </div>
         <div class="input-wrapper">
           <input
             v-model="userInput"
@@ -188,11 +190,12 @@ import { useAuthStore } from "../stores/authStore"
 import { useSSEStream } from "../composables/useSSEStream"
 import MarkdownRenderer from "../components/MarkdownRenderer.vue"
 import ConflictWarningCard from "../components/ConflictWarningCard.vue"
+import SourceCitationCard from "../components/SourceCitationCard.vue"
 import aiAvatar from "../assets/xiaoyuan.svg"
 
 const chatStore = useChatStore()
 const authStore = useAuthStore()
-const { sessions, currentSessionId, currentMessages, isStreaming, activeToolCalls, activeConflictWarnings } = storeToRefs(chatStore)
+const { sessions, currentSessionId, currentMessages, isStreaming, activeToolCalls, activeConflictWarnings, activeCitations } = storeToRefs(chatStore)
 const { username } = storeToRefs(authStore)
 
 const userInput = ref("")

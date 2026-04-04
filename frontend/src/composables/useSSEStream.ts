@@ -1,6 +1,6 @@
 import { ref, type Ref } from 'vue'
 import { useChatStore } from '../stores/chatStore'
-import type { ToolCall, ConflictWarning } from '../stores/chatStore'
+import type { ToolCall, ConflictWarning, SourceCitation } from '../stores/chatStore'
 
 interface SSEEventData {
   type: string
@@ -60,6 +60,14 @@ export function useSSEStream() {
         chatStore.activeConflictWarnings.push(
           event.data as ConflictWarning
         )
+        break
+
+      case 'sources':
+        if (event.data.citations && Array.isArray(event.data.citations)) {
+          chatStore.setCitations(
+            event.data.citations as SourceCitation[]
+          )
+        }
         break
 
       case 'done':

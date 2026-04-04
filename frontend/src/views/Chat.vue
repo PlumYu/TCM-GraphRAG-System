@@ -263,6 +263,7 @@ const sendMessage = async () => {
         msgs[lastIdx].content = newVal
         msgs[lastIdx].toolCalls = [...activeToolCalls.value]
         msgs[lastIdx].conflictWarnings = [...activeConflictWarnings.value]
+        msgs[lastIdx].sourceCitations = [...activeCitations.value]
       }
       scrollToBottom()
     })
@@ -277,6 +278,7 @@ const sendMessage = async () => {
       messages[lastIdx].content = streamContent.value
       messages[lastIdx].toolCalls = [...activeToolCalls.value]
       messages[lastIdx].conflictWarnings = [...activeConflictWarnings.value]
+      messages[lastIdx].sourceCitations = [...activeCitations.value]
     }
   } catch (error) {
     const messages = chatStore.messages[reqSessionId]

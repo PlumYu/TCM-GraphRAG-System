@@ -121,39 +121,30 @@ async def chat_stream(
                     break
 
                 # Map event to SSE
-                try:
-                    from app.api.event_mapper import (
-                        build_conflict_warning,
-                        map_astream_event,
-                    )
+                mapped = map_astream_event(part)
+                if mapped:
+                    yield mapped
+                    full_answer += extract_content_from_event(mapped)
 
-                    mapped = map_astream_event(part)
-                    if mapped:
-                        yield mapped
-                        full_answer += extract_content_from_event(mapped)
+                    # Collect citations from tool_result events
+                    try:
+                        data_json = mapped.replace("data: ", "").strip()
+                        payload = json.loads(data_json)
+                        if payload.get("type") == "tool_result":
+                            result_data = payload.get("data", {})
+                            result_obj = result_data.get("result", {})
+                            if (
+                                isinstance(result_obj, dict)
+                                and "citations" in result_obj
+                            ):
+                                collected_citations.extend(result_obj["citations"])
+                    except Exception:
+                        pass
 
-                        # Collect citations from tool_result events
-                        try:
-                            data_json = mapped.replace("data: ", "").strip()
-                            payload = json.loads(data_json)
-                            if payload.get("type") == "tool_result":
-                                result_data = payload.get("data", {})
-                                result_obj = result_data.get("result", {})
-                                if (
-                                    isinstance(result_obj, dict)
-                                    and "citations" in result_obj
-                                ):
-                                    collected_citations.extend(result_obj["citations"])
-                        except Exception:
-                            pass
-
-                        # Emit conflict warning if needed
-                        conflict_warning = build_conflict_warning(part)
-                        if conflict_warning:
-                            yield conflict_warning
-                except ImportError:
-                    # event_mapper may not exist in all configurations
-                    pass
+                    # Emit conflict warning if needed
+                    conflict_warning = build_conflict_warning(part)
+                    if conflict_warning:
+                        yield conflict_warning
 
         except Exception as e:
             logger.error(

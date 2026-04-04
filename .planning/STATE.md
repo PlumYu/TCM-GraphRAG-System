@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 01-03-PLAN.md
-last_updated: "2026-04-04T02:49:50.578Z"
-last_activity: 2026-04-04
+stopped_at: Completed 02-01-PLAN.md
+last_updated: "2026-04-04T17:53:37Z"
+last_activity: 2026-04-04 -- Phase 02 Plan 01 completed
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 5
-  completed_plans: 5
-  percent: 20
+  completed_plans: 6
+  percent: 24
 ---
 
 # Project State
@@ -21,16 +21,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-04)
 
 **Core value:** Users get evidence-backed TCM answers with traceable sources -- explainability and accuracy over everything.
-**Current focus:** Phase 01 — stability-architecture-hardening
+**Current focus:** Phase 02 — retrieval-quality-observability
 
 ## Current Position
 
-Phase: 2
-Plan: Not started
-Status: Ready to execute
-Last activity: 2026-04-04
+Phase: 02 (retrieval-quality-observability) — EXECUTING
+Plan: 1 of 5 complete
+Status: Executing Phase 02
+Last activity: 2026-04-04 -- Completed 02-01 (cross-encoder reranking)
 
-Progress: [██░░░░░░░░] 20%
+Progress: [██▌░░░░░░░] 24%
 
 ## Performance Metrics
 
@@ -53,6 +53,7 @@ Progress: [██░░░░░░░░] 20%
 
 | Phase 01 P02 | 16 | 2 tasks | 20 files |
 | Phase 01 P03 | 17 | 2 tasks | 7 files |
+| Phase 02 P01 | 5m | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -68,6 +69,8 @@ Recent decisions affecting current work:
 - [Phase 01]: Deleted all legacy graph code (build_tcm_graph, tcm_agent, extract_entities, retrieve_from_neo4j, GraphState)
 - [Phase 01]: Do not apply retry to async generators (LLM stream method) -- tenacity limitation
 - [Phase 01]: Split except pattern: transient errors re-raised for tenacity, non-transient caught for fallback
+- [02-01] Reranker optional via None default -- degrades to RRF-only without reranker
+- [02-01] Follow VectorService FP16 pattern for reranker VRAM management
 
 ### Pending Todos
 
@@ -82,6 +85,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-04-04T01:51:58.156Z
-Stopped at: Completed 01-03-PLAN.md
+Last session: 2026-04-04T17:53:37Z
+Stopped at: Completed 02-01-PLAN.md
 Resume file: None

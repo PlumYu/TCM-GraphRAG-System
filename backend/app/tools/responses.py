@@ -81,6 +81,10 @@ class HybridSearchResult(BaseModel):
 
     neo4j_id: int = Field(default=-1, description="来源 Neo4j 节点 ID")
     name: str = Field(description="中药/症状/成分名称")
+    text: str | None = Field(
+        default=None,
+        description="Raw text content for cross-encoder reranking",
+    )
     source: Literal["vector", "graph", "both"] = Field(
         description="结果来源（向量/图谱/两者）"
     )

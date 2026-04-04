@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     EMBEDDING_DEVICE: str = "cuda"
     EMBEDDING_BATCH_SIZE: int = 16
 
+    # Reranker 配置 (D-01)
+    RERANKER_MODEL: str = "BAAI/bge-reranker-v2-m3"
+    RERANKER_BATCH_SIZE: int = 16
+
     # Agent 配置
     AGENT_MAX_STEPS: int = 5
 

@@ -3,6 +3,20 @@ from typing import Annotated, TypedDict
 from langgraph.graph.message import add_messages
 
 
+class TokenUsage(TypedDict):
+    """Token usage for a single LLM call."""
+
+    input_tokens: int
+    output_tokens: int
+
+
+class MetricsAccumulator(TypedDict):
+    """Accumulated metrics for an agent run. Per D-16, STAB-05."""
+
+    token_usage: list[TokenUsage]
+    latency_ms: dict[str, float]  # step_name -> ms (e.g., "vector_ms": 12.3)
+
+
 class AgentState(TypedDict):
     """
     ReAct Agent 状态 (AGNT-01, AGNT-04).
@@ -19,3 +33,4 @@ class AgentState(TypedDict):
     is_chat: bool  # 闲聊标志
     entities: list[str]  # 提取的实体
     user_id: int  # 当前用户 ID（供工具获取体质等信息）
+    metrics: MetricsAccumulator  # D-16: Accumulated retrieval latency and token usage

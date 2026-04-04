@@ -4,7 +4,7 @@ from typing import List
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
 
-from .state import AgentState
+from .state import AgentState, MetricsAccumulator, TokenUsage
 
 logger = logging.getLogger(__name__)
 
@@ -128,6 +128,23 @@ async def agent_node(state: AgentState) -> dict:
 
     response = await llm_with_tools.ainvoke(state["messages"])
 
+    # D-14: Record token usage from AIMessage.usage_metadata
+    token_usage: TokenUsage = {"input_tokens": 0, "output_tokens": 0}
+    if hasattr(response, "usage_metadata") and response.usage_metadata:
+        token_usage = {
+            "input_tokens": response.usage_metadata.get("input_tokens", 0),
+            "output_tokens": response.usage_metadata.get("output_tokens", 0),
+        }
+
+    # D-16: Accumulate in state metrics
+    current_metrics = state.get("metrics", {"token_usage": [], "latency_ms": {}})
+    token_history = list(current_metrics.get("token_usage", []))
+    token_history.append(token_usage)
+    updated_metrics: MetricsAccumulator = {
+        "token_usage": token_history,
+        "latency_ms": dict(current_metrics.get("latency_ms", {})),
+    }
+
     # 更新迭代计数和工具调用历史
     new_history = []
     if hasattr(response, "tool_calls") and response.tool_calls:
@@ -139,12 +156,14 @@ async def agent_node(state: AgentState) -> dict:
         extra={
             "iterations": state.get("iterations", 0) + 1,
             "tool_calls": len(new_history),
+            "token_usage": token_usage,
         },
     )
 
     return {
         "messages": [response],
         "iterations": state.get("iterations", 0) + 1,
+        "metrics": updated_metrics,
     }
 
 

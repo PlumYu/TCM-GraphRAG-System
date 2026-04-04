@@ -53,7 +53,7 @@ Plans:
 - [x] 02-02-PLAN.md -- Knowledge graph expansion (syndrome, treatment, formula, constitution data + graph_service methods)
 - [ ] 02-03-PLAN.md -- Retrieval observability (latency timing, token tracking, SSE metrics)
 - [ ] 02-04-PLAN.md -- Reasoning path and formula recommendation tools + constitution filtering
-- [ ] 02-05-PLAN.md -- RAG evaluation pipeline with Ragas and golden-set dataset
+- [x] 02-05-PLAN.md -- RAG evaluation pipeline with Ragas and golden-set dataset
 
 ### Phase 3: Knowledge Management Pipeline
 **Goal**: Users can upload documents and manage knowledge entries, with all processing handled asynchronously and all changes reflected across the three-database architecture

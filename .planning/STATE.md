@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 02-02-PLAN.md
-last_updated: "2026-04-04T18:05:00Z"
-last_activity: 2026-04-04 -- Phase 02 Plan 02 completed
+stopped_at: Completed 02-05-PLAN.md
+last_updated: "2026-04-04T18:33:15Z"
+last_activity: 2026-04-05 -- Phase 02 Plan 05 completed
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 5
-  completed_plans: 7
-  percent: 29
+  completed_plans: 8
+  percent: 33
 ---
 
 # Project State
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-04-04)
 ## Current Position
 
 Phase: 02 (retrieval-quality-observability) — EXECUTING
-Plan: 2 of 5 complete
+Plan: 5 of 5 complete
 Status: Executing Phase 02
-Last activity: 2026-04-04 -- Completed 02-02 (graph knowledge expansion)
+Last activity: 2026-04-05 -- Completed 02-05 (RAG evaluation pipeline)
 
-Progress: [███░░░░░░░] 29%
+Progress: [███░░░░░░░] 33%
 
 ## Performance Metrics
 
@@ -55,6 +55,7 @@ Progress: [███░░░░░░░] 29%
 | Phase 01 P03 | 17 | 2 tasks | 7 files |
 | Phase 02 P01 | 5m | 2 tasks | 8 files |
 | Phase 02 P02 | 1m | 2 tasks | 8 files |
+| Phase 02 P05 | 6m | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -74,6 +75,9 @@ Recent decisions affecting current work:
 - [02-01] Follow VectorService FP16 pattern for reranker VRAM management
 - [02-02] 5-hop fixed chain Cypher for deterministic reasoning path traversal (D-09)
 - [02-02] Constitution-based formula filtering via CONTRAINDICATED_FOR relationship (D-11)
+- [02-05] Use LangchainLLMWrapper to wrap project's ChatOpenAI for Ragas evaluation (D-17)
+- [02-05] Online mode calls actual hybrid_retrieve() per sample; offline mode uses reference as context proxy
+- [02-05] Eval pipeline isolated in evals/ directory with optional dependency group
 
 ### Pending Todos
 
@@ -88,6 +92,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-04-04T18:05:00Z
-Stopped at: Completed 02-02-PLAN.md
+Last session: 2026-04-04T18:33:15Z
+Stopped at: Completed 02-05-PLAN.md
 Resume file: None

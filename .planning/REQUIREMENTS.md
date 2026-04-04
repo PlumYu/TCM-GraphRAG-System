@@ -46,7 +46,7 @@ Requirements for v2.0 release. Each maps to roadmap phases.
 
 ### Evaluation (EVAL)
 
-- [ ] **EVAL-01**: 建立 RAG 评估管线，使用标注数据集自动评估检索质量（faithfulness、context precision、answer relevancy）
+- [x] **EVAL-01**: 建立 RAG 评估管线，使用标注数据集自动评估检索质量（faithfulness、context precision、answer relevancy）
 
 ## v2 Requirements
 
@@ -105,7 +105,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MULT-03 | Phase 4 | Pending |
 | GRPH-01 | Phase 2 | Complete |
 | GRPH-02 | Phase 2 | Complete |
-| EVAL-01 | Phase 2 | Pending |
+| EVAL-01 | Phase 2 | Complete |
 
 **Coverage:**
 - v1 requirements: 23 total

@@ -30,7 +30,7 @@ v2.0 transforms the working v1.0 prototype into a production-quality system in f
 **Plans:** 5 plans
 
 Plans:
-- [ ] 01-01-PLAN.md -- Fix RRF neo4j_id=-1 bug and SSE done event bug
+- [x] 01-01-PLAN.md -- Fix RRF neo4j_id=-1 bug and SSE done event bug
 - [ ] 01-02-PLAN.md -- Refactor singletons to lifespan DI, delete legacy dead code
 - [ ] 01-03-PLAN.md -- Add tenacity retry logic to all external service calls
 - [ ] 01-04-PLAN.md -- Add Redis caching for retrieval results
@@ -81,7 +81,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Stability & Architecture Hardening | 0/5 | Planned | - |
+| 1. Stability & Architecture Hardening | 1/5 | Executing | - |
 | 2. Retrieval Quality & Observability | 0/TBD | Not started | - |
 | 3. Knowledge Management Pipeline | 0/TBD | Not started | - |
 | 4. Multi-Model LLM & Multimodal | 0/TBD | Not started | - |

@@ -14,7 +14,7 @@ Requirements for v2.0 release. Each maps to roadmap phases.
 - [ ] **STAB-03**: RRF 融合后增加 Cross-encoder 重排序步骤，提升检索精度
 - [ ] **STAB-04**: 相同查询命中 Redis 缓存时响应延迟降低 90%，知识库更新时自动失效
 - [ ] **STAB-05**: 每次检索记录上下文精度、召回率、延迟分解和 token 用量指标
-- [ ] **STAB-06**: 修复 RRF neo4j_id=-1 bug，确保图谱检索结果不被丢弃
+- [x] **STAB-06**: 修复 RRF neo4j_id=-1 bug，确保图谱检索结果不被丢弃
 - [ ] **STAB-07**: 单例服务重构为 lifespan 管理的依赖注入，支持测试隔离
 
 ### Knowledge Management (KNOW)
@@ -88,7 +88,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | STAB-03 | Phase 2 | Pending |
 | STAB-04 | Phase 1 | Pending |
 | STAB-05 | Phase 2 | Pending |
-| STAB-06 | Phase 1 | Pending |
+| STAB-06 | Phase 1 | Complete |
 | STAB-07 | Phase 1 | Pending |
 | KNOW-01 | Phase 3 | Pending |
 | KNOW-02 | Phase 3 | Pending |

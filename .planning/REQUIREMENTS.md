@@ -41,8 +41,8 @@ Requirements for v2.0 release. Each maps to roadmap phases.
 
 ### Knowledge Graph Enhancement (GRPH)
 
-- [ ] **GRPH-01**: Agent 推荐治疗方案时，展示症状→证型→治法→药材的图谱推理路径
-- [ ] **GRPH-02**: 根据症状组合和体质，推荐匹配的经典方剂（需扩展方剂知识图谱数据）
+- [x] **GRPH-01**: Agent 推荐治疗方案时，展示症状→证型→治法→药材的图谱推理路径
+- [x] **GRPH-02**: 根据症状组合和体质，推荐匹配的经典方剂（需扩展方剂知识图谱数据）
 
 ### Evaluation (EVAL)
 
@@ -103,8 +103,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MULT-01 | Phase 4 | Pending |
 | MULT-02 | Phase 4 | Pending |
 | MULT-03 | Phase 4 | Pending |
-| GRPH-01 | Phase 2 | Pending |
-| GRPH-02 | Phase 2 | Pending |
+| GRPH-01 | Phase 2 | Complete |
+| GRPH-02 | Phase 2 | Complete |
 | EVAL-01 | Phase 2 | Pending |
 
 **Coverage:**

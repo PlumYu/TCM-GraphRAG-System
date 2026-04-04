@@ -201,3 +201,113 @@ class TCMGraphService:
         except Exception as e:
             logger.error("风控雷达异常", extra={"error": str(e)})
             return []
+
+    @_neo4j_retry
+    def get_reasoning_path(self, symptom: str) -> list[dict]:
+        """Query 5-hop reasoning path: Symptom->SyndromeType->TreatmentMethod->Formula->Drug.
+
+        Per D-09: Fixed 5-hop chain Cypher query for deterministic, performant traversal.
+        """
+        query = """
+        MATCH (s:Symptom)-[:INDICATES]->(st:SyndromeType)
+              -[:APPLIES]->(tm:TreatmentMethod)
+              -[:PRESCRIBES]->(f:Formula)
+              -[:COMPOSED_OF]->(d:Drug)
+        WHERE s.name CONTAINS $symptom
+        RETURN DISTINCT s.name AS symptom,
+               st.name AS syndrome_type,
+               tm.name AS treatment_method,
+               f.name AS formula,
+               collect(DISTINCT d.name) AS drugs
+        LIMIT 10
+        """
+        try:
+            with self.driver.session() as session:
+                result = session.run(query, symptom=symptom)
+                return [
+                    {
+                        "symptom": record["symptom"],
+                        "syndrome_type": record["syndrome_type"],
+                        "treatment_method": record["treatment_method"],
+                        "formula": record["formula"],
+                        "drugs": record["drugs"],
+                    }
+                    for record in result
+                ]
+        except (ServiceUnavailable, SessionExpired, ConnectionError, OSError):
+            raise
+        except Exception as e:
+            logger.error(
+                "Reasoning path query failed",
+                extra={"error": str(e), "symptom": symptom},
+            )
+            return []
+
+    @_neo4j_retry
+    def find_formulas_by_symptoms(
+        self,
+        symptoms: list[str],
+        constitution: str | None = None,
+    ) -> list[dict]:
+        """Find formulas matching symptoms, optionally filtering by constitution.
+
+        Per D-10: Matches symptoms to syndromes to formulas.
+        Per D-11: Filters out formulas containing drugs contraindicated for user constitution.
+        """
+        if not symptoms:
+            return []
+
+        # Build query with optional constitution filter (D-11)
+        base_query = """
+        MATCH (s:Symptom)-[:INDICATES]->(st:SyndromeType)
+              -[:APPLIES]->(tm:TreatmentMethod)
+              -[:PRESCRIBES]->(f:Formula)
+        WHERE any(symptom IN $symptoms WHERE s.name CONTAINS symptom)
+        WITH DISTINCT f, st
+        OPTIONAL MATCH (f)-[:COMPOSED_OF]->(d:Drug)
+        """
+
+        if constitution:
+            # D-11: Filter out formulas with contraindicated drugs
+            base_query += """
+            OPTIONAL MATCH (d)-[:CONTRAINDICATED_FOR]->(c:Constitution {name: $constitution})
+            WITH f, st, collect(DISTINCT d.name) AS drugs,
+                 collect(DISTINCT c.name) AS contra_constitutions
+            WHERE size(contra_constitutions) = 0
+            """
+        else:
+            base_query += """
+            WITH f, st, collect(DISTINCT d.name) AS drugs
+            """
+
+        base_query += """
+        RETURN f.name AS formula,
+               f.description AS description,
+               st.name AS syndrome_type,
+               drugs
+        LIMIT 10
+        """
+
+        try:
+            params: dict = {"symptoms": symptoms}
+            if constitution:
+                params["constitution"] = constitution
+            with self.driver.session() as session:
+                result = session.run(base_query, **params)
+                return [
+                    {
+                        "formula": record["formula"],
+                        "description": record["description"],
+                        "syndrome_type": record["syndrome_type"],
+                        "drugs": record["drugs"],
+                    }
+                    for record in result
+                ]
+        except (ServiceUnavailable, SessionExpired, ConnectionError, OSError):
+            raise
+        except Exception as e:
+            logger.error(
+                "Formula query failed",
+                extra={"error": str(e), "symptoms": symptoms},
+            )
+            return []

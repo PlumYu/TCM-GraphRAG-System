@@ -50,7 +50,7 @@ Plans:
 
 Plans:
 - [x] 02-01-PLAN.md -- Cross-encoder reranker service and hybrid retrieval integration
-- [ ] 02-02-PLAN.md -- Knowledge graph expansion (syndrome, treatment, formula, constitution data + graph_service methods)
+- [x] 02-02-PLAN.md -- Knowledge graph expansion (syndrome, treatment, formula, constitution data + graph_service methods)
 - [ ] 02-03-PLAN.md -- Retrieval observability (latency timing, token tracking, SSE metrics)
 - [ ] 02-04-PLAN.md -- Reasoning path and formula recommendation tools + constitution filtering
 - [ ] 02-05-PLAN.md -- RAG evaluation pipeline with Ragas and golden-set dataset
@@ -89,6 +89,6 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Stability & Architecture Hardening | 5/5 | Complete | 2026-04-04 |
-| 2. Retrieval Quality & Observability | 1/5 | Executing | - |
+| 2. Retrieval Quality & Observability | 2/5 | Executing | - |
 | 3. Knowledge Management Pipeline | 0/TBD | Not started | - |
 | 4. Multi-Model LLM & Multimodal | 0/TBD | Not started | - |

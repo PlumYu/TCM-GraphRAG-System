@@ -1,0 +1,74 @@
+{
+  "treatment_methods": [
+    {
+      "name": "补气法",
+      "description": "补益气虚的治疗方法",
+      "syndrome_types": ["气虚证", "脾虚证", "气血两虚证"]
+    },
+    {
+      "name": "养血法",
+      "description": "滋养血液的治疗方法",
+      "syndrome_types": ["血虚证", "心血虚证", "气血两虚证"]
+    },
+    {
+      "name": "滋阴法",
+      "description": "滋养阴液的治疗方法",
+      "syndrome_types": ["阴虚证", "肺阴虚证", "肝肾阴虚证"]
+    },
+    {
+      "name": "温阳法",
+      "description": "温补阳气的治疗方法",
+      "syndrome_types": ["阳虚证", "肾阳虚证", "脾肾阳虚证"]
+    },
+    {
+      "name": "化痰祛湿法",
+      "description": "化解痰湿的治疗方法",
+      "syndrome_types": ["痰湿证"]
+    },
+    {
+      "name": "清热利湿法",
+      "description": "清除湿热的治疗方法",
+      "syndrome_types": ["湿热证", "肝火上炎证"]
+    },
+    {
+      "name": "活血化瘀法",
+      "description": "活血通络、化解瘀血的治疗方法",
+      "syndrome_types": ["血瘀证"]
+    },
+    {
+      "name": "疏肝理气法",
+      "description": "疏肝解郁、调畅气机的治疗方法",
+      "syndrome_types": ["气滞证", "肝郁证"]
+    },
+    {
+      "name": "辛温解表法",
+      "description": "发散风寒的治疗方法",
+      "syndrome_types": ["风寒证"]
+    },
+    {
+      "name": "辛凉解表法",
+      "description": "发散风热的治疗方法",
+      "syndrome_types": ["风热证"]
+    },
+    {
+      "name": "健脾益气法",
+      "description": "健运脾胃、补益中气的治疗方法",
+      "syndrome_types": ["脾虚证", "脾肾阳虚证"]
+    },
+    {
+      "name": "清胃泻火法",
+      "description": "清泻胃火的治疗方法",
+      "syndrome_types": ["胃热证"]
+    },
+    {
+      "name": "清肝泻火法",
+      "description": "清泻肝火的治疗方法",
+      "syndrome_types": ["肝火上炎证"]
+    },
+    {
+      "name": "养心安神法",
+      "description": "养心血、安心神的治疗方法",
+      "syndrome_types": ["心血虚证"]
+    }
+  ]
+}

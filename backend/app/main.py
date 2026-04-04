@@ -42,12 +42,14 @@ async def lifespan(app: FastAPI):
     from app.services.hybrid_retrieval import HybridRetrievalService
     from app.services.llm import LLMService
     from app.services.memory_service import MemoryService
+    from app.services.reranker_service import RerankerService
     from app.services.vector_service import VectorService
     from app.tools.registry import register_services
 
     app.state.vector_service = VectorService()
     app.state.graph_service = TCMGraphService()
     app.state.llm_service = LLMService()
+    app.state.reranker_service = RerankerService()
 
     # Redis + Cache (STAB-04, graceful degradation per Pitfall 4)
     import redis.asyncio as aioredis
@@ -75,6 +77,7 @@ async def lifespan(app: FastAPI):
         vector_service=app.state.vector_service,
         graph_service=app.state.graph_service,
         cache_service=app.state.cache_service,
+        reranker=app.state.reranker_service,
     )
     app.state.memory_service = MemoryService()
     logger.info("服务初始化完成", extra={"phase": "services_ready"})
@@ -88,6 +91,7 @@ async def lifespan(app: FastAPI):
             "hybrid_retrieval": app.state.hybrid_retrieval,
             "memory_service": app.state.memory_service,
             "cache_service": app.state.cache_service,  # May be None
+            "reranker_service": app.state.reranker_service,
         }
     )
 

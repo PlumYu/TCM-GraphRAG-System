@@ -73,3 +73,8 @@ def get_memory_service(request: Request) -> MemoryService:
 def get_cache_service(request: Request):
     """Get CacheService from app state (may be None if Redis unavailable)."""
     return request.app.state.cache_service
+
+
+def get_reranker_service(request: Request):
+    """Get RerankerService from app state."""
+    return request.app.state.reranker_service

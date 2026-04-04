@@ -11,6 +11,7 @@ from app.tools.responses import HybridSearchResponse, HybridSearchResult
 if TYPE_CHECKING:
     from app.services.cache_service import CacheService
     from app.services.graph_service import TCMGraphService
+    from app.services.reranker_service import RerankerService
     from app.services.vector_service import VectorService
 
 logger = logging.getLogger(__name__)
@@ -24,11 +25,13 @@ class HybridRetrievalService:
         vector_service: VectorService,
         graph_service: TCMGraphService,
         cache_service: CacheService | None = None,
+        reranker: RerankerService | None = None,
     ) -> None:
         # D-01: Constructor injection, no module-level singleton
         self.vector_service = vector_service
         self.graph_service = graph_service
         self.cache_service = cache_service
+        self.reranker = reranker
 
     async def hybrid_retrieve(
         self,
@@ -92,6 +95,23 @@ class HybridRetrievalService:
             extra={"query": query, "count": len(graph_results)},
         )
 
+        # Build text lookup for cross-encoder reranking (D-04)
+        text_lookup: dict[int, str] = {}
+        for hit in vector_results:
+            payload = hit.get("payload", {})
+            doc_id = payload.get("neo4j_id", hit.get("id", -1))
+            if doc_id != -1:
+                parts = [payload.get("name", "")]
+                if payload.get("ingredients"):
+                    parts.append("成分：" + "、".join(payload["ingredients"]))
+                if payload.get("symptoms"):
+                    parts.append("主治：" + "、".join(payload["symptoms"]))
+                text_lookup[doc_id] = " ".join(parts)
+        for item in graph_results_raw[:graph_limit]:
+            doc_id = item["neo4j_id"]
+            if doc_id not in text_lookup:
+                text_lookup[doc_id] = item["drug_name"]
+
         # Step 3: RRF fusion
         merged = reciprocal_rank_fusion(vector_results, graph_results)
 
@@ -107,12 +127,26 @@ class HybridRetrievalService:
                 HybridSearchResult(
                     neo4j_id=data["neo4j_id"],
                     name=data["name"],
+                    text=text_lookup.get(data["neo4j_id"]),
                     source=data["source"],
                     vector_score=data["vector_score"],
                     graph_score=data["graph_score"],
                     rrf_score=data["rrf_score"],
                 )
             )
+
+        # Step 5: Cross-encoder reranking (D-03, D-05)
+        # This code only runs on cache miss — cache hits return on line 62.
+        if self.reranker is not None:
+            candidate_texts = [r.text for r in results[:20] if r.text]
+            candidates = [r for r in results[:20] if r.text]
+            if candidate_texts:
+                reranked_indices = self.reranker.rerank(
+                    query=query,
+                    passages=candidate_texts,
+                    top_k=5,
+                )
+                results = [candidates[idx] for idx, _score in reranked_indices]
 
         logger.info(
             "Hybrid retrieval completed",

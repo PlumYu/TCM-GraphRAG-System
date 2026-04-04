@@ -1,10 +1,28 @@
 import logging
 
 from neo4j import GraphDatabase
+from neo4j.exceptions import ServiceUnavailable, SessionExpired
+from tenacity import (
+    before_sleep_log,
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_exponential,
+)
 
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
+
+_neo4j_retry = retry(
+    stop=stop_after_attempt(3),
+    wait=wait_exponential(multiplier=0.5, min=0.5, max=2),
+    retry=retry_if_exception_type(
+        (ServiceUnavailable, SessionExpired, ConnectionError, OSError)
+    ),
+    before_sleep=before_sleep_log(logger, logging.WARNING),
+    reraise=True,
+)
 
 
 class TCMGraphService:
@@ -19,6 +37,7 @@ class TCMGraphService:
         """关闭连接"""
         self.driver.close()
 
+    @_neo4j_retry
     def find_drugs_by_symptom(self, symptom_name: str) -> list[dict[str, str | int]]:
         """
         绝招一：对症下药
@@ -40,12 +59,15 @@ class TCMGraphService:
                     }
                     for record in result
                 ]
+        except (ServiceUnavailable, SessionExpired, ConnectionError, OSError):
+            raise  # Let tenacity handle transient errors
         except Exception as e:
             logger.error(
                 "图谱查询出错", extra={"error": str(e), "symptom": symptom_name}
             )
             return []
 
+    @_neo4j_retry
     def get_drug_details(self, drug_name: str) -> dict:
         """
         绝招二：刨根问底
@@ -73,10 +95,13 @@ class TCMGraphService:
                         "symptoms": result["symptoms"],
                     }
                 return None
+        except (ServiceUnavailable, SessionExpired, ConnectionError, OSError):
+            raise  # Let tenacity handle transient errors
         except Exception as e:
             logger.error("图谱查询出错", extra={"error": str(e), "drug": drug_name})
             return None
 
+    @_neo4j_retry
     def get_visual_graph(self, keyword: str) -> dict:
         """
         绝招三：可视化图谱提取
@@ -131,12 +156,15 @@ class TCMGraphService:
                     )
 
             return {"nodes": list(nodes_dict.values()), "links": links}
+        except (ServiceUnavailable, SessionExpired, ConnectionError, OSError):
+            raise  # Let tenacity handle transient errors
         except Exception as e:
             logger.error(
                 "可视化图谱查询出错", extra={"error": str(e), "keyword": keyword}
             )
             return {"nodes": [], "links": []}
 
+    @_neo4j_retry
     def detect_conflicts_in_text(self, user_text: str) -> list:
         """
         🚀 风控雷达：直接用 Neo4j 扫描用户输入的纯文本，寻找冲突组合！
@@ -144,7 +172,7 @@ class TCMGraphService:
         if not user_text:
             return []
 
-        # 这个 Cypher 查询极其巧妙：直接判断用户的文本里是否同时包含有冲突关系的两个药名！
+        # Cypher 直接判断用户文本里是否同时包含有冲突关系的两个药名
         query = """
         MATCH (d1:Drug)-[r:CONFLICTS_WITH]->(d2:Drug)
         // 使用 CONTAINS 直接做子串匹配，省去了复杂的 NLP 实体识别步骤
@@ -168,6 +196,8 @@ class TCMGraphService:
                         conflicts.append(conflict_info)
 
             return conflicts
+        except (ServiceUnavailable, SessionExpired, ConnectionError, OSError):
+            raise  # Let tenacity handle transient errors
         except Exception as e:
             logger.error("风控雷达异常", extra={"error": str(e)})
             return []

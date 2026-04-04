@@ -1,13 +1,39 @@
 """统一 LLM 服务，通过 ChatOpenAI 兼容接口支持 Qwen、GLM、DeepSeek 等多模型供应商。"""
 
 import logging
-from typing import AsyncIterator, Dict, List
+from typing import AsyncIterator
 
+import httpx
 from langchain_openai import ChatOpenAI
+from tenacity import (
+    before_sleep_log,
+    retry,
+    retry_if_exception,
+    stop_after_attempt,
+    wait_exponential,
+)
 
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
+
+
+def _is_retryable_llm_error(exc: BaseException) -> bool:
+    """Determine if an LLM error is transient and worth retrying."""
+    if isinstance(exc, (httpx.TimeoutException, ConnectionError, TimeoutError)):
+        return True
+    if isinstance(exc, httpx.HTTPStatusError):
+        return exc.response.status_code in (429, 500, 502, 503, 504)
+    return False
+
+
+_llm_retry = retry(
+    stop=stop_after_attempt(3),
+    wait=wait_exponential(multiplier=0.5, min=0.5, max=2),
+    retry=retry_if_exception(_is_retryable_llm_error),
+    before_sleep=before_sleep_log(logger, logging.WARNING),
+    reraise=True,
+)
 
 
 class LLMService:
@@ -81,7 +107,8 @@ class LLMService:
         """获取 ChatOpenAI 实例供直接使用。"""
         return self._llm
 
-    async def call(self, messages: List[Dict]) -> str:
+    @_llm_retry
+    async def call(self, messages: list[dict]) -> str:
         """
         非流式调用。
 
@@ -94,7 +121,7 @@ class LLMService:
         response = await self._llm.ainvoke(messages)
         return response.content
 
-    async def stream(self, messages: List[Dict]) -> AsyncIterator[str]:
+    async def stream(self, messages: list[dict]) -> AsyncIterator[str]:
         """
         流式调用，用于 SSE 响应。
 

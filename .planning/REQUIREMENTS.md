@@ -10,7 +10,7 @@ Requirements for v2.0 release. Each maps to roadmap phases.
 ### Stability & Quality (STAB)
 
 - [ ] **STAB-01**: Agent 回答中显示具体来源引用（药典条目、知识图谱节点、上传文档段落）
-- [ ] **STAB-02**: LLM 调用和数据库操作支持指数退避重试，失败时记录结构化错误日志
+- [x] **STAB-02**: LLM 调用和数据库操作支持指数退避重试，失败时记录结构化错误日志
 - [ ] **STAB-03**: RRF 融合后增加 Cross-encoder 重排序步骤，提升检索精度
 - [ ] **STAB-04**: 相同查询命中 Redis 缓存时响应延迟降低 90%，知识库更新时自动失效
 - [ ] **STAB-05**: 每次检索记录上下文精度、召回率、延迟分解和 token 用量指标
@@ -84,7 +84,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | STAB-01 | Phase 1 | Pending |
-| STAB-02 | Phase 1 | Pending |
+| STAB-02 | Phase 1 | Complete |
 | STAB-03 | Phase 2 | Pending |
 | STAB-04 | Phase 1 | Pending |
 | STAB-05 | Phase 2 | Pending |

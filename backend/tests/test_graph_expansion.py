@@ -1,5 +1,6 @@
 """Tests for graph expansion: get_reasoning_path and find_formulas_by_symptoms."""
 
+import sys
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -8,14 +9,33 @@ import pytest
 @pytest.fixture
 def graph_service():
     """Create a TCMGraphService instance with mocked Neo4j driver."""
-    with patch("app.services.graph_service.GraphDatabase") as mock_gdb:
-        mock_driver = MagicMock()
-        mock_gdb.driver.return_value = mock_driver
+    # Mock the config module before graph_service gets imported
+    mock_settings = MagicMock()
+    mock_settings.NEO4J_URI = "neo4j://localhost:7687"
+    mock_settings.NEO4J_USER = "neo4j"
+    mock_settings.NEO4J_PASSWORD = "test"
+
+    mock_config_module = MagicMock()
+    mock_config_module.settings = mock_settings
+
+    # Ensure fresh import by removing cached modules
+    modules_to_remove = [
+        k for k in sys.modules if k.startswith("app.services.graph_service")
+    ]
+    for mod in modules_to_remove:
+        del sys.modules[mod]
+
+    with patch.dict(sys.modules, {"app.core.config": mock_config_module}):
         from app.services.graph_service import TCMGraphService
 
-        service = TCMGraphService()
-        service.driver = mock_driver
-        yield service, mock_driver
+        mock_driver = MagicMock()
+        with patch.object(TCMGraphService, "__init__", lambda self: None):
+            service = TCMGraphService()
+            service.uri = "neo4j://localhost:7687"
+            service.user = "neo4j"
+            service.password = "test"
+            service.driver = mock_driver
+            yield service, mock_driver
 
 
 class TestGetReasoningPath:

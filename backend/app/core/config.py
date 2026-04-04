@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     MEMORY_TTL_CONSTITUTION_DAYS: int = 36500  # 体质类型：永久保存
     MEMORY_TTL_SYMPTOM_DAYS: int = 30  # 症状类型：30 天过期
 
+    # Redis 配置 (STAB-04)
+    REDIS_URL: str = "redis://localhost:6379/0"
+
     @property
     def DATABASE_URL(self) -> str:
         """Tortoise ORM 格式的数据库连接 URL（mysql://，非 mysql+aiomysql://）。"""

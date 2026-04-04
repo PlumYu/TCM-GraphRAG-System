@@ -97,6 +97,7 @@ async def chat_stream(
         # Emit agent_start
         yield sse_event(SSEEventType.AGENT_START, {"session_id": session_id})
 
+        done_sent = False
         try:
             # Build initial state for ReAct agent
             initial_state: AgentState = {
@@ -138,14 +139,22 @@ async def chat_stream(
                 SSEEventType.ERROR,
                 {"message": str(e), "code": error_code(e)},
             )
-        else:
-            # Success terminal event (D-04: always emit done)
             yield sse_event(
                 SSEEventType.DONE,
-                {"session_id": session_id, "max_steps_reached": False},
+                {
+                    "session_id": session_id,
+                    "max_steps_reached": False,
+                    "error": True,
+                },
             )
+            done_sent = True
 
         finally:
+            if not done_sent:
+                yield sse_event(
+                    SSEEventType.DONE,
+                    {"session_id": session_id, "max_steps_reached": False},
+                )
             # Shielded database save
             with anyio.CancelScope(shield=True):
                 try:
@@ -186,11 +195,12 @@ async def chat_with_tcm(
     found_any_data = False
 
     for word in keywords:
-        drugs = tcm_graph.find_drugs_by_symptom(word)
-        if drugs:
+        drug_results = tcm_graph.find_drugs_by_symptom(word)
+        if drug_results:
             found_any_data = True
+            drug_names = [item["drug_name"] for item in drug_results]
             graph_context += (
-                f"- 知识图谱显示，能治疗【{word}】的药物有：{', '.join(drugs)}。\n"
+                f"- 知识图谱显示，能治疗【{word}】的药物有：{', '.join(drug_names)}。\n"
             )
 
         details = tcm_graph.get_drug_details(word)

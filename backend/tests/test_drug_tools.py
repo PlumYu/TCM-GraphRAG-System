@@ -28,6 +28,7 @@ def test_search_drug_by_name_returns_structured_response(mock_graph):
     """TOOL-01: Returns DrugDetailResponse with neo4j_id."""
     mock_graph.get_drug_details.return_value = {
         "drug": "人参",
+        "neo4j_id": 42,
         "ingredients": ["人参皂苷"],
         "symptoms": ["气虚", "脾虚"],
     }
@@ -57,7 +58,11 @@ def test_search_drug_by_name_returns_empty_on_not_found(mock_graph):
 @pytest.mark.unit
 def test_search_drugs_by_symptom_filters_constitution(mock_graph):
     """TOOL-02: Returns filtered list based on user constitutions."""
-    mock_graph.find_drugs_by_symptom.return_value = ["人参", "黄芪", "当归"]
+    mock_graph.find_drugs_by_symptom.return_value = [
+        {"drug_name": "人参", "neo4j_id": 42},
+        {"drug_name": "黄芪", "neo4j_id": 43},
+        {"drug_name": "当归", "neo4j_id": 44},
+    ]
 
     result = search_drugs_by_symptom.invoke(
         {

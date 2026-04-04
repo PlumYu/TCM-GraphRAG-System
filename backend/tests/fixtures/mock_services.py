@@ -49,11 +49,26 @@ def mock_graph_service():
     service.get_drug_details.side_effect = mock_get_drug_details
 
     # find_drugs_by_symptom responses
-    def mock_find_drugs_by_symptom(symptom_name: str) -> list[str]:
-        symptom_responses = {
-            "脾虚": ["人参", "黄芪", "白术", "茯苓"],
-            "气虚": ["人参", "黄芪", "西洋参"],
-            "血虚": ["当归", "熟地黄", "阿胶"],
+    def mock_find_drugs_by_symptom(
+        symptom_name: str,
+    ) -> list[dict[str, str | int]]:
+        symptom_responses: dict[str, list[dict[str, str | int]]] = {
+            "脾虚": [
+                {"drug_name": "人参", "neo4j_id": 123},
+                {"drug_name": "黄芪", "neo4j_id": 124},
+                {"drug_name": "白术", "neo4j_id": 126},
+                {"drug_name": "茯苓", "neo4j_id": 127},
+            ],
+            "气虚": [
+                {"drug_name": "人参", "neo4j_id": 123},
+                {"drug_name": "黄芪", "neo4j_id": 124},
+                {"drug_name": "西洋参", "neo4j_id": 128},
+            ],
+            "血虚": [
+                {"drug_name": "当归", "neo4j_id": 129},
+                {"drug_name": "熟地黄", "neo4j_id": 130},
+                {"drug_name": "阿胶", "neo4j_id": 131},
+            ],
         }
         return symptom_responses.get(symptom_name, [])
 

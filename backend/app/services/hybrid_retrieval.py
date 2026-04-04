@@ -48,11 +48,15 @@ class HybridRetrievalService:
 
         # Step 2: Graph search (symptom-based drug lookup)
         # Note: Graph search is text-based, not semantic
-        graph_names = tcm_graph.find_drugs_by_symptom(query)
-        # Convert to result format with neo4j_id placeholder
+        graph_results_raw = tcm_graph.find_drugs_by_symptom(query)
+        # Convert to result format with real neo4j_id from Cypher query
         graph_results = [
-            {"neo4j_id": -1, "name": name, "graph_score": 0.5}  # Placeholder ID
-            for name in graph_names[:graph_limit]
+            {
+                "neo4j_id": item["neo4j_id"],
+                "name": item["drug_name"],
+                "graph_score": 0.5,
+            }
+            for item in graph_results_raw[:graph_limit]
         ]
         logger.info(
             "Graph search completed",

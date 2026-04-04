@@ -1,6 +1,6 @@
-"""Mock LangGraph stream events for SSE testing.
+"""SSE 测试用 LangGraph 流事件 mock。
 
-Provides mock StreamPart events for unit testing event mapper functions.
+提供 mock StreamPart 事件，用于事件映射函数的单元测试。
 """
 
 from unittest.mock import MagicMock

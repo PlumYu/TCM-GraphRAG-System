@@ -1,4 +1,4 @@
-"""Tests for safety constraints (SAFE-02, SAFE-03)."""
+"""安全约束测试 (SAFE-02, SAFE-03)。"""
 
 import pytest
 
@@ -19,7 +19,7 @@ from app.agent.prompts import (
 
 @pytest.mark.unit
 def test_disclaimer_in_system_prompt():
-    """SAFE-02: Medical disclaimer is included in system prompt."""
+    """SAFE-02: 医疗免责声明包含在系统提示中。"""
     prompt = build_system_prompt(memories=None, include_disclaimer=True)
 
     assert "医疗免责声明" in prompt
@@ -28,7 +28,7 @@ def test_disclaimer_in_system_prompt():
 
 @pytest.mark.unit
 def test_disclaimer_can_be_disabled():
-    """Disclaimer can be disabled."""
+    """免责声明可被禁用。"""
     prompt = build_system_prompt(memories=None, include_disclaimer=False)
 
     assert "医疗免责声明" not in prompt
@@ -36,7 +36,7 @@ def test_disclaimer_can_be_disabled():
 
 @pytest.mark.unit
 def test_disclaimer_content():
-    """Disclaimer contains required elements."""
+    """免责声明包含必要元素。"""
     assert "医疗诊断" in MEDICAL_DISCLAIMER
     assert "处方建议" in MEDICAL_DISCLAIMER
     assert "咨询专业中医师" in MEDICAL_DISCLAIMER
@@ -49,7 +49,7 @@ def test_disclaimer_content():
 
 @pytest.mark.unit
 def test_safety_validation_detects_diagnosis():
-    """SAFE-03: Detect diagnosis keywords."""
+    """SAFE-03: 检测诊断关键词。"""
     for kw in DIAGNOSIS_KEYWORDS[:3]:  # Test first few
         response = f"Based on your description, {kw} cold."
         is_safe, violation = validate_safety(response)
@@ -59,7 +59,7 @@ def test_safety_validation_detects_diagnosis():
 
 @pytest.mark.unit
 def test_safety_validation_detects_prescription():
-    """SAFE-03: Detect prescription keywords."""
+    """SAFE-03: 检测处方关键词。"""
     for kw in PRESCRIPTION_KEYWORDS[:3]:
         response = f"I suggest you {kw} 3 grams."
         is_safe, violation = validate_safety(response)
@@ -69,7 +69,7 @@ def test_safety_validation_detects_prescription():
 
 @pytest.mark.unit
 def test_safety_validation_passes_normal_response():
-    """Normal responses pass validation."""
+    """正常回复通过安全验证。"""
     response = (
         "Ren shen has qi-tonifying properties, suitable for qi deficiency constitution."
     )
@@ -81,13 +81,13 @@ def test_safety_validation_passes_normal_response():
 
 @pytest.mark.unit
 def test_diagnosis_keywords_not_empty():
-    """Diagnosis keywords list is not empty."""
+    """诊断关键词列表非空。"""
     assert len(DIAGNOSIS_KEYWORDS) > 0
 
 
 @pytest.mark.unit
 def test_prescription_keywords_not_empty():
-    """Prescription keywords list is not empty."""
+    """处方关键词列表非空。"""
     assert len(PRESCRIPTION_KEYWORDS) > 0
 
 
@@ -98,7 +98,7 @@ def test_prescription_keywords_not_empty():
 
 @pytest.mark.unit
 def test_memory_context_in_system_prompt():
-    """MEMO-02: Memory context is injected into system prompt."""
+    """MEMO-02: 记忆上下文注入到系统提示中。"""
     memories = {
         "constitution": "Qi deficiency constitution",
         "allergies": ["Pollen"],
@@ -115,7 +115,7 @@ def test_memory_context_in_system_prompt():
 
 @pytest.mark.unit
 def test_memory_context_format():
-    """Memory context is formatted correctly."""
+    """记忆上下文格式正确。"""
     memories = {
         "constitution": "Yang deficiency",
         "allergies": ["Seafood"],
@@ -131,7 +131,7 @@ def test_memory_context_format():
 
 @pytest.mark.unit
 def test_memory_context_empty():
-    """Empty memories return empty string."""
+    """空记忆返回空字符串。"""
     context = format_memory_context(None)
     assert context == ""
 
@@ -146,7 +146,7 @@ def test_memory_context_empty():
 
 @pytest.mark.unit
 def test_memory_transparency_notification():
-    """MEMO-04: Memory transparency notification format is correct."""
+    """MEMO-04: 记忆透明通知格式正确。"""
     memories = {
         "constitution": "Qi deficiency",
         "allergies": ["Pollen"],
@@ -163,7 +163,7 @@ def test_memory_transparency_notification():
 
 @pytest.mark.unit
 def test_memory_transparency_none_when_empty():
-    """No notification when no memories."""
+    """无记忆时不发送通知。"""
     memories = {
         "constitution": None,
         "allergies": [],
@@ -178,7 +178,7 @@ def test_memory_transparency_none_when_empty():
 
 @pytest.mark.unit
 def test_memory_transparency_limits_to_three():
-    """Notification shows at most 3 items."""
+    """通知最多显示 3 项。"""
     memories = {
         "constitution": "Type A",
         "allergies": ["Allergy 1", "Allergy 2", "Allergy 3", "Allergy 4"],
@@ -200,7 +200,7 @@ def test_memory_transparency_limits_to_three():
 
 @pytest.mark.unit
 def test_build_system_prompt_with_all_components():
-    """System prompt includes all components."""
+    """系统提示包含所有组件。"""
     memories = {
         "constitution": "Qi deficiency",
         "allergies": [],
@@ -219,7 +219,7 @@ def test_build_system_prompt_with_all_components():
 
 @pytest.mark.unit
 def test_validate_safety_partial_keyword():
-    """Partial keyword matches are detected."""
+    """部分关键词匹配可被检测。"""
     # Should detect "你得了" in the middle of a sentence
     response = "看起来你得了感冒"
     is_safe, violation = validate_safety(response)
@@ -230,7 +230,7 @@ def test_validate_safety_partial_keyword():
 
 @pytest.mark.unit
 def test_validate_safety_exact_keyword():
-    """Exact keyword matches are detected."""
+    """精确关键词匹配可被检测。"""
     response = "确诊：感冒"
     is_safe, violation = validate_safety(response)
 

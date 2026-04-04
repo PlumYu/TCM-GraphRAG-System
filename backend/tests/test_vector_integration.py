@@ -1,7 +1,7 @@
-"""Integration tests for Qdrant vector store.
+"""Qdrant 向量存储集成测试。
 
-Validates collection existence and idempotency requirements (RETR-01).
-Requires Qdrant container running (docker compose up -d qdrant).
+验证集合存在性与幂等性要求 (RETR-01)。
+需要 Qdrant 容器运行 (docker compose up -d qdrant)。
 """
 
 import pytest
@@ -11,9 +11,9 @@ from app.services.vector_service import COLLECTIONS, VectorService, stable_point
 
 @pytest.fixture(scope="module")
 def vector_service():
-    """VectorService instance for integration tests.
+    """集成测试用 VectorService 实例。
 
-    Uses scope=module to avoid repeated model loading.
+    使用 scope=module 避免重复加载模型。
     """
     service = VectorService()
     yield service
@@ -21,9 +21,9 @@ def vector_service():
 
 
 def test_qdrant_collections_exist(vector_service: VectorService) -> None:
-    """VectorService.ensure_collections creates all three collections.
+    """VectorService.ensure_collections 创建全部三个集合。
 
-    Validates RETR-01: Qdrant collections exist for Drug/Ingredient/Symptom nodes.
+    验证 RETR-01：Qdrant 中存在 Drug/Ingredient/Symptom 节点的集合。
     """
     # Ensure collections (idempotent operation)
     vector_service.ensure_collections()
@@ -36,10 +36,9 @@ def test_qdrant_collections_exist(vector_service: VectorService) -> None:
 
 
 def test_idempotent_upsert(vector_service: VectorService) -> None:
-    """Upserting same point ID twice does NOT increase collection count.
+    """相同 point ID 重复 upsert 不会增加集合计数。
 
-    Validates RETR-01 idempotency: re-running embed_to_qdrant.py produces
-    no duplicate vectors.
+    验证 RETR-01 幂等性：重新运行 embed_to_qdrant.py 不会产生重复向量。
     """
     collection_name = "tcm_drugs"
 

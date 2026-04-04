@@ -1,9 +1,9 @@
-"""Reciprocal Rank Fusion algorithm for hybrid retrieval.
+"""RRF（Reciprocal Rank Fusion）倒数排名融合算法，用于混合检索。
 
-Pure functions with no external service dependencies.
+纯函数实现，无外部服务依赖。
 """
 
-# RRF constant (empirically validated per RESEARCH.md)
+# RRF 常数（经验验证值，参考 RESEARCH.md）
 RRF_K = 60
 
 
@@ -12,27 +12,27 @@ def reciprocal_rank_fusion(
     graph_results: list[dict],
     k: int = RRF_K,
 ) -> dict[int, dict]:
-    """Merge vector and graph results via Reciprocal Rank Fusion.
+    """通过 RRF 倒数排名融合算法合并向量检索与图谱检索结果。
 
-    RRF formula: score(d) = sum(1 / (k + rank_i(d))) for each ranking list i
+    RRF 公式: score(d) = sum(1 / (k + rank_i(d)))，对每个排序列表 i 求和
 
     Args:
         vector_results: [{"id": int, "score": float, "payload": {"name": str, "neo4j_id": int}}]
         graph_results: [{"neo4j_id": int, "name": str, ...}]
-        k: RRF constant (default 60, empirically validated)
+        k: RRF 常数（默认 60，经验验证值）
 
     Returns:
-        Dict mapping neo4j_id to merged result with rrf_score and source annotation.
+        字典，键为 neo4j_id，值为合并结果（含 rrf_score 和来源标注）。
     """
     rrf_scores: dict[int, float] = {}
     result_data: dict[int, dict] = {}
 
-    # Process vector results (rank by similarity score order)
+    # 处理向量检索结果（按相似度分数排序）
     for rank, hit in enumerate(vector_results, start=1):
         payload = hit.get("payload", {})
         doc_id = payload.get("neo4j_id", hit.get("id", -1))
         if doc_id == -1:
-            continue  # Skip invalid IDs
+            continue  # 跳过无效 ID
 
         rrf_scores[doc_id] = rrf_scores.get(doc_id, 0) + 1 / (k + rank)
         result_data[doc_id] = {
@@ -42,7 +42,7 @@ def reciprocal_rank_fusion(
             "graph_score": None,
         }
 
-    # Process graph results (rank by query order)
+    # 处理图谱检索结果（按查询顺序排序）
     for rank, hit in enumerate(graph_results, start=1):
         doc_id = hit.get("neo4j_id", -1)
         if doc_id == -1:
@@ -51,10 +51,10 @@ def reciprocal_rank_fusion(
         rrf_scores[doc_id] = rrf_scores.get(doc_id, 0) + 1 / (k + rank)
 
         if doc_id in result_data:
-            # Document exists in both sources
+            # 文档同时出现在两个来源中
             result_data[doc_id]["graph_score"] = hit.get("graph_score", 1 / (k + rank))
         else:
-            # Document only in graph
+            # 文档仅出现在图谱中
             result_data[doc_id] = {
                 "neo4j_id": doc_id,
                 "name": hit.get("name", ""),
@@ -62,7 +62,7 @@ def reciprocal_rank_fusion(
                 "graph_score": hit.get("graph_score", 1 / (k + rank)),
             }
 
-    # Determine source annotation (D-04)
+    # 确定来源标注（D-04）
     vector_ids = {
         payload.get("neo4j_id", hit.get("id", -1))
         for hit in vector_results

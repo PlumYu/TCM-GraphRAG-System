@@ -1,4 +1,4 @@
-"""Memory management API endpoints (MEMO-05)."""
+"""用户记忆管理 API 端点 (MEMO-05)。"""
 
 import logging
 
@@ -11,11 +11,11 @@ from app.services.memory_service import memory_service
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/memories", tags=["memories"])
+router = APIRouter(prefix="/memories", tags=["memories"])
 
 
 class MemoryResponse(BaseModel):
-    """Single memory response."""
+    """单条记忆响应。"""
 
     id: str
     content: str
@@ -23,7 +23,7 @@ class MemoryResponse(BaseModel):
 
 
 class MemoryListResponse(BaseModel):
-    """User memories organized by category."""
+    """按类别组织的用户记忆列表。"""
 
     constitution: str | None = None
     allergies: list[str] = []
@@ -33,16 +33,24 @@ class MemoryListResponse(BaseModel):
 
 @router.get("", response_model=MemoryListResponse)
 async def get_memories(current_user: User = Depends(get_current_user)):
-    """Get current user's all memories (MEMO-05)."""
+    """获取当前用户的所有记忆 (MEMO-05)。"""
     memories = await memory_service.get_user_memories(str(current_user.id))
 
-    # Get raw memories for history with IDs
+    # 获取带 ID 的原始记忆用于历史记录
     raw_memories = []
     try:
         if memory_service.memory:
-            raw_memories = memory_service.memory.get_all(user_id=str(current_user.id))
+            import asyncio
+
+            raw_result = await asyncio.to_thread(
+                memory_service.memory.get_all, user_id=str(current_user.id)
+            )
+            if isinstance(raw_result, dict):
+                raw_memories = raw_result.get("results", [])
+            else:
+                raw_memories = raw_result
     except Exception as e:
-        logger.warning(f"Failed to get raw memories: {e}")
+        logger.warning("获取原始记忆失败", extra={"error": str(e)})
 
     history_with_ids = []
     for m in raw_memories:
@@ -68,13 +76,15 @@ async def delete_memory(
     memory_id: str,
     current_user: User = Depends(get_current_user),
 ):
-    """Delete specified memory (MEMO-05)."""
-    # Verify memory belongs to current user
+    """删除指定记忆 (MEMO-05)。"""
+    # 验证记忆归属当前用户
     memory = await memory_service.get_memory_by_id(memory_id)
     if not memory:
         raise HTTPException(status_code=404, detail="Memory not found")
 
-    if memory.get("metadata", {}).get("user_id") != str(current_user.id):
+    # 从顶层字段获取 user_id（Mem0 提升到顶层），回退到 metadata
+    memory_user_id = memory.get("user_id") or memory.get("metadata", {}).get("user_id")
+    if memory_user_id != str(current_user.id):
         raise HTTPException(status_code=403, detail="Not authorized")
 
     success = await memory_service.delete_memory(memory_id)
@@ -83,7 +93,7 @@ async def delete_memory(
         raise HTTPException(status_code=500, detail="Failed to delete memory")
 
     logger.info(
-        "Memory deleted",
+        "记忆已删除",
         extra={"user_id": current_user.id, "memory_id": memory_id},
     )
 
@@ -91,7 +101,7 @@ async def delete_memory(
 
 
 class AddMemoryRequest(BaseModel):
-    """Request to add a memory."""
+    """添加记忆请求体。"""
 
     content: str
     category: str = "history"  # constitution, allergies, preferences, history, symptoms
@@ -102,7 +112,7 @@ async def add_memory(
     request: AddMemoryRequest,
     current_user: User = Depends(get_current_user),
 ):
-    """Manually add a memory."""
+    """手动添加一条记忆。"""
     memory_id = await memory_service.add_memory(
         user_id=str(current_user.id),
         content=request.content,
@@ -113,7 +123,7 @@ async def add_memory(
         raise HTTPException(status_code=500, detail="Failed to add memory")
 
     logger.info(
-        "Memory added manually",
+        "手动添加记忆",
         extra={
             "user_id": current_user.id,
             "memory_id": memory_id,

@@ -1,4 +1,4 @@
-"""Drug model for TCM knowledge."""
+"""中药模型定义。"""
 
 from tortoise import Model, fields
 

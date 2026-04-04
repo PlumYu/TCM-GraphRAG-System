@@ -1,4 +1,4 @@
-"""Tests for tool registry (TOOL-06)."""
+"""工具注册表测试 (TOOL-06)。"""
 
 import pytest
 
@@ -14,13 +14,13 @@ from app.tools.user_tools import get_constitution_profile
 
 @pytest.mark.unit
 def test_all_tools_registered():
-    """TOOL-06: ALL_TOOLS contains all 5 tool functions."""
+    """TOOL-06: ALL_TOOLS 包含全部 5 个工具函数。"""
     assert len(ALL_TOOLS) == 5
 
 
 @pytest.mark.unit
 def test_all_tools_contains_expected_tools():
-    """TOOL-06: Registry contains each expected tool."""
+    """TOOL-06: 注册表包含每个预期的工具。"""
     expected_tools = [
         search_drug_by_name,
         search_drugs_by_symptom,
@@ -35,7 +35,7 @@ def test_all_tools_contains_expected_tools():
 
 @pytest.mark.unit
 def test_all_tools_are_callable():
-    """All items in ALL_TOOLS are callable tool functions."""
+    """ALL_TOOLS 中的所有项均为可调用的工具函数。"""
     for tool in ALL_TOOLS:
         # LangChain tools have .invoke method
         assert hasattr(tool, "invoke") or callable(tool)
@@ -43,7 +43,7 @@ def test_all_tools_are_callable():
 
 @pytest.mark.unit
 def test_all_tools_have_names():
-    """LangChain @tool decorated functions have .name attribute."""
+    """LangChain @tool 装饰的函数具有 .name 属性。"""
     for tool in ALL_TOOLS:
         # LangChain StructuredTool has .name
         assert hasattr(tool, "name")
@@ -51,7 +51,7 @@ def test_all_tools_have_names():
 
 @pytest.mark.unit
 def test_registry_import_succeeds():
-    """Registry can be imported for Agent binding."""
+    """注册表可被导入用于 Agent 绑定。"""
     from app.tools import ALL_TOOLS as imported_tools
 
     assert imported_tools is not None
@@ -60,7 +60,7 @@ def test_registry_import_succeeds():
 
 @pytest.mark.unit
 def test_tool_order_matches_requirement_sequence():
-    """Tools are ordered TOOL-01 to TOOL-05."""
+    """工具按 TOOL-01 到 TOOL-05 排序。"""
     expected_order = [
         search_drug_by_name,  # TOOL-01
         search_drugs_by_symptom,  # TOOL-02

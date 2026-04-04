@@ -1,4 +1,4 @@
-"""Tests for hybrid retrieval and RRF algorithm (RETR-03)."""
+"""混合检索与 RRF 算法测试 (RETR-03)。"""
 
 import pytest
 
@@ -7,7 +7,7 @@ from app.services.rrf import RRF_K, reciprocal_rank_fusion
 
 @pytest.mark.unit
 def test_rrf_merges_vector_and_graph():
-    """RETR-03: RRF correctly merges two ranking lists."""
+    """RETR-03: RRF 正确融合两个排序列表。"""
     vector_results = [
         {"id": 1, "score": 0.9, "payload": {"neo4j_id": 100, "name": "人参"}},
         {"id": 2, "score": 0.8, "payload": {"neo4j_id": 101, "name": "黄芪"}},
@@ -41,7 +41,7 @@ def test_rrf_merges_vector_and_graph():
 
 @pytest.mark.unit
 def test_rrf_score_for_document_in_both_sources():
-    """Document appearing in both sources gets higher combined score."""
+    """同时出现在两个来源的文档获得更高的融合分数。"""
     vector_results = [
         {"id": 1, "score": 0.9, "payload": {"neo4j_id": 100, "name": "人参"}},
     ]
@@ -64,7 +64,7 @@ def test_rrf_score_for_document_in_both_sources():
 
 @pytest.mark.unit
 def test_rrf_sorted_by_score_descending():
-    """Results are sorted by RRF score (highest first)."""
+    """结果按 RRF 分数降序排列。"""
     vector_results = [
         {"id": 1, "score": 0.9, "payload": {"neo4j_id": 100, "name": "人参"}},
         {"id": 2, "score": 0.8, "payload": {"neo4j_id": 101, "name": "黄芪"}},
@@ -92,7 +92,7 @@ def test_rrf_sorted_by_score_descending():
 
 @pytest.mark.unit
 def test_rrf_source_annotation():
-    """D-04: Source annotation correctly identifies vector/graph/both."""
+    """D-04: 来源标注正确标识 vector/graph/both。"""
     vector_results = [
         {"id": 1, "score": 0.9, "payload": {"neo4j_id": 100, "name": "人参"}},
         {"id": 2, "score": 0.8, "payload": {"neo4j_id": 101, "name": "黄芪"}},
@@ -111,7 +111,7 @@ def test_rrf_source_annotation():
 
 @pytest.mark.unit
 def test_rrf_empty_inputs():
-    """Empty inputs produce empty output."""
+    """空输入产生空输出。"""
     merged = reciprocal_rank_fusion([], [])
     assert merged == {}
 
@@ -132,7 +132,7 @@ def test_rrf_empty_inputs():
 
 @pytest.mark.unit
 def test_rrf_k_parameter():
-    """RRF uses configurable k parameter."""
+    """RRF 使用可配置的 k 参数。"""
     vector_results = [
         {"id": 1, "score": 0.9, "payload": {"neo4j_id": 100, "name": "人参"}},
     ]

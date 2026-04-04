@@ -1,4 +1,4 @@
-"""Pydantic response models for agent tools."""
+"""Agent 工具的 Pydantic 响应模型定义。"""
 
 from typing import Literal
 
@@ -6,94 +6,82 @@ from pydantic import BaseModel, Field
 
 
 class DrugDetailResponse(BaseModel):
-    """Structured response for drug detail queries (TOOL-01)."""
+    """中药详情查询的结构化响应（TOOL-01）。"""
 
-    neo4j_id: int = Field(
-        default=-1, description="Source Neo4j node ID for traceability"
-    )
-    name: str = Field(description="Drug name in Chinese")
-    ingredients: list[str] = Field(
-        default_factory=list, description="Contained ingredients"
-    )
-    symptoms: list[str] = Field(default_factory=list, description="Treated symptoms")
+    neo4j_id: int = Field(default=-1, description="来源 Neo4j 节点 ID，用于溯源")
+    name: str = Field(description="中药名称")
+    ingredients: list[str] = Field(default_factory=list, description="包含的成分列表")
+    symptoms: list[str] = Field(default_factory=list, description="主治症状列表")
     source: Literal["graph"] = "graph"
 
 
 class DrugSummary(BaseModel):
-    """Summary of a drug for list responses."""
+    """中药摘要信息，用于列表响应。"""
 
-    neo4j_id: int = Field(default=-1, description="Source Neo4j node ID")
-    name: str = Field(description="Drug name")
-    constitution_safe: bool = Field(
-        default=True, description="Compatible with user constitution"
-    )
+    neo4j_id: int = Field(default=-1, description="来源 Neo4j 节点 ID")
+    name: str = Field(description="中药名称")
+    constitution_safe: bool = Field(default=True, description="是否与用户体质兼容")
 
 
 class DrugsListResponse(BaseModel):
-    """Structured response for symptom-based drug queries (TOOL-02)."""
+    """按症状查询中药的结构化响应（TOOL-02）。"""
 
-    symptom: str = Field(description="Query symptom")
-    drugs: list[DrugSummary] = Field(
-        default_factory=list, description="Recommended drugs"
-    )
+    symptom: str = Field(description="查询的症状")
+    drugs: list[DrugSummary] = Field(default_factory=list, description="推荐的中药列表")
     source: Literal["graph"] = "graph"
 
 
 class ConflictInfo(BaseModel):
-    """Single conflict pair information."""
+    """单条配伍冲突信息。"""
 
-    drugs: tuple[str, str] = Field(description="Conflicting drug pair")
-    severity: Literal["CRITICAL", "WARNING", "INFO"] = Field(
-        description="Conflict severity level"
-    )
-    reason: str = Field(description="Conflict reason text")
+    drugs: tuple[str, str] = Field(description="冲突药物对")
+    severity: Literal["CRITICAL", "WARNING", "INFO"] = Field(description="冲突严重程度")
+    reason: str = Field(description="冲突原因说明")
 
 
 class ConflictCheckResponse(BaseModel):
-    """Structured response for conflict checking (TOOL-03)."""
+    """配伍禁忌检查的结构化响应（TOOL-03）。"""
 
-    has_conflicts: bool = Field(default=False, description="Whether conflicts detected")
+    has_conflicts: bool = Field(default=False, description="是否检测到配伍冲突")
     conflicts: list[ConflictInfo] = Field(
-        default_factory=list, description="Conflict pairs with severity"
+        default_factory=list, description="冲突药物对及严重程度"
     )
     checked_drugs: list[str] = Field(
-        default_factory=list, description="Drugs that were checked"
+        default_factory=list, description="已检查的药物列表"
     )
     source: Literal["graph"] = "graph"
 
 
 class HybridSearchResult(BaseModel):
-    """Single result from hybrid retrieval."""
+    """混合检索的单条结果。"""
 
-    neo4j_id: int = Field(default=-1, description="Source Neo4j node ID")
-    name: str = Field(description="Drug/symptom/ingredient name")
+    neo4j_id: int = Field(default=-1, description="来源 Neo4j 节点 ID")
+    name: str = Field(description="中药/症状/成分名称")
     source: Literal["vector", "graph", "both"] = Field(
-        description="Which source contributed"
+        description="结果来源（向量/图谱/两者）"
     )
-    vector_score: float | None = Field(
-        default=None, description="Vector similarity score"
-    )
-    graph_score: float | None = Field(default=None, description="Graph query position")
-    rrf_score: float = Field(description="Combined RRF score")
+    vector_score: float | None = Field(default=None, description="向量相似度分数")
+    graph_score: float | None = Field(default=None, description="图谱查询排序位置")
+    rrf_score: float = Field(description="RRF 融合分数")
 
 
 class HybridSearchResponse(BaseModel):
-    """Structured response for hybrid retrieval (TOOL-05)."""
+    """混合检索的结构化响应（TOOL-05）。"""
 
-    query: str = Field(description="Original query text")
+    query: str = Field(description="原始查询文本")
     results: list[HybridSearchResult] = Field(
-        default_factory=list, description="RRF-ranked results"
+        default_factory=list, description="RRF 排序后的结果列表"
     )
-    vector_count: int = Field(default=0, description="Number of vector results")
-    graph_count: int = Field(default=0, description="Number of graph results")
-    merged_count: int = Field(default=0, description="Total merged results")
+    vector_count: int = Field(default=0, description="向量检索结果数")
+    graph_count: int = Field(default=0, description="图谱检索结果数")
+    merged_count: int = Field(default=0, description="合并后的总结果数")
 
 
 class ConstitutionProfileResponse(BaseModel):
-    """Structured response for user constitution (TOOL-04)."""
+    """用户体质信息的结构化响应（TOOL-04）。"""
 
-    user_id: int = Field(description="User ID")
+    user_id: int = Field(description="用户 ID")
     constitutions: list[str] = Field(
-        default_factory=list, description="TCM constitution types"
+        default_factory=list, description="中医体质类型列表"
     )
     source: Literal["database"] = "database"

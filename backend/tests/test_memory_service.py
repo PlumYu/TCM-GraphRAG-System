@@ -1,4 +1,4 @@
-"""Tests for MemoryService (MEMO-01, MEMO-05, MEMO-06)."""
+"""MemoryService 测试 (MEMO-01, MEMO-05, MEMO-06)。"""
 
 from datetime import datetime, timedelta
 from unittest.mock import MagicMock, patch
@@ -11,14 +11,14 @@ from app.services.memory_service import MemoryService
 
 @pytest.fixture
 def mock_memory():
-    """Mock Mem0 Memory client."""
+    """模拟 Mem0 Memory 客户端。"""
     with patch("app.services.memory_service._get_memory_client") as mock:
         yield mock
 
 
 @pytest.fixture
 def memory_service(mock_memory):
-    """Create MemoryService with mocked client."""
+    """创建使用模拟客户端的 MemoryService。"""
     service = MemoryService()
     service._memory = MagicMock()
     return service
@@ -31,7 +31,7 @@ def memory_service(mock_memory):
 
 @pytest.mark.unit
 def test_memory_service_singleton():
-    """MemoryService is a singleton."""
+    """MemoryService 是单例。"""
     s1 = MemoryService.get_instance()
     s2 = MemoryService.get_instance()
     assert s1 is s2
@@ -45,7 +45,7 @@ def test_memory_service_singleton():
 @pytest.mark.unit
 @pytest.mark.asyncio
 async def test_add_memory_constitution_forever(memory_service):
-    """MEMO-06: Constitution type memory is permanent."""
+    """MEMO-06: 体质类型记忆永久保存。"""
     memory_service.memory.add.return_value = {"id": "mem_123"}
 
     result = await memory_service.add_memory(
@@ -67,7 +67,7 @@ async def test_add_memory_constitution_forever(memory_service):
 @pytest.mark.unit
 @pytest.mark.asyncio
 async def test_add_memory_symptom_30_days(memory_service):
-    """MEMO-06: Symptom type memory expires in 30 days."""
+    """MEMO-06: 症状类型记忆 30 天后过期。"""
     memory_service.memory.add.return_value = {"id": "mem_456"}
 
     await memory_service.add_memory(
@@ -89,7 +89,7 @@ async def test_add_memory_symptom_30_days(memory_service):
 @pytest.mark.unit
 @pytest.mark.asyncio
 async def test_add_memory_with_metadata(memory_service):
-    """Memory is added with correct metadata."""
+    """记忆添加时携带正确的元数据。"""
     memory_service.memory.add.return_value = {"id": "mem_789"}
 
     await memory_service.add_memory(
@@ -114,7 +114,7 @@ async def test_add_memory_with_metadata(memory_service):
 @pytest.mark.unit
 @pytest.mark.asyncio
 async def test_get_user_memories_organized_by_category(memory_service):
-    """MEMO-02: Memories are organized by category."""
+    """MEMO-02: 记忆按类别组织。"""
     memory_service.memory.get_all.return_value = [
         {
             "memory": "Qi deficiency constitution",
@@ -136,7 +136,7 @@ async def test_get_user_memories_organized_by_category(memory_service):
 @pytest.mark.unit
 @pytest.mark.asyncio
 async def test_get_user_memories_empty(memory_service):
-    """Empty memories return correct structure."""
+    """空记忆返回正确的结构。"""
     memory_service.memory.get_all.return_value = []
 
     result = await memory_service.get_user_memories("user_1")
@@ -155,7 +155,7 @@ async def test_get_user_memories_empty(memory_service):
 @pytest.mark.unit
 @pytest.mark.asyncio
 async def test_delete_memory_success(memory_service):
-    """MEMO-05: Delete memory succeeds."""
+    """MEMO-05: 删除记忆成功。"""
     memory_service.memory.delete.return_value = None
 
     result = await memory_service.delete_memory("mem_123")
@@ -167,7 +167,7 @@ async def test_delete_memory_success(memory_service):
 @pytest.mark.unit
 @pytest.mark.asyncio
 async def test_delete_memory_failure(memory_service):
-    """MEMO-05: Delete memory failure returns False."""
+    """MEMO-05: 删除记忆失败返回 False。"""
     memory_service.memory.delete.side_effect = Exception("Not found")
 
     result = await memory_service.delete_memory("mem_404")
@@ -183,7 +183,7 @@ async def test_delete_memory_failure(memory_service):
 @pytest.mark.unit
 @pytest.mark.asyncio
 async def test_search_memories(memory_service):
-    """Search returns formatted results."""
+    """搜索返回格式化的结果。"""
     memory_service.memory.search.return_value = [
         {
             "id": "mem_1",
@@ -215,14 +215,14 @@ async def test_search_memories(memory_service):
 
 @pytest.mark.unit
 def test_ttl_settings():
-    """TTL settings are correctly configured."""
+    """TTL 设置配置正确。"""
     assert settings.MEMORY_TTL_CONSTITUTION_DAYS == 36500
     assert settings.MEMORY_TTL_SYMPTOM_DAYS == 30
 
 
 @pytest.mark.unit
 def test_mem0_settings():
-    """Mem0 settings are correctly configured."""
+    """Mem0 设置配置正确。"""
     assert settings.MEM0_COLLECTION == "tcm_memories"
     assert settings.MEM0_EMBEDDING_MODEL == "BAAI/bge-large-zh-v1.5"
 
@@ -235,7 +235,7 @@ def test_mem0_settings():
 @pytest.mark.unit
 @pytest.mark.asyncio
 async def test_add_memory_service_unavailable():
-    """Add memory handles unavailable service gracefully."""
+    """添加记忆时优雅处理服务不可用。"""
     service = MemoryService()
     service._memory = None
 
@@ -248,7 +248,7 @@ async def test_add_memory_service_unavailable():
 @pytest.mark.unit
 @pytest.mark.asyncio
 async def test_get_user_memories_service_unavailable():
-    """Get memories handles unavailable service gracefully."""
+    """获取记忆时优雅处理服务不可用。"""
     service = MemoryService()
     service._memory = None
 

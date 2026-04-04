@@ -1,6 +1,4 @@
-"""User model for TCM GraphRAG system."""
-
-from typing import List
+"""TCM GraphRAG 系统的用户模型。"""
 
 from tortoise import Model, fields
 
@@ -8,7 +6,7 @@ from app.models.mixins import SoftDeleteMixin, TimestampMixin
 
 
 class User(Model, TimestampMixin, SoftDeleteMixin):
-    """User model for authentication and profile."""
+    """用户模型，用于认证和个人信息管理。"""
 
     id = fields.IntField(primary_key=True, autoincrement=True)
     username = fields.CharField(
@@ -21,11 +19,11 @@ class User(Model, TimestampMixin, SoftDeleteMixin):
     is_active = fields.BooleanField(default=True, description="是否激活")
     is_superuser = fields.BooleanField(default=False, description="是否管理员")
     gender = fields.CharField(max_length=10, null=False, description="性别: 男/女")
-    constitutions: List[str] = fields.JSONField(
+    constitutions = fields.JSONField(
         default=["未知"], null=True, description="中医九种体质标签列表"
     )
 
-    # Reverse relation to chat histories
+    # 与聊天历史的反向关系
     chat_histories: fields.ReverseRelation["ChatHistory"]
 
     class Meta:

@@ -1,9 +1,9 @@
-"""Mock fixtures for TCM-GraphRAG service tests.
+"""TCM-GraphRAG 服务测试 mock fixtures。
 
-Provides predictable mock responses for:
-- TCMGraphService (Neo4j knowledge graph)
-- VectorService (Qdrant vector search)
-- User model (Tortoise ORM)
+提供以下服务的可预测 mock 响应:
+- TCMGraphService (Neo4j 知识图谱)
+- VectorService (Qdrant 向量检索)
+- User 模型 (Tortoise ORM)
 """
 
 from unittest.mock import MagicMock

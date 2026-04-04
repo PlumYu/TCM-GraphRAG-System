@@ -1,4 +1,4 @@
-"""FastAPI application entry point with Tortoise ORM initialization."""
+"""FastAPI 应用入口，负责 Tortoise ORM 生命周期管理。"""
 
 import logging
 from contextlib import asynccontextmanager
@@ -10,7 +10,7 @@ from tortoise import Tortoise
 from app.core.config import TORTOISE_ORM, settings
 from app.core.logging import setup_logging
 
-# Import routers
+# 导入路由
 from app.routers import auth, chat, drugs, graph, memory, user
 
 logger = logging.getLogger(__name__)
@@ -18,15 +18,15 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Application lifespan context manager for startup/shutdown events."""
-    # Setup logging first
+    """应用生命周期上下文管理器，处理启动和关闭事件。"""
+    # 首先配置日志
     setup_logging(settings.LOG_FORMAT)
     logger.info("系统启动", extra={"phase": "lifespan_start"})
 
-    # Initialize Tortoise ORM directly (NOT register_tortoise - avoids race condition!)
+    # Initialize Tortoise ORM with global fallback for backward compatibility
     await Tortoise.init(config=TORTOISE_ORM)
 
-    # Generate schemas only for missing tables (existing data preserved)
+    # 仅为缺失的表生成 schema（保留已有数据）
     await Tortoise.generate_schemas(safe=True)
 
     logger.info(
@@ -37,7 +37,7 @@ async def lifespan(app: FastAPI):
         },
     )
 
-    yield  # Server running
+    yield  # 服务器运行中
 
     # Cleanup: close connections
     await Tortoise.close_connections()
@@ -52,21 +52,32 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# CORS middleware for cross-origin requests
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 
 @app.get("/health")
 async def health_check():
-    """Health check endpoint to verify ORM initialization."""
+    """健康检查端点。"""
     return Response(status_code=200, content="OK")
 
 
-# Register routers
+# 注册路由
 app.include_router(auth.router, prefix="/api/auth", tags=["用户认证"])
-app.include_router(drugs.router, prefix="/api", tags=["中药查询"])
+app.include_router(drugs.router, prefix="/api/drugs", tags=["中药查询"])
 app.include_router(chat.router, prefix="/api", tags=["AI 问答"])
 app.include_router(graph.router, prefix="/api", tags=["图谱可视化"])
 app.include_router(user.router, prefix="/api", tags=["用户管理"])
 app.include_router(memory.router, prefix="/api", tags=["记忆管理"])
 
-# Debug mode entry point
+# 调试模式入口
 if __name__ == "__main__":
     uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)

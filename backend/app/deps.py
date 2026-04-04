@@ -1,4 +1,4 @@
-"""FastAPI dependencies for authentication and authorization."""
+"""FastAPI 依赖注入：认证和授权。"""
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -14,14 +14,14 @@ security = HTTPBearer()
 async def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(security),
 ) -> User:
-    """Core dependency: validate JWT token and return current user object."""
+    """核心依赖：验证 JWT 令牌并返回当前用户对象。"""
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        # Decode token
+        # 解码 token
         payload = jwt.decode(
             credentials.credentials, settings.SECRET_KEY, algorithms=[ALGORITHM]
         )
@@ -31,7 +31,7 @@ async def get_current_user(
     except JWTError:
         raise credentials_exception
 
-    # Query user using Tortoise ORM
+    # 使用 Tortoise ORM 查询用户
     user = await User.get_or_none(username=username)
     if user is None:
         raise credentials_exception

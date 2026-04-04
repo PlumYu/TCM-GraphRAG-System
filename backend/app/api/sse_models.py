@@ -1,7 +1,7 @@
-"""Pydantic models for SSE event payloads.
+"""SSE 事件负载的 Pydantic 模型。
 
-Provides structured models for Swagger UI documentation of SSE events.
-Each model corresponds to a SSEEventType from sse_events.py.
+为 Swagger UI 文档提供结构化的 SSE 事件模型。
+每个模型对应 sse_events.py 中的一个 SSEEventType。
 
 Decision: D-05 (Phase 5 CONTEXT.md)
 """
@@ -12,64 +12,60 @@ from pydantic import BaseModel, Field
 
 
 class AgentStartEvent(BaseModel):
-    """Payload for agent_start SSE event."""
+    """agent_start SSE 事件的负载。"""
 
-    session_id: str = Field(description="Unique session identifier for this chat")
+    session_id: str = Field(description="本次会话的唯一标识符")
 
 
 class ToolCallEvent(BaseModel):
-    """Payload for tool_call SSE event."""
+    """tool_call SSE 事件的负载。"""
 
-    name: str = Field(description="Tool function name being invoked")
-    args: dict = Field(description="Arguments passed to the tool")
-    id: str = Field(description="Unique identifier for this tool call")
+    name: str = Field(description="被调用的工具函数名称")
+    args: dict = Field(description="传递给工具的参数")
+    id: str = Field(description="本次工具调用的唯一标识符")
 
 
 class ToolResultEvent(BaseModel):
-    """Payload for tool_result SSE event."""
+    """tool_result SSE 事件的负载。"""
 
-    name: str = Field(description="Tool function name that completed")
-    result: dict = Field(description="Result returned by the tool")
-    id: str = Field(description="Unique identifier matching the tool call")
+    name: str = Field(description="已完成执行的工具函数名称")
+    result: dict = Field(description="工具返回的结果")
+    id: str = Field(description="与对应 tool_call 匹配的唯一标识符")
 
 
 class ContentEvent(BaseModel):
-    """Payload for content SSE event (LLM streaming)."""
+    """content SSE 事件的负载（LLM 流式输出）。"""
 
-    text: str = Field(description="Text chunk from LLM response")
+    text: str = Field(description="LLM 响应的文本片段")
 
 
 class ConflictWarningEvent(BaseModel):
-    """Payload for conflict_warning SSE event.
+    """conflict_warning SSE 事件的负载。
 
-    Emitted when check_drug_conflicts detects incompatible drug pairs.
-    Severity levels match ConflictInfo from tools/responses.py.
+    当 check_drug_conflicts 检测到不兼容药物对时触发。
+    严重程度与 tools/responses.py 中的 ConflictInfo 一致。
     """
 
     severity: Literal["CRITICAL", "WARNING", "INFO"] = Field(
-        description="Conflict severity: CRITICAL (禁忌), WARNING (慎用), INFO (注意)"
+        description="冲突严重程度：CRITICAL（禁忌）、WARNING（慎用）、INFO（注意）"
     )
-    pairs: list[str] = Field(
-        description="Conflicting drug pairs, e.g., ['人参 + 藜芦']"
-    )
-    reasons: list[str] = Field(
-        description="Reasons for each conflict from knowledge graph"
-    )
+    pairs: list[str] = Field(description="冲突药物对，例如 ['人参 + 藜芦']")
+    reasons: list[str] = Field(description="来自知识图谱的冲突原因")
 
 
 class DoneEvent(BaseModel):
-    """Payload for done SSE event (terminal)."""
+    """done SSE 事件的负载（终止事件）。"""
 
-    session_id: str = Field(description="Session identifier that completed")
+    session_id: str = Field(description="已完成的会话标识符")
     max_steps_reached: bool = Field(
-        default=False, description="True if agent stopped due to max_iterations limit"
+        default=False, description="Agent 因达到最大迭代次数而停止时为 True"
     )
 
 
 class ErrorEvent(BaseModel):
-    """Payload for error SSE event (terminal)."""
+    """error SSE 事件的负载（终止事件）。"""
 
-    message: str = Field(description="Error message describing what failed")
+    message: str = Field(description="描述失败原因的错误信息")
     code: str = Field(
-        description="Error code: LLM_FAILED, TOOL_FAILED, DATABASE_ERROR, INTERNAL_ERROR"
+        description="错误码：LLM_FAILED、TOOL_FAILED、DATABASE_ERROR、INTERNAL_ERROR"
     )

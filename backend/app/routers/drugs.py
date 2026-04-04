@@ -1,4 +1,4 @@
-"""Drug router for searching and retrieving drug information."""
+"""中药路由：搜索与获取中药详情。"""
 
 import logging
 from typing import List
@@ -16,8 +16,8 @@ router = APIRouter()
 @router.get("/search", response_model=List[DrugOut])
 async def search_drugs(keyword: str):
     """
-    Search drugs by name, function, or ingredients.
-    Supports fuzzy matching with OR logic.
+    按名称、功效或成分搜索中药。
+    支持 OR 逻辑模糊匹配。
     """
     logger.info("搜索关键词", extra={"keyword": keyword})
 
@@ -37,7 +37,7 @@ async def search_drugs(keyword: str):
 
 @router.get("/{drug_id}", response_model=DrugOut)
 async def get_drug_detail(drug_id: int):
-    """Get drug details by ID."""
+    """根据 ID 获取中药详情。"""
     drug = await Drug.get_or_none(id=drug_id)
     if drug is None:
         raise HTTPException(status_code=404, detail="找不到该药品")

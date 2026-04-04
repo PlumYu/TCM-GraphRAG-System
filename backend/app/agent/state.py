@@ -35,3 +35,4 @@ class AgentState(TypedDict):
     conflicts_checked: bool  # 冲突检测完成标志 (D-03, AGNT-02)
     is_chat: bool  # 闲聊标志
     entities: list[str]  # 提取的实体
+    user_id: int  # 当前用户 ID（供工具获取体质等信息）

@@ -1,24 +1,18 @@
-"""Standalone data pipeline: Neo4j nodes -> embedding -> Qdrant upsert.
+"""向量化数据管道：从 Neo4j 读取节点 -> BGE 嵌入 -> 写入 Qdrant。
 
-Reads Drug, Ingredient, and Symptom nodes from Neo4j, generates embeddings
-via bge-large-zh-v1.5, and upserts to Qdrant with stable hash-based IDs.
+读取 Neo4j 中的 Drug/Ingredient/Symptom 节点，通过 bge-large-zh-v1.5
+生成嵌入向量，使用基于哈希的稳定 ID 进行幂等 upsert。
 
-Usage:
+用法：
     cd backend
-    python -m scripts.embed_to_qdrant
-
-Per D-07: independent script, does not modify init_db_data.py.
-Per D-08: data flow Neo4j -> embedding -> Qdrant.
-Per D-09: idempotent via stable_point_id hash upsert.
-          NOTE: D-09 says "via neo4j_id", but hash-based IDs are correct
-          per Pitfall 1 (Neo4j id() unstable). neo4j_id stored in payload.
+    python scripts/embed_to_qdrant.py
 """
 
 import logging
 import sys
 from pathlib import Path
 
-# Add backend to path for app imports
+# 将 backend 目录加入 sys.path 以支持 app 模块导入
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from neo4j import GraphDatabase
@@ -36,10 +30,7 @@ UPSERT_BATCH_SIZE = 100
 
 
 def fetch_drug_nodes(driver) -> list[dict]:
-    """Fetch all Drug nodes with neo4j_id, ingredients, and symptoms from Neo4j.
-
-    Per D-05: payload must include name, neo4j_id, properties.
-    """
+    """从 Neo4j 获取所有 Drug 节点（含 neo4j_id、成分、症状）。"""
     query = """
     MATCH (d:Drug)
     OPTIONAL MATCH (d)-[:CONTAINS]->(i:Ingredient)
@@ -55,13 +46,11 @@ def fetch_drug_nodes(driver) -> list[dict]:
         for record in results:
             name = record["name"]
             if not name or not name.strip():
-                continue  # skip empty names (Pitfall 4)
+                continue  # 跳过空名称
             nodes.append(
                 {
                     "name": name,
-                    "neo4j_id": record[
-                        "neo4j_id"
-                    ],  # Per D-05: include for traceability
+                    "neo4j_id": record["neo4j_id"],  # 保留 neo4j_id 用于溯源
                     "ingredients": [i for i in record["ingredients"] if i],
                     "symptoms": [s for s in record["symptoms"] if s],
                 }
@@ -70,10 +59,7 @@ def fetch_drug_nodes(driver) -> list[dict]:
 
 
 def fetch_ingredient_nodes(driver) -> list[dict]:
-    """Fetch all Ingredient nodes with neo4j_id from Neo4j.
-
-    Per D-05: payload must include name, neo4j_id, properties.
-    """
+    """从 Neo4j 获取所有 Ingredient 节点。"""
     query = """
     MATCH (i:Ingredient)
     RETURN i.name AS name, id(i) AS neo4j_id
@@ -83,7 +69,7 @@ def fetch_ingredient_nodes(driver) -> list[dict]:
         return [
             {
                 "name": record["name"],
-                "neo4j_id": record["neo4j_id"],  # Per D-05
+                "neo4j_id": record["neo4j_id"],
             }
             for record in results
             if record["name"] and record["name"].strip()
@@ -91,10 +77,7 @@ def fetch_ingredient_nodes(driver) -> list[dict]:
 
 
 def fetch_symptom_nodes(driver) -> list[dict]:
-    """Fetch all Symptom nodes with neo4j_id from Neo4j.
-
-    Per D-05: payload must include name, neo4j_id, properties.
-    """
+    """从 Neo4j 获取所有 Symptom 节点。"""
     query = """
     MATCH (s:Symptom)
     RETURN s.name AS name, id(s) AS neo4j_id
@@ -104,7 +87,7 @@ def fetch_symptom_nodes(driver) -> list[dict]:
         return [
             {
                 "name": record["name"],
-                "neo4j_id": record["neo4j_id"],  # Per D-05
+                "neo4j_id": record["neo4j_id"],
             }
             for record in results
             if record["name"] and record["name"].strip()
@@ -112,10 +95,7 @@ def fetch_symptom_nodes(driver) -> list[dict]:
 
 
 def build_drug_text(node: dict) -> str:
-    """Build embedding text for a drug node.
-
-    Combines drug name with ingredients and symptoms for richer semantic representation.
-    """
+    """构建药物节点的嵌入文本，组合药名、成分和主治信息。"""
     parts = [node["name"]]
     if node.get("ingredients"):
         parts.append("成分：" + "、".join(node["ingredients"]))
@@ -125,7 +105,7 @@ def build_drug_text(node: dict) -> str:
 
 
 def build_simple_text(node: dict) -> str:
-    """Build embedding text for ingredient or symptom nodes (name only)."""
+    """构建成分或症状节点的嵌入文本（仅名称）。"""
     return node["name"]
 
 
@@ -136,10 +116,7 @@ def embed_and_upsert(
     nodes: list[dict],
     text_builder,
 ) -> int:
-    """Embed nodes and upsert to Qdrant in batches. Returns total count.
-
-    Payload includes: name, neo4j_id, type per D-05.
-    """
+    """批量嵌入节点并写入 Qdrant，返回总数。"""
     total = 0
     for i in range(0, len(nodes), UPSERT_BATCH_SIZE):
         batch = nodes[i : i + UPSERT_BATCH_SIZE]
@@ -148,12 +125,12 @@ def embed_and_upsert(
         payloads: list[dict] = [
             {
                 "name": node["name"],
-                "neo4j_id": node["neo4j_id"],  # Per D-05: traceability to source
+                "neo4j_id": node["neo4j_id"],  # 溯源到 Neo4j
                 "type": label,
             }
             for node in batch
         ]
-        # Add drug-specific payload fields
+        # 添加 Drug 类型的特有字段
         if label == "Drug":
             for j, node in enumerate(batch):
                 payloads[j]["ingredients"] = node.get("ingredients", [])
@@ -174,24 +151,24 @@ def embed_and_upsert(
 
 
 def main() -> None:
-    """Main pipeline: fetch from Neo4j, embed, upsert to Qdrant."""
-    logger.info("Starting embedding pipeline")
+    """主流程：从 Neo4j 读取 -> 嵌入 -> 写入 Qdrant。"""
+    logger.info("启动向量化数据管道")
 
-    # Connect to Neo4j using centralized config
+    # 使用集中配置连接 Neo4j
     driver = GraphDatabase.driver(
         settings.NEO4J_URI,
         auth=(settings.NEO4J_USER, settings.NEO4J_PASSWORD),
     )
 
-    # Initialize VectorService (loads model, connects to Qdrant)
+    # 初始化 VectorService（加载模型 + 连接 Qdrant）
     vector_service = VectorService()
 
     try:
-        # Ensure collections exist (idempotent)
+        # 确保集合存在（幂等）
         vector_service.ensure_collections()
 
-        # Fetch nodes from Neo4j
-        logger.info("Fetching nodes from Neo4j...")
+        # 从 Neo4j 获取节点
+        logger.info("正在从 Neo4j 获取节点...")
         drug_nodes = fetch_drug_nodes(driver)
         ingredient_nodes = fetch_ingredient_nodes(driver)
         symptom_nodes = fetch_symptom_nodes(driver)
@@ -204,7 +181,7 @@ def main() -> None:
             },
         )
 
-        # Embed and upsert each node type
+        # 嵌入并写入各节点类型
         drug_count = embed_and_upsert(
             vector_service,
             "tcm_drugs",
@@ -227,7 +204,7 @@ def main() -> None:
             build_simple_text,
         )
 
-        # Report final counts
+        # 输出最终统计
         logger.info(
             "Pipeline complete",
             extra={
@@ -238,7 +215,7 @@ def main() -> None:
             },
         )
 
-        # Verify collection counts
+        # 验证集合数量
         for coll_name in ["tcm_drugs", "tcm_ingredients", "tcm_symptoms"]:
             count = vector_service.get_collection_count(coll_name)
             logger.info(

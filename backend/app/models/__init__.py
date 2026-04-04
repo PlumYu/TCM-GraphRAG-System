@@ -1,4 +1,4 @@
-"""Tortoise ORM models for TCM GraphRAG system."""
+"""TCM GraphRAG 系统的 Tortoise ORM 模型。"""
 
 from app.models.drug import Drug
 from app.models.history import ChatHistory

@@ -1,7 +1,7 @@
-"""SSE event types and helper functions for structured streaming.
+"""SSE 事件类型与辅助函数，用于结构化流式推送。
 
-Provides semantic event types decoupled from LangGraph internals,
-allowing frontend to consume typed events without framework coupling.
+提供语义化事件类型，与 LangGraph 内部解耦，
+前端可消费类型化事件而无需依赖框架细节。
 
 Decision: D-01 (Phase 5 CONTEXT.md)
 """
@@ -11,29 +11,29 @@ from enum import Enum
 import orjson
 
 
-# Custom exception classes for error_code mapping
+# 自定义异常类，用于 error_code 映射
 class LLMError(Exception):
-    """LLM API call failure."""
+    """LLM API 调用失败。"""
 
     pass
 
 
 class ToolError(Exception):
-    """Tool execution failure."""
+    """工具执行失败。"""
 
     pass
 
 
 class DatabaseError(Exception):
-    """Database connection or query failure."""
+    """数据库连接或查询失败。"""
 
     pass
 
 
 class SSEEventType(str, Enum):
-    """Semantic SSE event types for chat streaming.
+    """聊天流式推送的语义化 SSE 事件类型。
 
-    Decouples frontend from LangGraph astream_events native names.
+    与 LangGraph astream_events 原生事件名称解耦。
     """
 
     AGENT_START = "agent_start"
@@ -46,29 +46,29 @@ class SSEEventType(str, Enum):
 
 
 def sse_event(event_type: SSEEventType, data: dict) -> str:
-    """Format an SSE event string with typed payload.
+    """将事件格式化为 SSE 字符串。
 
     Args:
-        event_type: Semantic event type from SSEEventType enum
-        data: Event payload dictionary
+        event_type: SSEEventType 枚举中的语义事件类型
+        data: 事件负载字典
 
     Returns:
-        SSE formatted string: "data: {json_payload}\\n\\n"
+        SSE 格式字符串: "data: {json_payload}\\n\\n"
     """
     payload = {"type": event_type.value, "data": data}
-    return f"data: {orjson.dumps(payload).decode()}\n\n"
+    return f"data: {orjson.dumps(payload, default=str).decode()}\n\n"
 
 
 def error_code(exception: Exception) -> str:
-    """Map exception type to SSE error code.
+    """将异常类型映射为 SSE 错误码。
 
     Args:
-        exception: Raised exception during stream
+        exception: 流式推送过程中抛出的异常
 
     Returns:
-        Error code string for SSE error event
+        SSE 错误事件的错误码字符串
     """
-    # Map common exception types to error codes
+    # 将常见异常类型映射到错误码
     exception_name = type(exception).__name__
 
     if "LLM" in exception_name or "API" in exception_name:

@@ -180,7 +180,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, nextTick, onMounted } from "vue"
+import { ref, nextTick, onMounted, watch } from "vue"
 import { storeToRefs } from "pinia"
 import { ElMessageBox, ElMessage } from "element-plus"
 import { useChatStore } from "../stores/chatStore"
@@ -252,9 +252,22 @@ const sendMessage = async () => {
   scrollToBottom()
 
   try {
-    await streamChat(question, reqSessionId)
+    // Watch streamContent for real-time updates during streaming
+    const stopWatch = watch(streamContent, (newVal) => {
+      const msgs = chatStore.messages[reqSessionId]
+      if (msgs) {
+        const lastIdx = msgs.length - 1
+        msgs[lastIdx].content = newVal
+        msgs[lastIdx].toolCalls = [...activeToolCalls.value]
+        msgs[lastIdx].conflictWarnings = [...activeConflictWarnings.value]
+      }
+      scrollToBottom()
+    })
 
-    // Update last AI message with streamed content
+    await streamChat(question, reqSessionId)
+    stopWatch()
+
+    // Final sync after stream completes
     const messages = chatStore.messages[reqSessionId]
     if (messages) {
       const lastIdx = messages.length - 1

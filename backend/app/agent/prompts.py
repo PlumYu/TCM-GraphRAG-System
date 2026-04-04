@@ -1,8 +1,8 @@
-"""System prompts for TCM Agent (MEMO-02, MEMO-04, SAFE-02, SAFE-03)."""
+"""TCM Agent 系统提示词模板。"""
 
 from typing import Any
 
-# Base system prompt
+# 基础系统提示词
 BASE_SYSTEM_PROMPT = """你是"小元"，一位16岁的中医世家小师妹，精通中医药知识，性格活泼可爱，说话亲切自然。
 
 你的职责是帮助用户了解中医药知识，提供用药建议和健康养生指导。
@@ -19,16 +19,16 @@ BASE_SYSTEM_PROMPT = """你是"小元"，一位16岁的中医世家小师妹，�
 {disclaimer}
 """
 
-# Medical disclaimer (SAFE-02)
+# 医疗免责声明
 MEDICAL_DISCLAIMER = """【医疗免责声明】
 本系统提供中医药信息参考，不构成医疗诊断或处方建议。
 如有健康问题，请咨询专业中医师。
 切勿自行用药，用药需遵医嘱。"""
 
-# Memory transparency template (MEMO-04)
+# 记忆透明通知模板
 MEMORY_NOTIFICATION_TEMPLATE = "小元记住了：你有{memory_summary}。"
 
-# Safety constraint validation keywords (SAFE-03)
+# 安全约束验证关键词：诊断类
 DIAGNOSIS_KEYWORDS = [
     "你得了",
     "你患有",
@@ -53,14 +53,14 @@ def build_system_prompt(
     include_disclaimer: bool = True,
 ) -> str:
     """
-    Build complete system prompt.
+    构建完整的系统提示词。
 
-    Args:
-        memories: User memory dict with constitution, allergies, preferences, history
-        include_disclaimer: Whether to include medical disclaimer
+    参数：
+        memories: 用户记忆字典（体质、过敏、偏好、历史）
+        include_disclaimer: 是否包含医疗免责声明
 
-    Returns:
-        Complete system prompt string
+    返回：
+        完整的系统提示词字符串
     """
     memory_context = format_memory_context(memories)
     disclaimer = MEDICAL_DISCLAIMER if include_disclaimer else ""
@@ -73,13 +73,13 @@ def build_system_prompt(
 
 def format_memory_context(memories: dict[str, Any] | None) -> str:
     """
-    Format memory context for system prompt (MEMO-02).
+    格式化记忆上下文，嵌入到系统提示词中。
 
-    Args:
+    参数：
         memories: {"constitution": str, "allergies": list, "preferences": list, "history": list}
 
-    Returns:
-        Formatted memory string
+    返回：
+        格式化后的记忆字符串
     """
     if not memories:
         return ""
@@ -105,10 +105,10 @@ def format_memory_context(memories: dict[str, Any] | None) -> str:
 
 def format_memory_notification(memories: dict[str, Any]) -> str | None:
     """
-    Format memory transparency notification (MEMO-04).
+    格式化记忆透明通知。
 
-    Returns:
-        Notification string, or None if no memories
+    返回：
+        通知字符串；无记忆时返回 None
     """
     items = []
 
@@ -122,16 +122,16 @@ def format_memory_notification(memories: dict[str, Any]) -> str | None:
         return None
 
     return MEMORY_NOTIFICATION_TEMPLATE.format(
-        memory_summary="、".join(items[:3])  # Show at most 3 items
+        memory_summary=\"、\".join(items[:3])  # 最多展示 3 项
     )
 
 
 def validate_safety(response: str) -> tuple[bool, str | None]:
     """
-    Validate response for safety constraints (SAFE-03).
+    验证回复是否符合安全约束。
 
-    Returns:
-        (is_safe, violation_type)
+    返回：
+        (is_safe, violation_type) 元组
     """
     for kw in DIAGNOSIS_KEYWORDS:
         if kw in response:

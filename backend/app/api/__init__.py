@@ -1,6 +1,5 @@
-"""API module for SSE streaming and event handling."""
+"""API 模块：SSE 流式事件处理。"""
 
-from app.api.event_mapper import build_conflict_warning, map_astream_event
 from app.api.sse_events import (
     DatabaseError,
     LLMError,
@@ -20,7 +19,7 @@ from app.api.sse_models import (
 )
 
 __all__ = [
-    # Event types and helpers
+    # 事件类型和辅助函数
     "SSEEventType",
     "sse_event",
     "error_code",
@@ -28,10 +27,7 @@ __all__ = [
     "LLMError",
     "ToolError",
     "DatabaseError",
-    # Event mapping
-    "map_astream_event",
-    "build_conflict_warning",
-    # Pydantic models for Swagger docs
+    # Swagger 文档的 Pydantic 模型
     "AgentStartEvent",
     "ToolCallEvent",
     "ToolResultEvent",

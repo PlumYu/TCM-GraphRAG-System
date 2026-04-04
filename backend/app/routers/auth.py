@@ -1,4 +1,4 @@
-"""Authentication router for user registration and login."""
+"""用户认证路由：注册与登录。"""
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, EmailStr
@@ -9,38 +9,38 @@ from app.models.user import User
 router = APIRouter()
 
 
-# --- 1. Define data models (Schema) ---
+# --- 1. 数据模型定义（Schema）---
 
 
 class UserCreate(BaseModel):
-    """User registration request data."""
+    """用户注册请求数据。"""
 
     username: str
     password: str
-    email: EmailStr  # Force email format validation
+    email: EmailStr  # 强制邮箱格式校验
     gender: str
 
 
 class UserLogin(BaseModel):
-    """User login request data."""
+    """用户登录请求数据。"""
 
     username: str
     password: str
 
 
 class Token(BaseModel):
-    """Token response data."""
+    """Token 响应数据。"""
 
     access_token: str
     token_type: str
     username: str
 
 
-# --- 2. Registration endpoint ---
+# --- 2. 注册端点 ---
 @router.post("/register", response_model=Token)
 async def register(user_data: UserCreate):
-    """Register a new user and return authentication token."""
-    # Check if username or email already exists
+    """注册新用户并返回认证 Token。"""
+    # 检查用户名或邮箱是否已存在
     existing_user = (
         await User.filter(username=user_data.username).first()
         or await User.filter(email=user_data.email).first()
@@ -49,7 +49,7 @@ async def register(user_data: UserCreate):
     if existing_user:
         raise HTTPException(status_code=400, detail="用户名或邮箱已存在")
 
-    # Create new user with hashed password
+    # 创建新用户，密码加密存储
     new_user = User(
         username=user_data.username,
         email=user_data.email,
@@ -61,7 +61,7 @@ async def register(user_data: UserCreate):
 
     await new_user.save()
 
-    # Generate token for auto-login
+    # 生成 token，实现注册后自动登录
     access_token = create_access_token(subject=new_user.username)
     return {
         "access_token": access_token,
@@ -70,14 +70,14 @@ async def register(user_data: UserCreate):
     }
 
 
-# --- 3. Login endpoint ---
+# --- 3. 登录端点 ---
 @router.post("/login", response_model=Token)
 async def login(user_data: UserLogin):
-    """Authenticate user and return token."""
-    # Find user by username
+    """验证用户凭证并返回 Token。"""
+    # 根据用户名查找用户
     user = await User.get_or_none(username=user_data.username)
 
-    # Validate user exists and password matches
+    # 验证用户存在且密码匹配
     if not user or not verify_password(user_data.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -85,7 +85,7 @@ async def login(user_data: UserLogin):
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # Generate token
+    # 生成 token
     access_token = create_access_token(subject=user.username)
     return {
         "access_token": access_token,

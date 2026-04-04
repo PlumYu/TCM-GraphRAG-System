@@ -1,15 +1,15 @@
-"""Tests for LLMService abstraction layer."""
+"""LLMService 抽象层测试。"""
 
 
 def test_llm_service_exists():
-    """Verify LLMService can be imported."""
+    """验证 LLMService 可正常导入。"""
     from app.services.llm import LLMService
 
     assert LLMService is not None
 
 
 def test_llm_service_provider_configs():
-    """Verify PROVIDER_CONFIGS contains expected providers."""
+    """验证 PROVIDER_CONFIGS 包含预期的供应商。"""
     from app.services.llm import LLMService
 
     assert "qwen" in LLMService.PROVIDER_CONFIGS
@@ -18,7 +18,7 @@ def test_llm_service_provider_configs():
 
 
 def test_llm_service_singleton():
-    """Verify llm_service singleton is exported."""
+    """验证 llm_service 单例已导出。"""
     from app.services.llm import LLMService, llm_service
 
     assert llm_service is not None
@@ -26,7 +26,7 @@ def test_llm_service_singleton():
 
 
 def test_no_dashscope_imports():
-    """Verify no dashscope direct imports in llm.py."""
+    """验证 llm.py 中没有直接导入 dashscope。"""
     import ast
 
     with open("app/services/llm.py", "r") as f:

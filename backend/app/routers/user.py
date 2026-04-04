@@ -1,4 +1,4 @@
-"""User management router for constitution tests and profile."""
+"""用户管理路由：体质测试与个人档案。"""
 
 from typing import Dict
 
@@ -13,7 +13,7 @@ router = APIRouter()
 
 # --- 1. Define unified request data structure ---
 class ConstitutionTestPayload(BaseModel):
-    """Payload for constitution test submission."""
+    """体质测试提交请求体。"""
 
     mode: str  # 'simple' or 'pro'
     answers: Dict[str, int]  # Format: {"1": 5, "101": 3}
@@ -26,7 +26,7 @@ async def update_user_constitution(
     current_user: User = Depends(get_current_user),
 ):
     """
-    Unified handler for 9-question simple and 60-question professional tests.
+    统一处理 9 题简易版和 60 题专业版体质测试。
     """
     mode = payload.mode
     answers = payload.answers
@@ -51,10 +51,10 @@ async def update_user_constitution(
 
         scores = {}
         for t_name, ids in type_ids.items():
-            # Raw score sum, unanswered questions default to 1
+            # 原始分数总和，未回答的问题默认为 1
             raw_sum = sum([answers.get(str(i), 1) for i in ids])
             n = len(ids)
-            # Conversion score formula: [(raw - n) / (n * 4)] * 100
+            # 转化分数公式：[(raw - n) / (n * 4)] * 100
             scores[t_name] = (raw_sum - n) / (n * 4) * 100
 
         # Determine 8 biased constitutions
@@ -64,7 +64,7 @@ async def update_user_constitution(
             elif scores[t_name] >= 30:
                 result_constitutions.append(f"倾向{t_name}")
 
-        # Determine balanced constitution: score >= 60 and others < 30
+        # 判定平和质：分数 >= 60 且其他 < 30
         is_biased = any(scores[t] >= 30 for t in list(type_ids.keys())[:-1])
         if scores["平和质"] >= 60 and not is_biased:
             result_constitutions.append("平和质")
@@ -73,7 +73,7 @@ async def update_user_constitution(
 
     # Case B: Simple mode (9 questions with simple threshold)
     else:
-        # Map to SimpleQuestions IDs: 101-109
+        # 映射到简易问卷 ID：101-109
         simple_map = {
             "101": "气虚质",
             "102": "阳虚质",
@@ -89,7 +89,7 @@ async def update_user_constitution(
             if answers.get(q_id, 1) >= 3:
                 result_constitutions.append(name)
 
-        # Determine balanced constitution (ID 109)
+        # 判定平和质（ID 109）
         if not result_constitutions:
             if answers.get("109", 1) >= 4:
                 result_constitutions = ["平和质"]
@@ -113,7 +113,7 @@ async def update_user_constitution(
 # --- 3. Get profile endpoint ---
 @router.get("/user/profile")
 async def get_user_profile(current_user: User = Depends(get_current_user)):
-    """Return current user's sanitized info and constitution labels."""
+    """返回当前用户的脱敏信息与体质标签。"""
     return {
         "code": 200,
         "msg": "获取档案成功",

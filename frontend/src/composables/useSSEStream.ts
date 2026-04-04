@@ -11,11 +11,20 @@ export function useSSEStream() {
   const chatStore = useChatStore()
   const content = ref('')
   const error = ref<string | null>(null)
+  let abortController: AbortController | null = null
 
   function reset() {
     content.value = ''
     error.value = null
     chatStore.clearSSEState()
+  }
+
+  function abort() {
+    if (abortController) {
+      abortController.abort()
+      abortController = null
+      chatStore.isStreaming = false
+    }
   }
 
   function handleEvent(event: SSEEventData) {
@@ -65,52 +74,66 @@ export function useSSEStream() {
   }
 
   async function streamChat(question: string, sessionId: string) {
+    // Abort previous stream if still running
+    abort()
     reset()
     chatStore.isStreaming = true
 
+    abortController = new AbortController()
     const token = localStorage.getItem('token')
-    const response = await fetch(
-      `/api/chat/stream?question=${encodeURIComponent(question)}&session_id=${sessionId}`,
-      {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` }
+
+    try {
+      const response = await fetch(
+        `/api/chat/stream?question=${encodeURIComponent(question)}&session_id=${sessionId}`,
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          signal: abortController.signal
+        }
+      )
+
+      if (!response.ok) {
+        error.value = 'Network error'
+        chatStore.isStreaming = false
+        return
       }
-    )
 
-    if (!response.ok) {
-      error.value = 'Network error'
-      chatStore.isStreaming = false
-      return
-    }
+      const reader = response.body!.getReader()
+      const decoder = new TextDecoder('utf-8')
+      let buffer = ''
 
-    const reader = response.body!.getReader()
-    const decoder = new TextDecoder('utf-8')
-    let buffer = ''
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
 
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
+        // Handle split UTF-8 characters per RESEARCH.md Pitfall 2
+        buffer += decoder.decode(value, { stream: true })
+        const lines = buffer.split('\n')
+        buffer = lines.pop() || ''
 
-      // Handle split UTF-8 characters per RESEARCH.md Pitfall 2
-      buffer += decoder.decode(value, { stream: true })
-      const lines = buffer.split('\n')
-      buffer = lines.pop() || ''
+        for (const line of lines) {
+          if (!line.trim().startsWith('data: ')) continue
+          const jsonStr = line.trim().substring(6).trim()
+          if (jsonStr === '[DONE]') continue
 
-      for (const line of lines) {
-        if (!line.trim().startsWith('data: ')) continue
-        const jsonStr = line.trim().substring(6).trim()
-        if (jsonStr === '[DONE]') continue
-
-        try {
-          const event = JSON.parse(jsonStr)
-          handleEvent(event)
-        } catch (e) {
-          console.warn('SSE parse error:', jsonStr)
+          try {
+            const event = JSON.parse(jsonStr)
+            handleEvent(event)
+          } catch (e) {
+            console.warn('SSE parse error:', jsonStr)
+          }
         }
       }
+    } catch (e: unknown) {
+      if (e instanceof DOMException && e.name === 'AbortError') {
+        // User-initiated abort, not an error
+        return
+      }
+      error.value = e instanceof Error ? e.message : 'Stream failed'
+    } finally {
+      chatStore.isStreaming = false
+      abortController = null
     }
-
-    chatStore.isStreaming = false
   }
 
   return {
@@ -118,6 +141,7 @@ export function useSSEStream() {
     error,
     streamChat,
     reset,
+    abort,
     handleEvent  // Export for testing
   }
 }

@@ -1,4 +1,4 @@
-"""Shared pytest fixtures for TCM-GraphRAG backend tests."""
+"""后端测试共享 fixtures。"""
 
 import sys
 from unittest.mock import MagicMock
@@ -22,7 +22,7 @@ from tests.fixtures.mock_services import (  # noqa: F401
 
 @fixture
 async def tortoise_session():
-    """Initialize Tortoise ORM for tests with in-memory or test database."""
+    """为测试初始化 Tortoise ORM，使用内存或测试数据库。"""
     # Use test database configuration
     test_config = {
         "connections": {"default": "mysql://root:root@127.0.0.1:3306/tcm_rag_test"},
@@ -41,7 +41,7 @@ async def tortoise_session():
 
 @fixture
 def test_settings():
-    """Provide test Settings instance with defaults."""
+    """提供具有默认值的测试 Settings 实例。"""
     return Settings(
         DB_HOST="127.0.0.1",
         DB_PORT=3306,

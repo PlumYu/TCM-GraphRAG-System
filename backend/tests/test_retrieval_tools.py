@@ -1,4 +1,4 @@
-"""Tests for retrieval tools (TOOL-05)."""
+"""检索工具测试 (TOOL-05)。"""
 
 from unittest.mock import AsyncMock, patch
 
@@ -10,7 +10,7 @@ from app.tools.retrieval_tools import retrieve_hybrid
 
 @pytest.fixture
 def mock_hybrid_service():
-    """Mock HybridRetrievalService for isolated testing."""
+    """用于隔离测试的模拟 HybridRetrievalService。"""
     with patch("app.tools.retrieval_tools.hybrid_retrieval") as mock:
         yield mock
 
@@ -18,7 +18,7 @@ def mock_hybrid_service():
 @pytest.mark.unit
 @pytest.mark.asyncio
 async def test_retrieve_hybrid_returns_hybrid_search_response(mock_hybrid_service):
-    """TOOL-05: Returns HybridSearchResponse with merged results."""
+    """TOOL-05: 返回包含融合结果的 HybridSearchResponse。"""
     mock_hybrid_service.hybrid_retrieve = AsyncMock(
         return_value=HybridSearchResponse(
             query="补气",
@@ -43,7 +43,7 @@ async def test_retrieve_hybrid_returns_hybrid_search_response(mock_hybrid_servic
 @pytest.mark.unit
 @pytest.mark.asyncio
 async def test_retrieve_hybrid_results_have_rrf_score(mock_hybrid_service):
-    """RETR-03: Results have rrf_score field from RRF algorithm."""
+    """RETR-03: 结果包含来自 RRF 算法的 rrf_score 字段。"""
     mock_hybrid_service.hybrid_retrieve = AsyncMock(
         return_value=HybridSearchResponse(
             query="补气",
@@ -72,7 +72,7 @@ async def test_retrieve_hybrid_results_have_rrf_score(mock_hybrid_service):
 @pytest.mark.unit
 @pytest.mark.asyncio
 async def test_retrieve_hybrid_source_annotation(mock_hybrid_service):
-    """D-04: Results have source annotation (vector/graph/both)."""
+    """D-04: 结果包含来源标注（vector/graph/both）。"""
     mock_hybrid_service.hybrid_retrieve = AsyncMock(
         return_value=HybridSearchResponse(
             query="补气",
@@ -100,7 +100,7 @@ async def test_retrieve_hybrid_source_annotation(mock_hybrid_service):
 @pytest.mark.unit
 @pytest.mark.asyncio
 async def test_retrieve_hybrid_returns_empty_on_no_matches(mock_hybrid_service):
-    """D-03: Returns empty results list (not None) for no matches."""
+    """D-03: 无匹配时返回空结果列表（非 None）。"""
     mock_hybrid_service.hybrid_retrieve = AsyncMock(
         return_value=HybridSearchResponse(
             query="unknown_query",

@@ -1,16 +1,15 @@
-"""Tests for Settings configuration class."""
-
+"""Settings 配置类测试。"""
 
 
 def test_settings_exists():
-    """Verify Settings class can be imported."""
+    """验证 Settings 类可正常导入。"""
     from app.core.config import Settings
 
     assert Settings is not None
 
 
 def test_settings_neo4j_defaults():
-    """Verify Neo4j default values."""
+    """验证 Neo4j 默认值。"""
     from app.core.config import Settings
 
     s = Settings()
@@ -20,7 +19,7 @@ def test_settings_neo4j_defaults():
 
 
 def test_settings_llm_defaults():
-    """Verify LLM default values."""
+    """验证 LLM 默认值。"""
     from app.core.config import Settings
 
     s = Settings()
@@ -29,7 +28,7 @@ def test_settings_llm_defaults():
 
 
 def test_settings_database_url_format():
-    """Verify DATABASE_URL returns mysql:// format."""
+    """验证 DATABASE_URL 返回 mysql:// 格式。"""
     from app.core.config import Settings
 
     s = Settings(

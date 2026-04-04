@@ -1,4 +1,6 @@
-"""TCM Agent Graph definitions (AGNT-01, AGNT-04)."""
+"""TCM Agent 图定义：Legacy 图 + ReAct Agent 图。"""
+
+import logging
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
@@ -16,6 +18,8 @@ from .nodes import (
 )
 from .state import AgentState, GraphState
 
+logger = logging.getLogger(__name__)
+
 # ==========================================
 # Legacy Graph (backward compatible)
 # ==========================================
@@ -27,22 +31,22 @@ def route_triage(state: GraphState) -> str:
     """
     # 1. 新增分支：如果判定为闲聊意图
     if state.get("is_chat"):
-        print("   [路由机制] -> 判定为日常闲聊，准备由 chat.py 开启陪聊模式。")
-        return END  # 👈 这里直接 END，不跳节点了
+        logger.info("路由判定: 日常闲聊，结束 Agent 流转")
+        return END
 
     # 2. 原有逻辑：检查分诊大夫是否判定需要追问
     if state.get("needs_clarification"):
-        print("   [路由机制] -> 触发追问分支，提前结束 Agent 图谱流转。")
+        logger.info("路由判定: 触发追问分支，提前结束")
         return END
 
     # 3. 原有逻辑：问题清晰，进入专业问药流程
     else:
-        print("   [路由机制] -> 问题清晰，流转至 [提取实体] 节点。")
+        logger.info("路由判定: 问题清晰，流转至提取实体节点")
         return "extract_entities"
 
 
 def build_tcm_graph():
-    """Legacy graph builder (backward compatible)."""
+    """Legacy 图构建器（向后兼容）。"""
     # 1. 初始化状态机
     workflow = StateGraph(GraphState)
 
@@ -83,9 +87,7 @@ def build_tcm_graph():
 
 
 def route_triage_react(state: AgentState) -> str:
-    """Triage 路由：闲聊直接结束，医疗进入 ReAct (D-02)."""
-    if state.get("is_chat", False):
-        return END
+    """Triage 路由：所有意图都进入 agent，闲聊由 agent 直接回复 (D-02)."""
     return "agent"
 
 
@@ -103,12 +105,8 @@ def build_react_agent_graph():
     # 入口
     builder.add_edge(START, "triage")
 
-    # Triage 分流 (D-02)
-    builder.add_conditional_edges(
-        "triage",
-        route_triage_react,
-        {END: END, "agent": "agent"},
-    )
+    # Triage 分流 (D-02) - 所有意图都进入 agent
+    builder.add_edge("triage", "agent")
 
     # ReAct 循环
     builder.add_conditional_edges(

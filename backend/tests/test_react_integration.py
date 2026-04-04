@@ -1,4 +1,4 @@
-"""Integration tests for ReAct Agent (AGNT-01, AGNT-02, AGNT-03, AGNT-04)."""
+"""ReAct Agent 集成测试 (AGNT-01 ~ AGNT-04)。"""
 
 from unittest.mock import MagicMock, patch
 
@@ -8,7 +8,7 @@ from app.agent.state import AgentState
 
 
 class MockMessage:
-    """Mock message for testing."""
+    """用于测试的模拟消息。"""
 
     def __init__(
         self, content: str, tool_calls: list | None = None, name: str | None = None
@@ -27,8 +27,8 @@ class MockMessage:
 @pytest.mark.asyncio
 async def test_multi_entity_query_resolves_via_react():
     """
-    AGNT-01: Multi-entity query resolves via ReAct tool calls.
-    "Can Ren shen and Fu zi be used together?" should trigger tool calls.
+    AGNT-01: 多实体查询通过 ReAct 工具调用解析。
+    "人参和附子能一起用吗？"应触发工具调用。
     """
     from app.agent.nodes import agent_node
 
@@ -77,8 +77,8 @@ async def test_multi_entity_query_resolves_via_react():
 @pytest.mark.asyncio
 async def test_state_guard_blocks_without_conflict_check():
     """
-    AGNT-02: Drug answer without conflict check is blocked.
-    Verify that conflicts_checked=False blocks drug answers from reaching END.
+    AGNT-02: 未执行配伍检查时药物回答被阻止。
+    验证 conflicts_checked=False 会阻止药物回答到达 END。
     """
     from app.agent.nodes import should_continue
 
@@ -108,7 +108,7 @@ async def test_state_guard_blocks_without_conflict_check():
 @pytest.mark.integration
 @pytest.mark.asyncio
 async def test_state_guard_allows_after_check():
-    """AGNT-02: After conflict check, drug answers are allowed."""
+    """AGNT-02: 配伍检查完成后，药物回答被放行。"""
     from app.agent.nodes import should_continue
 
     state: AgentState = {
@@ -141,7 +141,7 @@ async def test_state_guard_allows_after_check():
 @pytest.mark.asyncio
 async def test_fallback_to_vector_when_graph_empty():
     """
-    AGNT-03: Automatic fallback to vector search when graph returns empty.
+    AGNT-03: 图谱返回空时自动回退到向量检索。
     """
     from app.services.hybrid_retrieval import HybridRetrievalService
 
@@ -180,7 +180,7 @@ async def test_fallback_to_vector_when_graph_empty():
 @pytest.mark.asyncio
 async def test_max_steps_graceful_degradation():
     """
-    AGNT-04: Graceful degradation when max_steps reached.
+    AGNT-04: 达到最大步数时优雅降级。
     """
     from app.agent.nodes import should_continue
 
@@ -207,7 +207,7 @@ async def test_max_steps_graceful_degradation():
 @pytest.mark.integration
 @pytest.mark.asyncio
 async def test_duplicate_tool_call_detection():
-    """D-05: Duplicate tool calls are detected and skipped."""
+    """D-05: 重复的工具调用被检测并跳过。"""
     from app.agent.nodes import should_continue
 
     # Simulate: tool call already in history
@@ -244,7 +244,7 @@ async def test_duplicate_tool_call_detection():
 
 @pytest.mark.integration
 def test_react_graph_structure():
-    """Verify ReAct graph has correct node structure."""
+    """验证 ReAct 图具有正确的节点结构。"""
 
     with open("app/agent/graph.py", "r", encoding="utf-8") as f:
         content = f.read()
@@ -260,7 +260,7 @@ def test_react_graph_structure():
 
 @pytest.mark.integration
 def test_agent_state_structure():
-    """Verify AgentState has all required fields."""
+    """验证 AgentState 包含所有必需字段。"""
 
     from app.agent.state import AgentState
 

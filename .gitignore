@@ -35,4 +35,4 @@ build/
 Thumbs.db
 
 # Planning artifacts
-# .planning/ is tracked in git
+# .planning/ is tracked in git.claude/worktrees/

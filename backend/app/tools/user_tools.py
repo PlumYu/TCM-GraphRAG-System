@@ -1,4 +1,4 @@
-"""User-related tools for TCM agent (TOOL-04)."""
+"""用户相关 Agent 工具（体质查询）。"""
 
 import logging
 
@@ -13,21 +13,21 @@ logger = logging.getLogger(__name__)
 
 @tool
 async def get_constitution_profile(user_id: int) -> ConstitutionProfileResponse:
-    """Get the TCM constitution profile for a user.
+    """查询用户的中医体质信息。
 
     Args:
-        user_id: The ID of the user to query
+        user_id: 要查询的用户 ID
 
     Returns:
-        ConstitutionProfileResponse with user's constitution types.
-        Returns empty constitutions list if user not found (per D-03, never None).
+        ConstitutionProfileResponse 包含用户的体质类型列表。
+        用户不存在时返回空体质列表（遵循 D-03 规范，不返回 None）。
     """
     try:
         user = await User.get(id=user_id)
         constitutions = user.constitutions or []
 
         logger.info(
-            "Constitution profile retrieved",
+            "用户体质信息查询成功",
             extra={"user_id": user_id, "constitutions": constitutions},
         )
 
@@ -36,8 +36,8 @@ async def get_constitution_profile(user_id: int) -> ConstitutionProfileResponse:
             constitutions=constitutions,
         )
     except DoesNotExist:
-        logger.warning("User not found", extra={"user_id": user_id})
-        # D-03: Return empty model, not None
+        logger.warning("用户不存在", extra={"user_id": user_id})
+        # D-03: 返回空模型，不返回 None
         return ConstitutionProfileResponse(
             user_id=user_id,
             constitutions=[],

@@ -1,4 +1,4 @@
-"""Tests for user-related tools (TOOL-04)."""
+"""用户工具测试 (TOOL-04)。"""
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -10,7 +10,7 @@ from app.tools.user_tools import get_constitution_profile
 
 @pytest.fixture
 def mock_user_model():
-    """Mock User model for isolated testing."""
+    """用于隔离测试的模拟 User 模型。"""
     mock_user = MagicMock()
     mock_user.id = 1
     mock_user.constitutions = ["气虚质", "阳虚质"]
@@ -20,7 +20,7 @@ def mock_user_model():
 @pytest.mark.unit
 @pytest.mark.asyncio
 async def test_get_constitution_profile_returns_user_constitutions(mock_user_model):
-    """TOOL-04: Returns user's constitution types."""
+    """TOOL-04: 返回用户的体质类型。"""
     with patch("app.tools.user_tools.User") as mock_user_class:
         mock_user_class.get = AsyncMock(return_value=mock_user_model)
 
@@ -35,7 +35,7 @@ async def test_get_constitution_profile_returns_user_constitutions(mock_user_mod
 @pytest.mark.unit
 @pytest.mark.asyncio
 async def test_get_constitution_profile_returns_empty_for_missing_user():
-    """TOOL-04: Returns empty constitutions for non-existent user (D-03)."""
+    """TOOL-04: 用户不存在时返回空体质列表 (D-03)。"""
     from tortoise.exceptions import DoesNotExist
 
     with patch("app.tools.user_tools.User") as mock_user_class:
@@ -53,7 +53,7 @@ async def test_get_constitution_profile_returns_empty_for_missing_user():
 @pytest.mark.unit
 @pytest.mark.asyncio
 async def test_get_constitution_profile_never_returns_none(mock_user_model):
-    """D-03: Tool never returns None, always returns response model."""
+    """D-03: 工具永远不返回 None，始终返回响应模型。"""
     with patch("app.tools.user_tools.User") as mock_user_class:
         mock_user_class.get = AsyncMock(return_value=mock_user_model)
 

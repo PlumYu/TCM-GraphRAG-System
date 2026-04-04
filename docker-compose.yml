@@ -1,26 +1,43 @@
 version: '3.8'
 
 services:
+  # MySQL 关系数据库 - 存储用户、中药字典、聊天历史
+  mysql:
+    image: mysql:5.7
+    container_name: tcm_mysql
+    restart: unless-stopped
+    ports:
+      - "3306:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=root
+      - MYSQL_DATABASE=tcm_rag
+      - MYSQL_CHARSET=utf8mb4
+    volumes:
+      - ./mysql_data:/var/lib/mysql
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+
+  # Neo4j 图数据库 - 存储中医药知识图谱（Drug/Symptom/Ingredient 节点及关系）
   neo4j:
     image: neo4j:5.15.0
     container_name: tcm_neo4j
     restart: unless-stopped
     ports:
-      - "7474:7474"      # 这是供你在浏览器里看可视化图谱的端口
-      - "7687:7687"      # 这是供 Python 后端代码连接图谱的端口
+      - "7474:7474"      # 浏览器可视化界面
+      - "7687:7687"      # Bolt 协议端口（后端代码连接用）
     environment:
-      - NEO4J_AUTH=neo4j/tcm_password_123  # 默认账号: neo4j, 密码: tcm_password_123
-      - NEO4J_PLUGINS=["apoc"]             # 自动安装图谱计算插件，后期极其有用
+      - NEO4J_AUTH=neo4j/tcm_password_123
+      - NEO4J_PLUGINS=["apoc"]
     volumes:
-      - ./neo4j_data/data:/data            # 把图谱数据存到本地，防止重启后数据丢失
+      - ./neo4j_data/data:/data
       - ./neo4j_data/logs:/logs
 
+  # Qdrant 向量数据库 - 存储 BGE 中文嵌入向量，支持语义相似度检索
   qdrant:
     image: qdrant/qdrant:v1.17.1
     container_name: tcm_qdrant
     restart: unless-stopped
     ports:
-      - "6333:6333"
-      - "6334:6334"
+      - "6333:6333"      # REST API + Dashboard
+      - "6334:6334"      # gRPC 端口
     volumes:
       - ./qdrant_data:/qdrant/storage

@@ -1,4 +1,4 @@
-"""Tests for conflict guard (AGNT-02)."""
+"""配伍禁忌守卫测试 (AGNT-02)。"""
 
 import pytest
 
@@ -12,7 +12,7 @@ from app.agent.nodes import (
 
 
 class MockMessage:
-    """Mock message for testing."""
+    """用于测试的模拟消息。"""
 
     def __init__(
         self,
@@ -32,7 +32,7 @@ class MockMessage:
 
 @pytest.mark.unit
 def test_conflict_guard_blocks_drug_answer_without_check():
-    """AGNT-02: Drug answer without conflict check is blocked."""
+    """AGNT-02: 未执行配伍检查时药物回答被阻止。"""
     state: AgentState = {
         "messages": [
             MockMessage(content="Ren shen and Huang qi are good for qi deficiency")
@@ -56,7 +56,7 @@ def test_conflict_guard_blocks_drug_answer_without_check():
 
 @pytest.mark.unit
 def test_conflict_guard_allows_non_drug_answer():
-    """Non-drug answers pass through."""
+    """非药物回答直接通过。"""
     state: AgentState = {
         "messages": [MockMessage(content="Hello, how can I help you?")],
         "conflicts_checked": False,
@@ -76,7 +76,7 @@ def test_conflict_guard_allows_non_drug_answer():
 
 @pytest.mark.unit
 def test_conflict_guard_allows_after_check():
-    """Allow after conflict check completed."""
+    """配伍检查完成后放行。"""
     state: AgentState = {
         "messages": [
             MockMessage(
@@ -105,7 +105,7 @@ def test_conflict_guard_allows_after_check():
 
 @pytest.mark.unit
 def test_extract_drug_names():
-    """Drug names are extracted correctly."""
+    """药物名称被正确提取。"""
     msg = MockMessage(content="Ren shen and Fu zi can be used together?")
     drugs = _extract_drug_names_from_message(msg)
 
@@ -115,7 +115,7 @@ def test_extract_drug_names():
 
 @pytest.mark.unit
 def test_extract_drug_names_chinese():
-    """Chinese drug names are extracted correctly."""
+    """中文药物名称被正确提取。"""
     msg = MockMessage(content="Ren shen and Huang qi are good")
     # Update to use Chinese characters
     msg_cn = MockMessage(content="Ren shen and Huang qi")
@@ -127,7 +127,7 @@ def test_extract_drug_names_chinese():
 
 @pytest.mark.unit
 def test_extract_drug_names_empty():
-    """Empty content returns empty list."""
+    """空内容返回空列表。"""
     msg = MockMessage(content="")
     drugs = _extract_drug_names_from_message(msg)
 
@@ -141,7 +141,7 @@ def test_extract_drug_names_empty():
 
 @pytest.mark.unit
 def test_state_guard_integration():
-    """AGNT-02: Integration test - guard blocks when bypassing tools."""
+    """AGNT-02: 集成测试 - 绕过工具时守卫阻止。"""
     # Simulate: has drug names, not checked, no tool calls
     state: AgentState = {
         "messages": [
@@ -163,7 +163,7 @@ def test_state_guard_integration():
 
 @pytest.mark.unit
 def test_should_continue_with_tools():
-    """Tool calls route to tools."""
+    """工具调用路由到 tools。"""
     state: AgentState = {
         "messages": [
             MockMessage(
@@ -188,7 +188,7 @@ def test_should_continue_with_tools():
 
 @pytest.mark.unit
 def test_should_continue_max_steps():
-    """Max steps reached routes to end."""
+    """达到最大步数时路由到 end。"""
     state: AgentState = {
         "messages": [
             MockMessage(
@@ -211,7 +211,7 @@ def test_should_continue_max_steps():
 
 @pytest.mark.unit
 def test_should_continue_duplicate_tool_call():
-    """Duplicate tool calls are skipped."""
+    """重复的工具调用被跳过。"""
     state: AgentState = {
         "messages": [
             MockMessage(
@@ -244,7 +244,7 @@ def test_should_continue_duplicate_tool_call():
 
 @pytest.mark.unit
 def test_update_state_marks_conflicts_checked():
-    """After check_drug_conflicts, conflicts_checked is True."""
+    """执行 check_drug_conflicts 后，conflicts_checked 为 True。"""
     state: AgentState = {
         "messages": [MockMessage(content="{}", name="check_drug_conflicts")],
         "conflicts_checked": False,
@@ -263,7 +263,7 @@ def test_update_state_marks_conflicts_checked():
 
 @pytest.mark.unit
 def test_update_state_no_change_for_other_tools():
-    """Other tools don't change conflicts_checked."""
+    """其他工具不改变 conflicts_checked。"""
     state: AgentState = {
         "messages": [MockMessage(content="{}", name="search_drug_by_name")],
         "conflicts_checked": False,

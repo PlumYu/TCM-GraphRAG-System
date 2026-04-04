@@ -1,4 +1,4 @@
-"""Structured logging configuration for TCM-GraphRAG backend."""
+"""TCM-GraphRAG 后端结构化日志配置。"""
 
 import logging
 import sys
@@ -8,7 +8,7 @@ from pythonjsonlogger import jsonlogger
 
 
 class CustomJsonFormatter(jsonlogger.JsonFormatter):
-    """Custom JSON formatter that handles extra fields properly."""
+    """自定义 JSON 格式化器，正确处理 extra 字段。"""
 
     def add_fields(
         self,
@@ -16,9 +16,9 @@ class CustomJsonFormatter(jsonlogger.JsonFormatter):
         record: logging.LogRecord,
         message_dict: Dict[str, Any],
     ) -> None:
-        """Add custom fields to the log record."""
+        """向日志记录添加自定义字段。"""
         super().add_fields(log_record, record, message_dict)
-        # Rename standard fields for consistency
+        # 重命名标准字段以保持一致性
         log_record["timestamp"] = self.formatTime(record)
         log_record["level"] = record.levelname
         log_record["logger"] = record.name
@@ -26,11 +26,11 @@ class CustomJsonFormatter(jsonlogger.JsonFormatter):
 
 def setup_logging(log_format: str = "text") -> None:
     """
-    Configure logging with text or JSON format.
+    配置日志输出格式。
 
     Args:
-        log_format: "text" for development (human-readable),
-                   "json" for production (structured)
+        log_format: "text" 用于开发环境（可读格式），
+                   "json" 用于生产环境（结构化格式）
     """
     root_logger = logging.getLogger()
     root_logger.setLevel(logging.INFO)
@@ -54,12 +54,12 @@ def setup_logging(log_format: str = "text") -> None:
 
 def get_logger(name: str) -> logging.Logger:
     """
-    Get a logger instance with the given name.
+    获取指定名称的 Logger 实例。
 
     Args:
-        name: Logger name (typically __name__ of the module)
+        name: Logger 名称（通常为模块的 __name__）
 
     Returns:
-        Configured logger instance
+        已配置的 Logger 实例
     """
     return logging.getLogger(name)

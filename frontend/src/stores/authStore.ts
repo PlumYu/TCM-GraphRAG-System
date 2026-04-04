@@ -57,6 +57,10 @@ export const useAuthStore = defineStore('auth', () => {
     username.value = null
     constitution.value = []
     preferences.value = {}
+    localStorage.removeItem('token')
+    localStorage.removeItem('username')
+    localStorage.removeItem('constitution')
+    localStorage.removeItem('preferences')
   }
 
   return {

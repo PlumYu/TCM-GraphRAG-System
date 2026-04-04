@@ -1,46 +1,73 @@
-from datetime import datetime, timedelta
+"""安全工具：密码哈希和 JWT 令牌生成。"""
+
+from datetime import datetime, timedelta, timezone
 from typing import Any, Union
 
+import bcrypt
 from jose import jwt
-from passlib.context import CryptContext
-from app.core.config import settings # 导入你的配置
 
-# 1. 定义加密算法配置
-# bcrypt 是目前公认最安全的哈希算法之一
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+from app.core.config import settings
 
-# JWT 签名算法 (通常用 HS256)
+# JWT signing algorithm
 ALGORITHM = "HS256"
 
-def create_access_token(subject: Union[str, Any], expires_delta: timedelta = None) -> str:
+# UTC timezone for JWT expiration
+_UTC = timezone.utc
+
+
+def create_access_token(
+    subject: Union[str, Any], expires_delta: timedelta = None
+) -> str:
     """
-    生成 JWT Token (用户的临时身份证)
-    :param subject: 令牌的主体 (通常是 username 或 user_id)
-    :param expires_delta: 过期时间
+    生成 JWT 访问令牌。
+
+    Args:
+        subject: 令牌主题（通常为用户名或用户 ID）
+        expires_delta: 令牌过期时间
+
+    Returns:
+        编码后的 JWT 令牌字符串
     """
     if expires_delta:
-        expire = datetime.utcnow() + expires_delta
+        expire = datetime.now(_UTC) + expires_delta
     else:
-        # 如果没传过期时间，默认 30 分钟过期
-        expire = datetime.utcnow() + timedelta(hours=24)
-    
-    # 构造要把哪些信息塞进 Token 里
+        # Default: 24 hours expiration
+        expire = datetime.now(_UTC) + timedelta(hours=24)
+
     to_encode = {"exp": expire, "sub": str(subject)}
-    
-    # 使用 SECRET_KEY 进行签名加密
     encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
 
+
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """
-    验证密码是否正确
-    :param plain_password: 用户输入的明文 (如 "123456")
-    :param hashed_password: 数据库存的密文
+    验证密码是否与哈希密码匹配。
+
+    Args:
+        plain_password: 用户输入的明文密码
+        hashed_password: 存储的哈希密码
+
+    Returns:
+        密码匹配返回 True，否则返回 False
     """
-    return pwd_context.verify(plain_password, hashed_password)
+    return bcrypt.checkpw(
+        plain_password.encode("utf-8"),
+        hashed_password.encode("utf-8")
+        if isinstance(hashed_password, str)
+        else hashed_password,
+    )
+
 
 def get_password_hash(password: str) -> str:
     """
-    把明文密码加密成哈希值
+    使用 bcrypt 对明文密码进行哈希。
+
+    Args:
+        password: 待哈希的明文密码
+
+    Returns:
+        哈希后的密码字符串
     """
-    return pwd_context.hash(password)
+    salt = bcrypt.gensalt()
+    hashed = bcrypt.hashpw(password.encode("utf-8"), salt)
+    return hashed.decode("utf-8")

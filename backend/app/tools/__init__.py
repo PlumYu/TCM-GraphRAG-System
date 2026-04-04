@@ -1,7 +1,7 @@
-"""Tool registry for TCM agent (TOOL-06).
+"""中医 Agent 工具注册表（TOOL-06）。
 
-ALL_TOOLS collects all @tool decorated functions for Agent binding.
-Usage in Phase 4:
+ALL_TOOLS 收集所有 @tool 装饰的函数，用于 Agent 绑定。
+用法（Phase 4）：
     from langgraph.prebuilt import create_react_agent
     from app.tools import ALL_TOOLS
     agent = create_react_agent(llm, ALL_TOOLS)
@@ -24,7 +24,7 @@ __all__ = [
     "retrieve_hybrid",
 ]
 
-# Tool registry for create_react_agent()
+# create_react_agent() 的工具注册表
 ALL_TOOLS = [
     search_drug_by_name,
     search_drugs_by_symptom,

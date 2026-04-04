@@ -1,24 +1,24 @@
-"""Tests for Tortoise ORM models."""
+"""Tortoise ORM 模型测试。"""
 
 import pytest
 
 
 def test_user_model_exists():
-    """Verify User model can be imported."""
+    """验证 User 模型可正常导入。"""
     from app.models.user import User
 
     assert User is not None
 
 
 def test_drug_model_exists():
-    """Verify Drug model can be imported."""
+    """验证 Drug 模型可正常导入。"""
     from app.models.drug import Drug
 
     assert Drug is not None
 
 
 def test_chat_history_model_exists():
-    """Verify ChatHistory model can be imported."""
+    """验证 ChatHistory 模型可正常导入。"""
     from app.models.history import ChatHistory
 
     assert ChatHistory is not None
@@ -26,7 +26,7 @@ def test_chat_history_model_exists():
 
 @pytest.mark.asyncio
 async def test_user_model_fields():
-    """Verify User model has expected fields."""
+    """验证 User 模型包含预期字段。"""
     from app.models.user import User
 
     # Check field names in model meta
@@ -40,7 +40,7 @@ async def test_user_model_fields():
 
 
 def test_user_constitutions_default():
-    """Verify User.constitutions has default value."""
+    """验证 User.constitutions 具有默认值。"""
     from app.models.user import User
 
     # Get the field definition
@@ -54,7 +54,7 @@ def test_user_constitutions_default():
 
 
 def test_chat_history_foreign_key():
-    """Verify ChatHistory has ForeignKeyField to User."""
+    """验证 ChatHistory 具有指向 User 的外键字段。"""
     from app.models.history import ChatHistory
 
     # Check foreign key field exists
@@ -63,7 +63,7 @@ def test_chat_history_foreign_key():
 
 
 def test_drug_model_all_fields():
-    """Verify Drug model preserves all fields from SQLAlchemy version."""
+    """验证 Drug 模型保留了 SQLAlchemy 版本的所有字段。"""
     from app.models.drug import Drug
 
     field_names = Drug._meta.db_fields

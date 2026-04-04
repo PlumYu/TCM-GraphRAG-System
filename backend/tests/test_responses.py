@@ -1,4 +1,4 @@
-"""Tests for tool response models (RETR-04 validation)."""
+"""工具响应模型测试 (RETR-04)。"""
 
 import pytest
 
@@ -14,7 +14,7 @@ from app.tools.responses import (
 
 @pytest.mark.unit
 def test_all_responses_have_neo4j_id():
-    """RETR-04: Every response model includes neo4j_id field."""
+    """RETR-04: 每个响应模型都包含 neo4j_id 字段。"""
     # DrugDetailResponse
     drug = DrugDetailResponse(name="人参")
     assert hasattr(drug, "neo4j_id")
@@ -31,7 +31,7 @@ def test_all_responses_have_neo4j_id():
 
 @pytest.mark.unit
 def test_drug_detail_response_fields():
-    """D-01: DrugDetailResponse has required fields."""
+    """D-01: DrugDetailResponse 包含必需字段。"""
     drug = DrugDetailResponse(
         neo4j_id=123,
         name="人参",
@@ -46,7 +46,7 @@ def test_drug_detail_response_fields():
 
 @pytest.mark.unit
 def test_conflict_check_response_fields():
-    """D-01: ConflictCheckResponse has has_conflicts and conflicts."""
+    """D-01: ConflictCheckResponse 包含 has_conflicts 和 conflicts。"""
     response = ConflictCheckResponse(
         has_conflicts=True,
         conflicts=[
@@ -61,7 +61,7 @@ def test_conflict_check_response_fields():
 
 @pytest.mark.unit
 def test_hybrid_search_result_source_annotation():
-    """D-04: HybridSearchResult has source field (vector/graph/both)."""
+    """D-04: HybridSearchResult 包含 source 字段（vector/graph/both）。"""
     result_vector = HybridSearchResult(name="人参", source="vector", rrf_score=0.5)
     assert result_vector.source == "vector"
 
@@ -74,7 +74,7 @@ def test_hybrid_search_result_source_annotation():
 
 @pytest.mark.unit
 def test_empty_response_not_none():
-    """D-03: Empty responses return model instances, not None."""
+    """D-03: 空响应返回模型实例，而非 None。"""
     # Empty drug detail
     empty_drug = DrugDetailResponse(neo4j_id=-1, name="unknown")
     assert empty_drug is not None

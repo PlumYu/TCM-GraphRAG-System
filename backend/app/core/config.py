@@ -4,14 +4,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    # Database configuration
+    # 数据库配置
     DB_HOST: str
     DB_PORT: int
     DB_USER: str
     DB_PASSWORD: str
     DB_NAME: str
 
-    # Project secret key
+    # 项目密钥
     SECRET_KEY: str
 
     # Neo4j configuration
@@ -22,26 +22,26 @@ class Settings(BaseSettings):
     # LLM configuration
     LLM_PROVIDER: str = "qwen"  # qwen | glm | deepseek
     LLM_API_KEY: str  # Required - primary API key
-    LLM_BASE_URL: Optional[str] = None  # Optional override
-    LLM_MODEL_NAME: Optional[str] = None  # Optional override
+    LLM_BASE_URL: Optional[str] = None  # 可选覆盖
+    LLM_MODEL_NAME: Optional[str] = None  # 可选覆盖
 
-    # Backward compatibility - DASHSCOPE_API_KEY maps to LLM_API_KEY
+    # 向后兼容 - DASHSCOPE_API_KEY 映射到 LLM_API_KEY
     DASHSCOPE_API_KEY: Optional[str] = None
 
-    # Logging configuration
+    # 日志配置
     LOG_FORMAT: str = "text"  # text (dev) | json (prod)
 
-    # Qdrant configuration
+    # Qdrant 配置
     QDRANT_HOST: str = "localhost"
     QDRANT_PORT: int = 6333
     QDRANT_API_KEY: Optional[str] = None  # Optional API key for authenticated Qdrant
 
-    # Embedding model configuration
+    # 嵌入模型配置
     EMBEDDING_MODEL: str = "BAAI/bge-large-zh-v1.5"
     EMBEDDING_DEVICE: str = "cuda"
     EMBEDDING_BATCH_SIZE: int = 16
 
-    # Agent configuration (AGNT-04)
+    # Agent 配置
     AGENT_MAX_STEPS: int = 5
 
     # Mem0 configuration (MEMO-01)
@@ -49,25 +49,23 @@ class Settings(BaseSettings):
     MEM0_EMBEDDING_MODEL: str = "BAAI/bge-large-zh-v1.5"  # Reuse Phase 2 model
 
     # Memory TTL configuration (MEMO-06)
-    MEMORY_TTL_CONSTITUTION_DAYS: int = (
-        36500  # Constitution type: permanent (100 years)
-    )
-    MEMORY_TTL_SYMPTOM_DAYS: int = 30  # Symptom type: 30 days expiry
+    MEMORY_TTL_CONSTITUTION_DAYS: int = 36500  # 体质类型：永久保存
+    MEMORY_TTL_SYMPTOM_DAYS: int = 30  # 症状类型：30 天过期
 
     @property
     def DATABASE_URL(self) -> str:
-        """Tortoise ORM format: mysql:// (NOT mysql+aiomysql://)"""
+        """Tortoise ORM 格式的数据库连接 URL（mysql://，非 mysql+aiomysql://）。"""
         return f"mysql://{self.DB_USER}:{self.DB_PASSWORD}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
 
     @property
     def LLM_API_KEY_RESOLVED(self) -> str:
-        """Resolve API key from LLM_API_KEY or DASHSCOPE_API_KEY for backward compatibility."""
+        """解析 API 密钥，优先使用 LLM_API_KEY，兼容旧版 DASHSCOPE_API_KEY。"""
         return self.LLM_API_KEY or self.DASHSCOPE_API_KEY or ""
 
     model_config = SettingsConfigDict(
         env_file=".env",
         env_ignore_empty=True,
-        extra="ignore",  # Ignore undefined env variables
+        extra="ignore",  # 忽略未定义的环境变量
     )
 
 

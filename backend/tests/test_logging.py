@@ -1,9 +1,8 @@
-"""Tests for structured logging configuration."""
-
+"""结构化日志配置测试。"""
 
 
 def test_logging_module_exists():
-    """Verify logging module can be imported."""
+    """验证日志模块可正常导入。"""
     from app.core.logging import get_logger, setup_logging
 
     assert setup_logging is not None
@@ -11,7 +10,7 @@ def test_logging_module_exists():
 
 
 def test_setup_logging_text_mode():
-    """Verify setup_logging accepts text mode."""
+    """验证 setup_logging 支持文本模式。"""
     import logging
 
     from app.core.logging import setup_logging
@@ -22,7 +21,7 @@ def test_setup_logging_text_mode():
 
 
 def test_setup_logging_json_mode():
-    """Verify setup_logging accepts json mode."""
+    """验证 setup_logging 支持 JSON 模式。"""
     import logging
 
     from app.core.logging import setup_logging
@@ -33,7 +32,7 @@ def test_setup_logging_json_mode():
 
 
 def test_get_logger_returns_logger():
-    """Verify get_logger returns Logger instance."""
+    """验证 get_logger 返回 Logger 实例。"""
     import logging
 
     from app.core.logging import get_logger

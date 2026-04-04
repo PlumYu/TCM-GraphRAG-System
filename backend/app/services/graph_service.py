@@ -311,3 +311,37 @@ class TCMGraphService:
                 extra={"error": str(e), "symptoms": symptoms},
             )
             return []
+
+    @_neo4j_retry
+    def get_contraindicated_drugs_for_constitution(
+        self,
+        constitution: str,
+    ) -> set[str]:
+        """Get drug names contraindicated for a given constitution type.
+
+        Per D-11: Query CONTRAINDICATED_FOR relationships.
+        """
+        query = """
+        MATCH (d:Drug)-[:CONTRAINDICATED_FOR]->(c:Constitution {name: $constitution})
+        RETURN DISTINCT d.name AS drug_name
+        """
+        try:
+            with self.driver.session() as session:
+                result = session.run(query, constitution=constitution)
+                return {record["drug_name"] for record in result}
+        except (
+            ServiceUnavailable,
+            SessionExpired,
+            ConnectionError,
+            OSError,
+        ):
+            raise
+        except Exception as e:
+            logger.error(
+                "Constitution contraindication query failed",
+                extra={
+                    "error": str(e),
+                    "constitution": constitution,
+                },
+            )
+            return set()

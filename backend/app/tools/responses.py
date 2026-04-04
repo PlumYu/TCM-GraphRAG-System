@@ -116,3 +116,51 @@ class ConstitutionProfileResponse(BaseModel):
         default_factory=list, description="中医体质类型列表"
     )
     source: Literal["database"] = "database"
+
+
+class ReasoningPathEntry(BaseModel):
+    """Single reasoning path: symptom->syndrome->treatment->formula->drugs."""
+
+    symptom: str = Field(description="起始症状")
+    syndrome_type: str = Field(description="辨证分型")
+    treatment_method: str = Field(description="治疗方法")
+    formula: str = Field(description="推荐方剂")
+    drugs: list[str] = Field(default_factory=list, description="方剂组成药物")
+
+
+class ReasoningPathResponse(BaseModel):
+    """Reasoning path query response (GRPH-01)."""
+
+    symptom_query: str = Field(description="查询的症状")
+    paths: list[ReasoningPathEntry] = Field(
+        default_factory=list, description="推理路径列表"
+    )
+    source: Literal["graph"] = "graph"
+    citations: list[SourceCitation] = Field(
+        default_factory=list, description="来源引用"
+    )
+
+
+class FormulaEntry(BaseModel):
+    """Single formula recommendation."""
+
+    name: str = Field(description="方剂名称")
+    description: str = Field(default="", description="方剂功效描述")
+    syndrome_type: str = Field(description="对应证型")
+    drugs: list[str] = Field(default_factory=list, description="组成药物")
+
+
+class FormulaRecommendationResponse(BaseModel):
+    """Formula recommendation response (GRPH-02)."""
+
+    symptoms: list[str] = Field(description="查询的症状列表")
+    constitution: str | None = Field(
+        default=None, description="用户体质类型（用于过滤禁忌方剂）"
+    )
+    formulas: list[FormulaEntry] = Field(
+        default_factory=list, description="推荐方剂列表"
+    )
+    source: Literal["graph"] = "graph"
+    citations: list[SourceCitation] = Field(
+        default_factory=list, description="来源引用"
+    )

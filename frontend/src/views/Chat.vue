@@ -12,10 +12,42 @@
           v-for="session in sessions"
           :key="session.id"
           :class="['session-item', { active: currentSessionId === session.id }]"
-          @click="switchSession(session.id)"
+          @click="editingSessionId !== session.id && switchSession(session.id)"
         >
           <span class="chat-icon">💬</span>
-          <span class="session-title">{{ session.title }}</span>
+
+          <!-- Inline edit mode -->
+          <template v-if="editingSessionId === session.id">
+            <input
+              ref="editInputRef"
+              v-model="editTitle"
+              class="edit-input"
+              @keyup.enter="saveEdit(session.id)"
+              @keyup.escape="cancelEdit"
+              @blur="cancelEdit"
+            />
+          </template>
+
+          <!-- Normal display mode -->
+          <template v-else>
+            <span
+              class="session-title"
+              @click.stop="startEdit(session.id, session.title)"
+              title="点击编辑标题"
+            >
+              {{ session.title }}
+            </span>
+          </template>
+
+          <!-- Delete button -->
+          <button
+            v-if="editingSessionId !== session.id"
+            class="delete-btn"
+            @click.stop="handleDeleteSession(session.id)"
+            title="删除对话"
+          >
+            🗑️
+          </button>
         </div>
       </div>
     </div>
@@ -29,14 +61,14 @@
       </div>
 
       <div class="messages" ref="messagesRef">
-        <div v-if="chatHistory.length === 0" class="empty-state">
+        <div v-if="currentMessages.length === 0" class="empty-state">
           <div class="empty-icon">✨</div>
           <h2>有什么我可以帮你的？</h2>
-          <p>试试问我：“半夏和乌头能一起吃吗？” 或者 “帮我查一下枸杞的功效”</p>
+          <p>试试问我："半夏和乌头能一起吃吗？" 或者 "帮我查一下枸杞的功效"</p>
         </div>
 
         <div
-          v-for="(msg, index) in chatHistory"
+          v-for="(msg, index) in currentMessages"
           :key="index"
           :class="['message', msg.role]"
         >
@@ -46,10 +78,36 @@
           </div>
 
           <div class="message-body">
+            <!-- Tool call panel for AI messages -->
             <details
-              v-if="
-                msg.role === 'ai' && msg.statuses && msg.statuses.length > 0
-              "
+              v-if="msg.role === 'ai' && msg.toolCalls && msg.toolCalls.length > 0"
+              class="tool-panel gemini-thoughts"
+            >
+              <summary>🔍 小元的推理过程 ({{ msg.toolCalls.length }} 步)</summary>
+              <div class="tool-list">
+                <div
+                  v-for="call in msg.toolCalls"
+                  :key="call.id"
+                  class="tool-item thought-item"
+                >
+                  <span v-if="call.status === 'pending'" class="pending">⏳ 正在查询图谱: {{ call.name }}</span>
+                  <span v-else class="done">✓ 查询完成: {{ call.name }}</span>
+                </div>
+              </div>
+            </details>
+
+            <!-- Conflict warnings above content -->
+            <ConflictWarningCard
+              v-for="(warning, wIdx) in msg.conflictWarnings"
+              :key="wIdx"
+              :severity="warning.severity"
+              :pairs="warning.pairs"
+              :reasons="warning.reasons"
+            />
+
+            <!-- Legacy thought panel (for backward compatibility with statuses) -->
+            <details
+              v-if="msg.role === 'ai' && msg.statuses && msg.statuses.length > 0 && !msg.toolCalls"
               class="gemini-thoughts"
             >
               <summary>
@@ -88,7 +146,9 @@
                 class="typing-cursor"
               >
                 {{
-                  msg.statuses && msg.statuses.length > 0
+                  msg.toolCalls && msg.toolCalls.length > 0
+                    ? "正在查询图谱..."
+                    : msg.statuses && msg.statuses.length > 0
                     ? "正在组织语言..."
                     : "正在思考..."
                 }}
@@ -104,12 +164,12 @@
             v-model="userInput"
             @keyup.enter="sendMessage"
             placeholder="给小元发送消息..."
-            :disabled="loadingSessions.has(currentSessionId)"
+            :disabled="isStreaming"
           />
           <button
             @click="sendMessage"
             class="send-btn"
-            :disabled="loadingSessions.has(currentSessionId) || !userInput"
+            :disabled="isStreaming || !userInput"
           >
             发送
           </button>
@@ -119,23 +179,30 @@
   </div>
 </template>
 
-<script setup>
-import { ref, onMounted, nextTick, computed } from "vue";
-import { chatApi } from "../api/chat";
-import MarkdownRenderer from "../components/MarkdownRenderer.vue";
-import aiAvatar from "../assets/xiaoyuan.svg";
+<script setup lang="ts">
+import { ref, nextTick, onMounted, watch } from "vue"
+import { storeToRefs } from "pinia"
+import { ElMessageBox, ElMessage } from "element-plus"
+import { useChatStore } from "../stores/chatStore"
+import { useAuthStore } from "../stores/authStore"
+import { useSSEStream } from "../composables/useSSEStream"
+import MarkdownRenderer from "../components/MarkdownRenderer.vue"
+import ConflictWarningCard from "../components/ConflictWarningCard.vue"
+import aiAvatar from "../assets/xiaoyuan.svg"
 
-const username = ref(localStorage.getItem("username") || "PlumYu");
-const userInput = ref("");
-const messagesRef = ref(null);
-const sessions = ref([]);
-const currentSessionId = ref("");
-const chatData = ref({}); // 💡 新增：字典结构存所有会话
-const loadingSessions = ref(new Set()); // 💡 新增：锁定正在生成的会话
-// 💡 新增：动态计算当前该显示的聊天记录
-const chatHistory = computed(
-  () => chatData.value[currentSessionId.value] || [],
-);
+const chatStore = useChatStore()
+const authStore = useAuthStore()
+const { sessions, currentSessionId, currentMessages, isStreaming, activeToolCalls, activeConflictWarnings } = storeToRefs(chatStore)
+const { username } = storeToRefs(authStore)
+
+const userInput = ref("")
+const messagesRef = ref<HTMLElement | null>(null)
+const { content: streamContent, streamChat } = useSSEStream()
+
+// Inline edit state for session rename
+const editingSessionId = ref<string | null>(null)
+const editTitle = ref("")
+const editInputRef = ref<HTMLInputElement | null>(null)
 
 const scrollToBottom = () => {
   nextTick(() => {
@@ -143,153 +210,133 @@ const scrollToBottom = () => {
       messagesRef.value.scrollTo({
         top: messagesRef.value.scrollHeight,
         behavior: "smooth",
-      });
+      })
     }
-  });
-};
-
-const generateSessionId = () =>
-  "sess_" + Math.random().toString(36).substr(2, 9);
+  })
+}
 
 const createNewSession = () => {
-  const newId = generateSessionId();
-  currentSessionId.value = newId;
-  chatData.value[newId] = [];
-  sessions.value.unshift({ id: newId, title: "新对话..." });
-};
+  chatStore.createSession()
+  scrollToBottom()
+}
 
-const switchSession = async (sessionId) => {
-  if (currentSessionId.value === sessionId) return;
-  currentSessionId.value = sessionId;
-
-  // 💡 只有当这个会话在内存里没数据时，才去后端拉取（切走不打断的核心）
-  if (!chatData.value[sessionId] || chatData.value[sessionId].length === 0) {
-    try {
-      const res = await chatApi.getHistory(sessionId);
-      // 给历史记录补上 statuses 字段防报错
-      chatData.value[sessionId] = res.map((m) => ({ ...m, statuses: [] }));
-      scrollToBottom();
-    } catch (error) {
-      console.warn("历史记录拉取失败");
-    }
-  } else {
-    scrollToBottom();
-  }
-};
+const switchSession = (sessionId: string) => {
+  chatStore.switchSession(sessionId)
+  scrollToBottom()
+}
 
 const sendMessage = async () => {
-  if (!userInput.value.trim()) return;
-  const question = userInput.value;
+  if (!userInput.value.trim()) return
+  const question = userInput.value
+  const reqSessionId = currentSessionId.value
 
-  // 🚨 1. 锁定当前请求的房间号，不管用户怎么切页面，这个请求都认准这个房间
-  const reqSessionId = currentSessionId.value;
-
-  // 初始化当前房间的数据池（如果还没有的话）
-  if (!chatData.value[reqSessionId]) {
-    chatData.value[reqSessionId] = [];
-  }
-
-  // 🚨 2. 数据推入全局字典（而不是原来的一维 chatHistory），并加上 statuses 数组
-  chatData.value[reqSessionId].push({
+  // Add user message via store action
+  chatStore.addMessage(reqSessionId, {
     role: "user",
     content: question,
     statuses: [],
-  });
+    toolCalls: [],
+    conflictWarnings: []
+  })
 
-  const aiMsgIndex =
-    chatData.value[reqSessionId].push({
-      role: "ai",
-      content: "", // 一开始正文是空的
-      statuses: [], // 专门用来接收后端发来的思考过程
-    }) - 1;
+  // Add AI placeholder message
+  chatStore.addMessage(reqSessionId, {
+    role: "ai",
+    content: "",
+    toolCalls: [],
+    conflictWarnings: [],
+    statuses: []
+  })
 
-  userInput.value = "";
-  // 🚨 3. 给当前房间独立上锁，不再使用全局的 loading.value
-  loadingSessions.value.add(reqSessionId);
-  scrollToBottom();
+  userInput.value = ""
+  scrollToBottom()
 
   try {
-    const token = localStorage.getItem("token");
-
-    // 🚨 4. 彻底移除了 signal: currentAbortController.signal，让请求在后台一直飞！
-    const response = await fetch(
-      `/api/chat/stream?question=${encodeURIComponent(question)}&session_id=${reqSessionId}`,
-      {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      },
-    );
-
-    if (!response.ok) throw new Error("网络响应异常");
-
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder("utf-8");
-    let buffer = ""; // 🚨 修复 1：专门对付网络切断的半截数据包
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      // { stream: true } 保证中文字符如果被劈成两半，也不会乱码
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-
-      // 🚨 修复 2：把最后一行弹出来留在 buffer 里！因为它极有可能是被网络砍断的半截 JSON
-      buffer = lines.pop();
-
-      for (const line of lines) {
-        if (line.trim().startsWith("data: ")) {
-          const content = line.trim().substring(6).trim();
-          if (content === "[DONE]") break;
-
-          try {
-            const parsed = JSON.parse(content);
-
-            if (parsed.type === "status") {
-              chatData.value[reqSessionId][aiMsgIndex].statuses.push(
-                parsed.msg,
-              );
-            } else if (parsed.type === "content") {
-              chatData.value[reqSessionId][aiMsgIndex].content += parsed.delta;
-            } else if (parsed.delta) {
-              chatData.value[reqSessionId][aiMsgIndex].content += parsed.delta;
-            }
-
-            if (currentSessionId.value === reqSessionId) {
-              scrollToBottom();
-            }
-          } catch (e) {
-            console.error("流式解析出错:", content, e);
-          }
-        }
+    // Watch streamContent for real-time updates during streaming
+    const stopWatch = watch(streamContent, (newVal) => {
+      const msgs = chatStore.messages[reqSessionId]
+      if (msgs) {
+        const lastIdx = msgs.length - 1
+        msgs[lastIdx].content = newVal
+        msgs[lastIdx].toolCalls = [...activeToolCalls.value]
+        msgs[lastIdx].conflictWarnings = [...activeConflictWarnings.value]
       }
+      scrollToBottom()
+    })
+
+    await streamChat(question, reqSessionId)
+    stopWatch()
+
+    // Final sync after stream completes
+    const messages = chatStore.messages[reqSessionId]
+    if (messages) {
+      const lastIdx = messages.length - 1
+      messages[lastIdx].content = streamContent.value
+      messages[lastIdx].toolCalls = [...activeToolCalls.value]
+      messages[lastIdx].conflictWarnings = [...activeConflictWarnings.value]
     }
   } catch (error) {
-    // 🚨 7. 异常处理：因为去掉了主动掐断，这里直接报后端错误即可
-    chatData.value[reqSessionId][aiMsgIndex].content =
-      "❌ 系统开小差了，请检查后端服务。";
-  } finally {
-    // 🚨 8. 任务结束，解除当前房间的锁
-    loadingSessions.value.delete(reqSessionId);
-    if (currentSessionId.value === reqSessionId) {
-      scrollToBottom();
+    const messages = chatStore.messages[reqSessionId]
+    if (messages) {
+      const lastIdx = messages.length - 1
+      messages[lastIdx].content = "系统开小差了，请检查后端服务。"
     }
   }
-};
+
+  scrollToBottom()
+}
+
+const startEdit = (sessionId: string, currentTitle: string) => {
+  editingSessionId.value = sessionId
+  editTitle.value = currentTitle.replace("...", "").trim()
+  nextTick(() => {
+    editInputRef.value?.focus()
+  })
+}
+
+const saveEdit = async (sessionId: string) => {
+  if (!editTitle.value.trim()) return
+  try {
+    await chatStore.renameSession(sessionId, editTitle.value.trim())
+  } catch (error) {
+    console.error("Rename failed:", error)
+  }
+  editingSessionId.value = null
+}
+
+const cancelEdit = () => {
+  editingSessionId.value = null
+}
+
+const handleDeleteSession = async (sessionId: string) => {
+  try {
+    await ElMessageBox.confirm(
+      "删除后无法恢复，对话记录将永久清除。",
+      "确定删除此对话？",
+      {
+        confirmButtonText: "确定删除",
+        cancelButtonText: "取消",
+        type: "warning",
+      }
+    )
+
+    // User confirmed - call store action
+    await chatStore.deleteSession(sessionId)
+    ElMessage.success("对话已删除")
+  } catch {
+    // User cancelled or closed
+    ElMessage.info("已取消删除")
+  }
+}
 
 onMounted(async () => {
-  try {
-    const res = await chatApi.getSessions();
-    if (res && res.length > 0) {
-      sessions.value = res;
-      switchSession(res[0].id);
-    } else {
-      createNewSession();
-    }
-  } catch (error) {
-    createNewSession();
+  await chatStore.loadSessions()
+  if (sessions.value.length > 0) {
+    chatStore.switchSession(sessions.value[0].id)
+  } else {
+    createNewSession()
   }
-});
+})
 </script>
 
 <style scoped>
@@ -367,6 +414,31 @@ onMounted(async () => {
   overflow: hidden;
   text-overflow: ellipsis;
   flex: 1;
+  cursor: text;
+}
+.edit-input {
+  flex: 1;
+  border: 1px solid #3b82f6;
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 14px;
+  background: white;
+  outline: none;
+}
+.delete-btn {
+  opacity: 0;
+  transition: opacity 0.2s;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: 14px;
+  padding: 4px;
+}
+.session-item:hover .delete-btn {
+  opacity: 0.6;
+}
+.delete-btn:hover {
+  opacity: 1;
 }
 .chat-main {
   flex: 1;
@@ -420,7 +492,7 @@ onMounted(async () => {
   font-weight: 600;
 }
 
-/* 🚨 消息布局控制 */
+/* Message layout control */
 .message {
   display: flex;
   gap: 16px;
@@ -433,7 +505,7 @@ onMounted(async () => {
   flex-direction: row-reverse;
 }
 
-/* 🚨 新增：右侧内容区，让思维链和正文上下排列 */
+/* Message-body: content area stacked vertically */
 .message-body {
   display: flex;
   flex-direction: column;
@@ -464,7 +536,7 @@ onMounted(async () => {
   image-rendering: pixelated;
 }
 
-/* 🚨 用户气泡样式（保留蓝色底框） */
+/* User bubble style */
 .shadow-bubble {
   padding: 12px 18px;
   border-radius: 12px;
@@ -477,7 +549,7 @@ onMounted(async () => {
   border-top-right-radius: 2px;
 }
 
-/* 🚨 AI 正文样式（Gemini 风格：无背景框，直接白底黑字展开） */
+/* AI content style */
 .ai-content {
   font-size: 15px;
   line-height: 1.7;
@@ -497,7 +569,7 @@ onMounted(async () => {
   margin-bottom: 8px;
 }
 
-/* 🚨 Gemini 风格的折叠思维链面板 */
+/* Collapsible panel for thoughts and tool calls */
 .gemini-thoughts {
   width: fit-content;
   background: #f8fafc;
@@ -513,14 +585,14 @@ onMounted(async () => {
   padding: 6px 12px;
   cursor: pointer;
   user-select: none;
-  list-style: none; /* 隐藏默认的三角形 */
+  list-style: none;
   display: flex;
   align-items: center;
 }
 .gemini-thoughts summary::-webkit-details-marker {
-  display: none; /* 兼容部分浏览器隐藏默认三角形 */
+  display: none;
 }
-/* 自定义折叠小箭头 */
+/* Custom fold arrow */
 .gemini-thoughts summary::after {
   content: "▼";
   font-size: 10px;
@@ -531,20 +603,29 @@ onMounted(async () => {
 .gemini-thoughts[open] summary::after {
   transform: rotate(0deg);
 }
-.thought-list {
+.thought-list,
+.tool-list {
   padding: 8px 12px 12px 12px;
   border-top: 1px dashed #e2e8f0;
   background: #f1f5f9;
 }
-.thought-item {
+.thought-item,
+.tool-item {
   font-size: 12.5px;
   color: #475569;
   font-family: monospace;
   margin-bottom: 6px;
   animation: fadeIn 0.3s ease-in;
 }
-.thought-item:last-child {
+.thought-item:last-child,
+.tool-item:last-child {
   margin-bottom: 0;
+}
+.pending {
+  color: #3b82f6;
+}
+.done {
+  color: #10a37f;
 }
 
 @keyframes fadeIn {
@@ -558,7 +639,7 @@ onMounted(async () => {
   }
 }
 
-/* 光标动画 */
+/* Typing cursor animation */
 .typing-cursor {
   font-size: 14px;
   color: #94a3b8;
@@ -576,7 +657,7 @@ onMounted(async () => {
   }
 }
 
-/* 底部输入框 */
+/* Bottom input area */
 .input-area {
   position: absolute;
   bottom: 0;

@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+	  "Bash(*)",
+	  "WebSearch",
+      "Skill(gsd:execute-phase)",
+      "Skill(gsd:plan-phase)",
+      "Skill(gsd:discuss-phase)",
+      "Skill(gsd:map-codebase)"
+    ]
+  }
+}

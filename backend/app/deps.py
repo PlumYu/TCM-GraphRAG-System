@@ -1,50 +1,75 @@
-from typing import Optional
-from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
-from jose import jwt, JWTError
-from pydantic import ValidationError
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+"""FastAPI 依赖注入：认证、授权和服务访问。"""
+
+from fastapi import Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jose import JWTError, jwt
 
 from app.core.config import settings
 from app.core.security import ALGORITHM
-from app.db.session import get_db
 from app.models.user import User
+from app.services.graph_service import TCMGraphService
+from app.services.hybrid_retrieval import HybridRetrievalService
+from app.services.llm import LLMService
+from app.services.memory_service import MemoryService
+from app.services.vector_service import VectorService
 
-# 这里定义 Token 的获取路径，Swagger UI 会根据这个去调用登录接口
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
+security = HTTPBearer()
+
 
 async def get_current_user(
-    token: str = Depends(oauth2_scheme),
-    db: AsyncSession = Depends(get_db)
+    credentials: HTTPAuthorizationCredentials = Depends(security),
 ) -> User:
-    """
-    核心依赖：验证 Token 并返回当前用户对象
-    """
+    """核心依赖：验证 JWT 令牌并返回当前用户对象。"""
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        # 1. 解码 Token
+        # 解码 token
         payload = jwt.decode(
-            token, 
-            settings.SECRET_KEY, 
-            algorithms=[ALGORITHM]
+            credentials.credentials, settings.SECRET_KEY, algorithms=[ALGORITHM]
         )
         username: str = payload.get("sub")
         if username is None:
             raise credentials_exception
-    except (JWTError, ValidationError):
+    except JWTError:
         raise credentials_exception
 
-    # 2. 从数据库查询用户
-    stmt = select(User).where(User.username == username)
-    result = await db.execute(stmt)
-    user = result.scalars().first()
-
+    # 使用 Tortoise ORM 查询用户
+    user = await User.get_or_none(username=username)
     if user is None:
         raise credentials_exception
-        
+
     return user
+
+
+# D-01: Service DI helpers for routers via Depends()
+def get_graph_service(request: Request) -> TCMGraphService:
+    """Get TCMGraphService from app state."""
+    return request.app.state.graph_service
+
+
+def get_vector_service(request: Request) -> VectorService:
+    """Get VectorService from app state."""
+    return request.app.state.vector_service
+
+
+def get_hybrid_retrieval(request: Request) -> HybridRetrievalService:
+    """Get HybridRetrievalService from app state."""
+    return request.app.state.hybrid_retrieval
+
+
+def get_llm_service(request: Request) -> LLMService:
+    """Get LLMService from app state."""
+    return request.app.state.llm_service
+
+
+def get_memory_service(request: Request) -> MemoryService:
+    """Get MemoryService from app state."""
+    return request.app.state.memory_service
+
+
+def get_cache_service(request: Request):
+    """Get CacheService from app state (may be None if Redis unavailable)."""
+    return request.app.state.cache_service

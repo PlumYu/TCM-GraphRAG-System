@@ -1,57 +1,140 @@
-from contextlib import asynccontextmanager
-from fastapi import FastAPI
-from sqlalchemy import text
-from app.db.session import engine
-import uvicorn
+"""FastAPI 应用入口，负责 Tortoise ORM 生命周期管理。"""
 
-from app.db.session import engine
-# 引入 Base 是为了获取所有模型的元数据 (MetaData)
-from app.db.base import Base
-# 如果不导，SQLAlchemy 就不知道 User 类的存在，也就不会创建 users 表。
-from app.models.user import User
-from app.models.drug import Drug  # <--- 必须要有这一行！
-from app.models.history import ChatHistory
+import logging
+from contextlib import asynccontextmanager
+
+import uvicorn
+from fastapi import FastAPI, Response
+from tortoise import Tortoise
+
+from app.core.config import TORTOISE_ORM, settings
+from app.core.logging import setup_logging
 
 # 导入路由
-from app.routers import drugs
-from app.routers import chat, graph  # ✅ 新增：导入聊天路由和图谱路由
-from app.routers import auth  # ✅ 新增：导入认证路由
-from app.routers import user  # 🌟 引入刚写的 user 路由
+from app.routers import auth, chat, drugs, graph, memory, user
 
-from app.services.graph_service import tcm_graph
+logger = logging.getLogger(__name__)
 
-# 新增：生命周期管理（Lifespan）
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # 🟢 启动阶段：自动创建表结构
-    print("🌱 系统启动，正在初始化数据库表结构...")
-    async with engine.begin() as conn:
-        # run_sync 是异步调用同步代码的桥梁
-        # 这句话会检查数据库，如果表不存在就创建，存在就跳过
-        await conn.run_sync(Base.metadata.create_all)
-    print("✅ 表结构校验完成！")
-    
-    yield # 服务正常运行中...
+    """应用生命周期上下文管理器，处理启动和关闭事件。"""
+    # 首先配置日志
+    setup_logging(settings.LOG_FORMAT)
+    logger.info("系统启动", extra={"phase": "lifespan_start"})
 
-    # 🔴 关闭阶段：释放连接
-    print("👋 系统关闭，正在断开数据库...")
-    await engine.dispose()
+    # Initialize Tortoise ORM with global fallback for backward compatibility
+    await Tortoise.init(config=TORTOISE_ORM)
 
-# 创建 App 实例
+    # 仅为缺失的表生成 schema（保留已有数据）
+    await Tortoise.generate_schemas(safe=True)
+
+    logger.info(
+        "数据库初始化完成",
+        extra={
+            "db_url": settings.DATABASE_URL,
+            "tables": ["users", "drugs", "chat_history"],
+        },
+    )
+
+    # D-01: Service initialization (lifespan-managed DI)
+    from app.services.graph_service import TCMGraphService
+    from app.services.hybrid_retrieval import HybridRetrievalService
+    from app.services.llm import LLMService
+    from app.services.memory_service import MemoryService
+    from app.services.vector_service import VectorService
+    from app.tools.registry import register_services
+
+    app.state.vector_service = VectorService()
+    app.state.graph_service = TCMGraphService()
+    app.state.llm_service = LLMService()
+
+    # Redis + Cache (STAB-04, graceful degradation per Pitfall 4)
+    import redis.asyncio as aioredis
+
+    from app.services.cache_service import CacheService
+
+    try:
+        redis_client = aioredis.from_url(settings.REDIS_URL, decode_responses=False)
+        await redis_client.ping()
+        app.state.redis = redis_client
+        app.state.cache_service = CacheService(redis_client)
+        logger.info(
+            "Redis cache enabled",
+            extra={"redis_url": settings.REDIS_URL},
+        )
+    except Exception as e:
+        logger.warning(
+            "Redis unavailable, cache disabled",
+            extra={"error": str(e), "redis_url": settings.REDIS_URL},
+        )
+        app.state.redis = None
+        app.state.cache_service = None
+
+    app.state.hybrid_retrieval = HybridRetrievalService(
+        vector_service=app.state.vector_service,
+        graph_service=app.state.graph_service,
+        cache_service=app.state.cache_service,
+    )
+    app.state.memory_service = MemoryService()
+    logger.info("服务初始化完成", extra={"phase": "services_ready"})
+
+    # Register services for agent tools (Pitfall 2 workaround)
+    register_services(
+        {
+            "graph_service": app.state.graph_service,
+            "vector_service": app.state.vector_service,
+            "llm_service": app.state.llm_service,
+            "hybrid_retrieval": app.state.hybrid_retrieval,
+            "memory_service": app.state.memory_service,
+            "cache_service": app.state.cache_service,  # May be None
+        }
+    )
+
+    yield  # 服务器运行中
+
+    # Cleanup: close connections
+    if app.state.redis is not None:
+        await app.state.redis.close()
+    app.state.graph_service.close()
+    await Tortoise.close_connections()
+    logger.info("连接关闭", extra={"phase": "lifespan_end"})
+
+
+# Create App instance
 app = FastAPI(
     title="本草·循证 API",
     description="TCM-GraphRAG-System Backend Interface",
-    version="0.1.0",
-    lifespan=lifespan
+    version="2.0.0",
+    lifespan=lifespan,
 )
 
-# ✅ 2. 注册路由 (把 /drugs/xxx 的请求都转给 drugs.py 处理)
-app.include_router(auth.router, prefix="/api/auth", tags=["用户认证"])
-app.include_router(drugs.router, prefix="/api", tags=["中药查询"])
-app.include_router(chat.router, prefix="/api", tags=["AI 问答"]) # ✅ 新增这一行
-app.include_router(graph.router, prefix="/api", tags=["图谱可视化"])  # 👈 把新接口挂载到 /api/graph 路径下
-app.include_router(user.router, prefix="/api", tags=["用户管理"])  # 🌟 把 user 接口挂载上去
+# CORS middleware for cross-origin requests
+from fastapi.middleware.cors import CORSMiddleware
 
-# 这一段是为了方便直接用 python 运行 (Debug 模式)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/health")
+async def health_check():
+    """健康检查端点。"""
+    return Response(status_code=200, content="OK")
+
+
+# 注册路由
+app.include_router(auth.router, prefix="/api/auth", tags=["用户认证"])
+app.include_router(drugs.router, prefix="/api/drugs", tags=["中药查询"])
+app.include_router(chat.router, prefix="/api", tags=["AI 问答"])
+app.include_router(graph.router, prefix="/api", tags=["图谱可视化"])
+app.include_router(user.router, prefix="/api", tags=["用户管理"])
+app.include_router(memory.router, prefix="/api", tags=["记忆管理"])
+
+# 调试模式入口
 if __name__ == "__main__":
     uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)

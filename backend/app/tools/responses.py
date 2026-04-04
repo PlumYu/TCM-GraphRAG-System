@@ -5,6 +5,21 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 
+class SourceCitation(BaseModel):
+    """Single source citation for traceability (D-07/D-08/D-09)."""
+
+    source_type: Literal["graph", "vector", "database"] = Field(
+        description="知识来源类型"
+    )
+    source_name: str = Field(description="来源名称，如 '知识图谱', '向量库(tcm_drugs)'")
+    entry_name: str = Field(description="具体条目名称，如 '人参', '黄芪'")
+    neo4j_id: int | None = Field(default=None, description="图谱节点 ID（仅图谱来源）")
+    collection_name: str | None = Field(
+        default=None, description="Qdrant 集合名（仅向量来源）"
+    )
+    relevance_score: float | None = Field(default=None, description="相关度分数")
+
+
 class DrugDetailResponse(BaseModel):
     """中药详情查询的结构化响应（TOOL-01）。"""
 
@@ -13,6 +28,9 @@ class DrugDetailResponse(BaseModel):
     ingredients: list[str] = Field(default_factory=list, description="包含的成分列表")
     symptoms: list[str] = Field(default_factory=list, description="主治症状列表")
     source: Literal["graph"] = "graph"
+    citations: list[SourceCitation] = Field(
+        default_factory=list, description="来源引用"
+    )
 
 
 class DrugSummary(BaseModel):
@@ -29,6 +47,9 @@ class DrugsListResponse(BaseModel):
     symptom: str = Field(description="查询的症状")
     drugs: list[DrugSummary] = Field(default_factory=list, description="推荐的中药列表")
     source: Literal["graph"] = "graph"
+    citations: list[SourceCitation] = Field(
+        default_factory=list, description="来源引用"
+    )
 
 
 class ConflictInfo(BaseModel):
@@ -50,6 +71,9 @@ class ConflictCheckResponse(BaseModel):
         default_factory=list, description="已检查的药物列表"
     )
     source: Literal["graph"] = "graph"
+    citations: list[SourceCitation] = Field(
+        default_factory=list, description="来源引用"
+    )
 
 
 class HybridSearchResult(BaseModel):
@@ -75,6 +99,9 @@ class HybridSearchResponse(BaseModel):
     vector_count: int = Field(default=0, description="向量检索结果数")
     graph_count: int = Field(default=0, description="图谱检索结果数")
     merged_count: int = Field(default=0, description="合并后的总结果数")
+    citations: list[SourceCitation] = Field(
+        default_factory=list, description="来源引用"
+    )
 
 
 class ConstitutionProfileResponse(BaseModel):

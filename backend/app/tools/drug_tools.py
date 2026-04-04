@@ -12,6 +12,7 @@ from app.tools.responses import (
     DrugDetailResponse,
     DrugsListResponse,
     DrugSummary,
+    SourceCitation,
 )
 
 logger = logging.getLogger(__name__)
@@ -43,6 +44,14 @@ def search_drug_by_name(drug_name: str) -> DrugDetailResponse:
         name=result["drug"],
         ingredients=result["ingredients"],
         symptoms=result["symptoms"],
+        citations=[
+            SourceCitation(
+                source_type="graph",
+                source_name="知识图谱",
+                entry_name=result["drug"],
+                neo4j_id=result["neo4j_id"],
+            )
+        ],
     )
 
 
@@ -65,8 +74,10 @@ def search_drugs_by_symptom(
     drug_results = graph_service.find_drugs_by_symptom(symptom)
 
     drugs = []
+    citations = []
     for item in drug_results:
-        # Constitution filtering placeholder - Neo4j lacks CONTRAINDICATED_FOR for constitutions
+        # Constitution filtering placeholder
+        # Neo4j lacks CONTRAINDICATED_FOR for constitutions
         constitution_safe = True
         drugs.append(
             DrugSummary(
@@ -75,11 +86,19 @@ def search_drugs_by_symptom(
                 constitution_safe=constitution_safe,
             )
         )
+        citations.append(
+            SourceCitation(
+                source_type="graph",
+                source_name="知识图谱",
+                entry_name=item["drug_name"],
+                neo4j_id=item["neo4j_id"],
+            )
+        )
 
     logger.info(
         "Symptom search completed", extra={"symptom": symptom, "count": len(drugs)}
     )
-    return DrugsListResponse(symptom=symptom, drugs=drugs)
+    return DrugsListResponse(symptom=symptom, drugs=drugs, citations=citations)
 
 
 @tool
@@ -99,6 +118,7 @@ def check_drug_conflicts(drug_names: list[str]) -> ConflictCheckResponse:
     conflicts_raw = graph_service.detect_conflicts_in_text(text)
 
     conflicts = []
+    citations = []
     for c in conflicts_raw:
         # Map conflict type to severity (based on existing Neo4j data)
         severity: Literal["CRITICAL", "WARNING", "INFO"] = "CRITICAL"
@@ -112,6 +132,13 @@ def check_drug_conflicts(drug_names: list[str]) -> ConflictCheckResponse:
                 drugs=c["drugs"],
                 severity=severity,
                 reason=c.get("reason", ""),
+            )
+        )
+        citations.append(
+            SourceCitation(
+                source_type="graph",
+                source_name="知识图谱",
+                entry_name=f"{c['drugs'][0]} - {c['drugs'][1]}",
             )
         )
 
@@ -129,4 +156,5 @@ def check_drug_conflicts(drug_names: list[str]) -> ConflictCheckResponse:
         has_conflicts=has_conflicts,
         conflicts=conflicts,
         checked_drugs=drug_names,
+        citations=citations,
     )

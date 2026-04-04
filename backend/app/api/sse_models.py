@@ -62,6 +62,16 @@ class DoneEvent(BaseModel):
     )
 
 
+class SourcesEvent(BaseModel):
+    """sources SSE 事件的负载（来源引用）。
+
+    在 done 事件之前发送，汇总本次 Agent 运行中所有工具返回的来源引用。
+    Decision: D-07/D-08/D-09 (STAB-01)
+    """
+
+    citations: list[dict] = Field(description="来源引用列表")
+
+
 class ErrorEvent(BaseModel):
     """error SSE 事件的负载（终止事件）。"""
 

@@ -17,12 +17,22 @@ export interface ConflictWarning {
   reasons: string[]
 }
 
+export interface SourceCitation {
+  source_type: 'graph' | 'vector' | 'database'
+  source_name: string
+  entry_name: string
+  neo4j_id?: number | null
+  collection_name?: string | null
+  relevance_score?: number | null
+}
+
 export interface Message {
   role: 'user' | 'ai'
   content: string
   statuses?: string[]
   toolCalls?: ToolCall[]
   conflictWarnings?: ConflictWarning[]
+  sourceCitations?: SourceCitation[]
 }
 
 export interface Session {
@@ -40,6 +50,7 @@ export const useChatStore = defineStore('chat', () => {
   // SSE state (cleared on each new message per D-05)
   const activeToolCalls = ref<ToolCall[]>([])
   const activeConflictWarnings = ref<ConflictWarning[]>([])
+  const activeCitations = ref<SourceCitation[]>([])
   const isStreaming = ref(false)
 
   // Getters
@@ -55,6 +66,7 @@ export const useChatStore = defineStore('chat', () => {
   function clearSSEState() {
     activeToolCalls.value = []
     activeConflictWarnings.value = []
+    activeCitations.value = []
     isStreaming.value = false
   }
 
@@ -108,6 +120,10 @@ export const useChatStore = defineStore('chat', () => {
     messages.value[sessionId].push(message)
   }
 
+  function setCitations(citations: SourceCitation[]) {
+    activeCitations.value = citations
+  }
+
   function $reset() {
     sessions.value = []
     currentSessionId.value = ''
@@ -158,6 +174,7 @@ export const useChatStore = defineStore('chat', () => {
     messages,
     activeToolCalls,
     activeConflictWarnings,
+    activeCitations,
     isStreaming,
     currentMessages,
     currentSession,
@@ -167,6 +184,7 @@ export const useChatStore = defineStore('chat', () => {
     switchSession,
     createSession,
     addMessage,
+    setCitations,
     renameSession,
     deleteSession,
     $reset

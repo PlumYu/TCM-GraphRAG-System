@@ -5,7 +5,7 @@ import logging
 from langchain_core.tools import tool
 
 from app.tools.registry import get_service
-from app.tools.responses import HybridSearchResponse
+from app.tools.responses import HybridSearchResponse, SourceCitation
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +33,24 @@ async def retrieve_hybrid(
         query=query,
         collection_name=collection_name,
     )
+
+    # Build citations from hybrid search results (D-07/D-08/D-09)
+    citations = [
+        SourceCitation(
+            source_type=result.source if result.source != "both" else "vector",
+            source_name=(
+                "向量库" if result.source in ("vector", "both") else "知识图谱"
+            ),
+            entry_name=result.name,
+            neo4j_id=result.neo4j_id if result.neo4j_id != -1 else None,
+            collection_name=(
+                collection_name if result.source in ("vector", "both") else None
+            ),
+            relevance_score=result.rrf_score,
+        )
+        for result in response.results
+    ]
+    response.citations = citations
 
     logger.info(
         "混合检索完成",

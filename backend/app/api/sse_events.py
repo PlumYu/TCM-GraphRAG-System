@@ -41,6 +41,7 @@ class SSEEventType(str, Enum):
     TOOL_RESULT = "tool_result"
     CONTENT = "content"
     CONFLICT_WARNING = "conflict_warning"
+    SOURCES = "sources"  # Source citations for traceability (STAB-01)
     DONE = "done"
     ERROR = "error"
 

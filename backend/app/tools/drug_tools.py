@@ -60,30 +60,36 @@ def search_drugs_by_symptom(
     symptom: str,
     user_constitutions: list[str] | None = None,
 ) -> DrugsListResponse:
-    """Search for TCM drugs that treat a symptom, optionally filtered by constitution compatibility.
+    """Search for TCM drugs that treat a symptom, filtered by constitution.
 
     Args:
         symptom: The symptom to search (e.g., "脾虚", "气虚")
-        user_constitutions: Optional list of user's TCM constitution types (e.g., ["气虚质", "阳虚质"])
+        user_constitutions: Optional user TCM constitution types
+            (e.g., ["气虚质", "阳虚质"])
 
     Returns:
         DrugsListResponse with list of recommended drugs.
-        Constitution filtering currently placeholder (CONTRAINDICATED_FOR relationships not yet in Neo4j).
+        Constitution filtering via CONTRAINDICATED_FOR (D-11).
     """
     graph_service = get_service("graph_service")
     drug_results = graph_service.find_drugs_by_symptom(symptom)
 
+    # D-11: Real constitution filtering via CONTRAINDICATED_FOR
+    contraindicated: set[str] = set()
+    if user_constitutions:
+        for constitution in user_constitutions:
+            contraindicated |= graph_service.get_contraindicated_drugs_for_constitution(
+                constitution
+            )
+
     drugs = []
     citations = []
     for item in drug_results:
-        # Constitution filtering placeholder
-        # Neo4j lacks CONTRAINDICATED_FOR for constitutions
-        constitution_safe = True
         drugs.append(
             DrugSummary(
                 neo4j_id=item["neo4j_id"],
                 name=item["drug_name"],
-                constitution_safe=constitution_safe,
+                constitution_safe=(item["drug_name"] not in contraindicated),
             )
         )
         citations.append(
@@ -96,7 +102,12 @@ def search_drugs_by_symptom(
         )
 
     logger.info(
-        "Symptom search completed", extra={"symptom": symptom, "count": len(drugs)}
+        "Symptom search completed",
+        extra={
+            "symptom": symptom,
+            "count": len(drugs),
+            "contraindicated_count": len(contraindicated),
+        },
     )
     return DrugsListResponse(symptom=symptom, drugs=drugs, citations=citations)
 

@@ -19,7 +19,7 @@ class TCMGraphService:
         """关闭连接"""
         self.driver.close()
 
-    def find_drugs_by_symptom(self, symptom_name: str) -> list:
+    def find_drugs_by_symptom(self, symptom_name: str) -> list[dict[str, str | int]]:
         """
         绝招一：对症下药
         顺着 [:TREATS] (主治) 的连线，找出能治这个病的所有药
@@ -27,14 +27,19 @@ class TCMGraphService:
         query = """
         MATCH (d:Drug)-[:TREATS]->(s:Symptom)
         WHERE s.name CONTAINS $symptom
-        RETURN DISTINCT d.name AS drug_name
+        RETURN DISTINCT d.name AS drug_name, id(d) AS neo4j_id
         LIMIT 10
         """
         try:
             with self.driver.session() as session:
                 result = session.run(query, symptom=symptom_name)
-                # 把查到的药名组装成一个列表
-                return [record["drug_name"] for record in result]
+                return [
+                    {
+                        "drug_name": record["drug_name"],
+                        "neo4j_id": record["neo4j_id"],
+                    }
+                    for record in result
+                ]
         except Exception as e:
             logger.error(
                 "图谱查询出错", extra={"error": str(e), "symptom": symptom_name}
@@ -51,8 +56,9 @@ class TCMGraphService:
         WHERE d.name CONTAINS $drug_name
         OPTIONAL MATCH (d)-[:CONTAINS]->(i:Ingredient)
         OPTIONAL MATCH (d)-[:TREATS]->(s:Symptom)
-        RETURN d.name AS drug, 
-               collect(DISTINCT i.name) AS ingredients, 
+        RETURN d.name AS drug,
+               id(d) AS neo4j_id,
+               collect(DISTINCT i.name) AS ingredients,
                collect(DISTINCT s.name) AS symptoms
         LIMIT 1
         """
@@ -62,6 +68,7 @@ class TCMGraphService:
                 if result and result["drug"]:
                     return {
                         "drug": result["drug"],
+                        "neo4j_id": result["neo4j_id"],
                         "ingredients": result["ingredients"],
                         "symptoms": result["symptoms"],
                     }

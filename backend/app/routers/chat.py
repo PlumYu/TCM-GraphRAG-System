@@ -186,11 +186,12 @@ async def chat_with_tcm(
     found_any_data = False
 
     for word in keywords:
-        drugs = tcm_graph.find_drugs_by_symptom(word)
-        if drugs:
+        drug_results = tcm_graph.find_drugs_by_symptom(word)
+        if drug_results:
             found_any_data = True
+            drug_names = [item["drug_name"] for item in drug_results]
             graph_context += (
-                f"- 知识图谱显示，能治疗【{word}】的药物有：{', '.join(drugs)}。\n"
+                f"- 知识图谱显示，能治疗【{word}】的药物有：{', '.join(drug_names)}。\n"
             )
 
         details = tcm_graph.get_drug_details(word)

@@ -36,10 +36,9 @@ def search_drug_by_name(drug_name: str) -> DrugDetailResponse:
             neo4j_id=-1, name=drug_name, ingredients=[], symptoms=[]
         )
 
-    # Note: get_drug_details does not return neo4j_id yet
-    # We use hash-based ID for traceability (matching Phase 2 pattern)
+    # Use real neo4j_id from graph_service
     return DrugDetailResponse(
-        neo4j_id=-1,  # Placeholder until Neo4j query updated to return node ID
+        neo4j_id=result["neo4j_id"],
         name=result["drug"],
         ingredients=result["ingredients"],
         symptoms=result["symptoms"],
@@ -61,16 +60,16 @@ def search_drugs_by_symptom(
         DrugsListResponse with list of recommended drugs.
         Constitution filtering currently placeholder (CONTRAINDICATED_FOR relationships not yet in Neo4j).
     """
-    drug_names = tcm_graph.find_drugs_by_symptom(symptom)
+    drug_results = tcm_graph.find_drugs_by_symptom(symptom)
 
     drugs = []
-    for name in drug_names:
+    for item in drug_results:
         # Constitution filtering placeholder - Neo4j lacks CONTRAINDICATED_FOR for constitutions
         constitution_safe = True
         drugs.append(
             DrugSummary(
-                neo4j_id=-1,  # Placeholder
-                name=name,
+                neo4j_id=item["neo4j_id"],
+                name=item["drug_name"],
                 constitution_safe=constitution_safe,
             )
         )

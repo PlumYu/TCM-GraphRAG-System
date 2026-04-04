@@ -1,5 +1,7 @@
 """Hybrid retrieval service combining vector and graph search via RRF fusion."""
 
+from __future__ import annotations
+
 import logging
 from typing import TYPE_CHECKING
 
@@ -7,6 +9,7 @@ from app.services.rrf import reciprocal_rank_fusion
 from app.tools.responses import HybridSearchResponse, HybridSearchResult
 
 if TYPE_CHECKING:
+    from app.services.cache_service import CacheService
     from app.services.graph_service import TCMGraphService
     from app.services.vector_service import VectorService
 
@@ -18,12 +21,14 @@ class HybridRetrievalService:
 
     def __init__(
         self,
-        vector_service: "VectorService",
-        graph_service: "TCMGraphService",
+        vector_service: VectorService,
+        graph_service: TCMGraphService,
+        cache_service: CacheService | None = None,
     ) -> None:
         # D-01: Constructor injection, no module-level singleton
         self.vector_service = vector_service
         self.graph_service = graph_service
+        self.cache_service = cache_service
 
     async def hybrid_retrieve(
         self,
@@ -43,6 +48,22 @@ class HybridRetrievalService:
         Returns:
             HybridSearchResponse with RRF-ranked merged results.
         """
+        # Cache check (D-04: exact match only)
+        if self.cache_service is not None:
+            try:
+                cached = await self.cache_service.get(query, collection_name)
+                if cached is not None:
+                    logger.info(
+                        "Cache hit",
+                        extra={"query": query, "collection": collection_name},
+                    )
+                    return HybridSearchResponse(**cached)
+            except Exception as e:
+                logger.warning(
+                    "Cache read failed, proceeding without cache",
+                    extra={"error": str(e)},
+                )
+
         # Step 1: Vector search
         vector_results = self.vector_service.search(
             collection_name=collection_name,
@@ -103,10 +124,24 @@ class HybridRetrievalService:
             },
         )
 
-        return HybridSearchResponse(
+        response = HybridSearchResponse(
             query=query,
             results=results,
             vector_count=len(vector_results),
             graph_count=len(graph_results),
             merged_count=len(results),
         )
+
+        # Cache write (D-05: cache retrieval results only)
+        if self.cache_service is not None:
+            try:
+                await self.cache_service.set(
+                    query, collection_name, response.model_dump()
+                )
+            except Exception as e:
+                logger.warning(
+                    "Cache write failed",
+                    extra={"error": str(e)},
+                )
+
+        return response

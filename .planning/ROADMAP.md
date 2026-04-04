@@ -46,7 +46,14 @@ Plans:
   3. A RAG evaluation pipeline can run against a golden-set dataset and report faithfulness, context precision, and answer relevancy scores
   4. When the agent recommends a treatment, users can see the reasoning path (symptom -> pattern/syndrome -> treatment principle -> herb) rendered from the knowledge graph
   5. Given a symptom combination and user constitution, the system can suggest matching classical formulas from an expanded formula knowledge graph
-**Plans**: TBD
+**Plans:** 5 plans
+
+Plans:
+- [ ] 02-01-PLAN.md -- Cross-encoder reranker service and hybrid retrieval integration
+- [ ] 02-02-PLAN.md -- Knowledge graph expansion (syndrome, treatment, formula, constitution data + graph_service methods)
+- [ ] 02-03-PLAN.md -- Retrieval observability (latency timing, token tracking, SSE metrics)
+- [ ] 02-04-PLAN.md -- Reasoning path and formula recommendation tools + constitution filtering
+- [ ] 02-05-PLAN.md -- RAG evaluation pipeline with Ragas and golden-set dataset
 
 ### Phase 3: Knowledge Management Pipeline
 **Goal**: Users can upload documents and manage knowledge entries, with all processing handled asynchronously and all changes reflected across the three-database architecture
@@ -81,7 +88,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Stability & Architecture Hardening | 1/5 | Executing | - |
-| 2. Retrieval Quality & Observability | 0/TBD | Not started | - |
+| 1. Stability & Architecture Hardening | 5/5 | Executing | - |
+| 2. Retrieval Quality & Observability | 0/5 | Planned | - |
 | 3. Knowledge Management Pipeline | 0/TBD | Not started | - |
 | 4. Multi-Model LLM & Multimodal | 0/TBD | Not started | - |

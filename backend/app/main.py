@@ -37,11 +37,41 @@ async def lifespan(app: FastAPI):
         },
     )
 
+    # D-01: Service initialization (lifespan-managed DI)
+    from app.services.graph_service import TCMGraphService
+    from app.services.hybrid_retrieval import HybridRetrievalService
+    from app.services.llm import LLMService
+    from app.services.memory_service import MemoryService
+    from app.services.vector_service import VectorService
+    from app.tools import register_services
+
+    app.state.vector_service = VectorService()
+    app.state.graph_service = TCMGraphService()
+    app.state.llm_service = LLMService()
+    app.state.hybrid_retrieval = HybridRetrievalService(
+        vector_service=app.state.vector_service,
+        graph_service=app.state.graph_service,
+    )
+    app.state.memory_service = MemoryService()
+    logger.info("服务初始化完成", extra={"phase": "services_ready"})
+
+    # Register services for agent tools (Pitfall 2 workaround)
+    register_services(
+        {
+            "graph_service": app.state.graph_service,
+            "vector_service": app.state.vector_service,
+            "llm_service": app.state.llm_service,
+            "hybrid_retrieval": app.state.hybrid_retrieval,
+            "memory_service": app.state.memory_service,
+        }
+    )
+
     yield  # 服务器运行中
 
     # Cleanup: close connections
+    app.state.graph_service.close()
     await Tortoise.close_connections()
-    logger.info("数据库连接关闭", extra={"phase": "lifespan_end"})
+    logger.info("连接关闭", extra={"phase": "lifespan_end"})
 
 
 # Create App instance

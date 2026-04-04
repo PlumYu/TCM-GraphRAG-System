@@ -1,12 +1,17 @@
-"""FastAPI 依赖注入：认证和授权。"""
+"""FastAPI 依赖注入：认证、授权和服务访问。"""
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
 
 from app.core.config import settings
 from app.core.security import ALGORITHM
 from app.models.user import User
+from app.services.graph_service import TCMGraphService
+from app.services.hybrid_retrieval import HybridRetrievalService
+from app.services.llm import LLMService
+from app.services.memory_service import MemoryService
+from app.services.vector_service import VectorService
 
 security = HTTPBearer()
 
@@ -37,3 +42,29 @@ async def get_current_user(
         raise credentials_exception
 
     return user
+
+
+# D-01: Service DI helpers for routers via Depends()
+def get_graph_service(request: Request) -> TCMGraphService:
+    """Get TCMGraphService from app state."""
+    return request.app.state.graph_service
+
+
+def get_vector_service(request: Request) -> VectorService:
+    """Get VectorService from app state."""
+    return request.app.state.vector_service
+
+
+def get_hybrid_retrieval(request: Request) -> HybridRetrievalService:
+    """Get HybridRetrievalService from app state."""
+    return request.app.state.hybrid_retrieval
+
+
+def get_llm_service(request: Request) -> LLMService:
+    """Get LLMService from app state."""
+    return request.app.state.llm_service
+
+
+def get_memory_service(request: Request) -> MemoryService:
+    """Get MemoryService from app state."""
+    return request.app.state.memory_service

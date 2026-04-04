@@ -320,7 +320,3 @@ class MemoryService:
             except Exception as e:
                 logger.error("按 ID 获取记忆失败", extra={"error": str(e)})
             return None
-
-
-# 单例导出
-memory_service = MemoryService.get_instance()

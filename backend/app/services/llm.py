@@ -106,7 +106,3 @@ class LLMService:
         """
         async for chunk in self._llm.astream(messages):
             yield chunk.content
-
-
-# 全局单例实例
-llm_service = LLMService()

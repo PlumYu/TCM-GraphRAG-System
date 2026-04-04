@@ -1,11 +1,14 @@
 """Hybrid retrieval service combining vector and graph search via RRF fusion."""
 
 import logging
+from typing import TYPE_CHECKING
 
-from app.services.graph_service import tcm_graph
 from app.services.rrf import reciprocal_rank_fusion
-from app.services.vector_service import VectorService
 from app.tools.responses import HybridSearchResponse, HybridSearchResult
+
+if TYPE_CHECKING:
+    from app.services.graph_service import TCMGraphService
+    from app.services.vector_service import VectorService
 
 logger = logging.getLogger(__name__)
 
@@ -13,9 +16,14 @@ logger = logging.getLogger(__name__)
 class HybridRetrievalService:
     """Service for hybrid vector+graph retrieval."""
 
-    def __init__(self) -> None:
-        self.vector_service = VectorService()
-        # tcm_graph is singleton, use directly
+    def __init__(
+        self,
+        vector_service: "VectorService",
+        graph_service: "TCMGraphService",
+    ) -> None:
+        # D-01: Constructor injection, no module-level singleton
+        self.vector_service = vector_service
+        self.graph_service = graph_service
 
     async def hybrid_retrieve(
         self,
@@ -48,7 +56,7 @@ class HybridRetrievalService:
 
         # Step 2: Graph search (symptom-based drug lookup)
         # Note: Graph search is text-based, not semantic
-        graph_results_raw = tcm_graph.find_drugs_by_symptom(query)
+        graph_results_raw = self.graph_service.find_drugs_by_symptom(query)
         # Convert to result format with real neo4j_id from Cypher query
         graph_results = [
             {
@@ -102,7 +110,3 @@ class HybridRetrievalService:
             graph_count=len(graph_results),
             merged_count=len(results),
         )
-
-
-# Singleton instance
-hybrid_retrieval = HybridRetrievalService()

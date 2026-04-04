@@ -171,7 +171,3 @@ class TCMGraphService:
         except Exception as e:
             logger.error("风控雷达异常", extra={"error": str(e)})
             return []
-
-
-# 实例化一个单例，方便后面在 FastAPI 里直接调用
-tcm_graph = TCMGraphService()

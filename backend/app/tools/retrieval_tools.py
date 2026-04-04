@@ -4,7 +4,7 @@ import logging
 
 from langchain_core.tools import tool
 
-from app.services.hybrid_retrieval import hybrid_retrieval
+from app.tools.registry import get_service
 from app.tools.responses import HybridSearchResponse
 
 logger = logging.getLogger(__name__)
@@ -28,6 +28,7 @@ async def retrieve_hybrid(
         HybridSearchResponse 包含 RRF 排序后的结果及每条结果的来源标注。
         遵循 D-03 规范，无匹配时返回空结果列表（不返回 None）。
     """
+    hybrid_retrieval = get_service("hybrid_retrieval")
     response = await hybrid_retrieval.hybrid_retrieve(
         query=query,
         collection_name=collection_name,

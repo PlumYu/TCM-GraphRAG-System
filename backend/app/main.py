@@ -43,7 +43,7 @@ async def lifespan(app: FastAPI):
     from app.services.llm import LLMService
     from app.services.memory_service import MemoryService
     from app.services.vector_service import VectorService
-    from app.tools import register_services
+    from app.tools.registry import register_services
 
     app.state.vector_service = VectorService()
     app.state.graph_service = TCMGraphService()

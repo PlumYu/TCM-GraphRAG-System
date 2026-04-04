@@ -1,18 +1,20 @@
 """检索工具测试 (TOOL-05)。"""
 
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from app.tools.registry import register_services
 from app.tools.responses import HybridSearchResponse, HybridSearchResult
 from app.tools.retrieval_tools import retrieve_hybrid
 
 
 @pytest.fixture
 def mock_hybrid_service():
-    """用于隔离测试的模拟 HybridRetrievalService。"""
-    with patch("app.tools.retrieval_tools.hybrid_retrieval") as mock:
-        yield mock
+    """用于隔离测试的模拟 HybridRetrievalService via service registry。"""
+    mock = MagicMock()
+    register_services({"hybrid_retrieval": mock})
+    return mock
 
 
 @pytest.mark.unit

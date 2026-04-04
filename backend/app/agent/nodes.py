@@ -4,27 +4,13 @@ from typing import List
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
 
-from app.services.graph_service import tcm_graph
-from app.services.llm import llm_service
-
-from .state import AgentState, GraphState
+from .state import AgentState
 
 logger = logging.getLogger(__name__)
 
-# ==========================================
-# 1. 数据库配置与初始化
-# ==========================================
-# Neo4j 连接复用 graph_service 单例的 driver，避免重复创建
-driver = tcm_graph.driver
-
-# ==========================================
-# 2. 大模型配置 — 统一走 LLMService
-# ==========================================
-llm = llm_service.get_llm()
-
 
 # ------------------------------------------
-# [新增] 节点 A：分诊大夫 (Triage) 所需的结构与绑定
+# [新增] 节点 A：分诊大夫 (Triage) 所需的结构
 # ------------------------------------------
 class TriageDecision(BaseModel):
     """定义分诊大夫输出的数据结构：是否需要追问，以及是否属于闲聊"""
@@ -40,12 +26,8 @@ class TriageDecision(BaseModel):
     )
 
 
-# 让 LLM 强制按照 TriageDecision 的格式输出 JSON
-triage_llm = llm.with_structured_output(TriageDecision)
-
-
 # ------------------------------------------
-# [原有] 节点 B：实体提取 (药师) 所需的结构与绑定
+# [原有] 节点 B：实体提取 (药师) 所需的结构
 # ------------------------------------------
 class TCMEntities(BaseModel):
     """定义实体提取输出的数据结构：提取到的中医实体列表"""
@@ -53,10 +35,6 @@ class TCMEntities(BaseModel):
     entities: List[str] = Field(
         description="提取出的中医实体列表，包括：中药材、病症、穴位、方剂、中医理论名词等。如果没有找到，返回空列表。"
     )
-
-
-# 让 LLM 强制按照 TCMEntities 的格式输出 JSON
-structured_llm = llm.with_structured_output(TCMEntities)
 
 
 # ==========================================
@@ -67,26 +45,21 @@ structured_llm = llm.with_structured_output(TCMEntities)
 # ------------------------------------------
 # [新增节点] 1. 分诊大夫：负责评估问题质量
 # ------------------------------------------
-async def triage_node(state: GraphState | AgentState) -> dict:
+async def triage_node(state: AgentState) -> dict:
     """
     负责意图识别：将流量分发给 [闲聊] 或 [问药]。
-    支持 GraphState 和 AgentState 两种状态类型。
     """
-    # 从两种状态类型中提取问题
-    if "messages" in state and state.get("messages"):
-        # AgentState: 从最后一条用户消息或 state 中获取问题
-        question = state.get("question", "")
-        if not question:
-            # 尝试从消息列表中提取
-            from langchain_core.messages import HumanMessage
+    from app.tools import get_service
 
-            for msg in reversed(state["messages"]):
-                if isinstance(msg, HumanMessage):
-                    question = msg.content
-                    break
-    else:
-        # GraphState: question 是直接字段
-        question = state.get("question", "")
+    # 从状态中提取问题
+    question = state.get("question", "")
+    if not question and "messages" in state and state.get("messages"):
+        from langchain_core.messages import HumanMessage
+
+        for msg in reversed(state["messages"]):
+            if isinstance(msg, HumanMessage):
+                question = msg.content
+                break
 
     if not question:
         # 无问题时默认为非闲聊
@@ -94,24 +67,28 @@ async def triage_node(state: GraphState | AgentState) -> dict:
 
     logger.info("分诊大夫识别意图", extra={"node": "triage", "question": question})
 
+    # D-01: Lazy service access via registry
+    llm = get_service("llm_service").get_llm()
+    triage_llm = llm.with_structured_output(TriageDecision)
+
     prompt = ChatPromptTemplate.from_messages(
         [
             (
                 "system",
                 """你是一个中医诊室的分诊助手。你需要判断用户的意图：
-        
+
         1. 【闲聊意图 (is_chat=True)】：
            - 用户在打招呼（你好、在吗）。
            - 用户在分享心情、吐槽工作、聊天气。
            - 用户在开玩笑或进行非医疗目的的对话。
-        
+
         2. 【医疗意图 (is_chat=False)】：
            - 用户描述症状（头晕、胃痛）。
            - 用户询问某种中成药或药材。
            - 用户咨询体质调理。
-           
+
         3. 【拦截规则】：
-           - 只有在判定为医疗意图，且描述极度模糊（如只发一个词“疼”）时，才设置 needs_clarification=True。
+           - 只有在判定为医疗意图，且描述极度模糊（如只发一个词"疼"）时，才设置 needs_clarification=True。
            - 闲聊意图下，needs_clarification 永远为 False。
         """,
             ),
@@ -134,97 +111,6 @@ async def triage_node(state: GraphState | AgentState) -> dict:
     }
 
 
-# ------------------------------------------
-# [原有节点] 2. 实体提取：负责从问题中抠出关键词
-# ------------------------------------------
-async def extract_entities(state: GraphState) -> dict:
-    """
-    拿着用户清晰的提问，去提取出里面的专有名词（药名、病名），准备去查数据库。
-    """
-    question = state["question"]
-    logger.info("提取实体", extra={"node": "extract", "question": question})
-
-    # 构建实体提取专家的提示词
-    prompt = ChatPromptTemplate.from_messages(
-        [
-            (
-                "system",
-                "你是一个专业的中医知识图谱信息抽取专家。你的任务是从用户的提问中，精准提取出所有的核心中医实体，以便后续去图数据库中检索。只提取名词实体，不要提取动词或无关词汇。",
-            ),
-            ("user", "{question}"),
-        ]
-    )
-
-    # 将 prompt 和 结构化输出的 LLM 串联
-    chain = prompt | structured_llm
-    # 执行推理，返回提取到的实体列表
-    result = await chain.ainvoke({"question": question})
-
-    # 更新状态：把实体列表塞进 state 的 'entities' 字段
-    return {"entities": result.entities}
-
-
-# ------------------------------------------
-# [原有节点] 3. 图谱检索：拿着实体去 Neo4j 捞数据
-# ------------------------------------------
-async def retrieve_from_neo4j(state: GraphState) -> dict:
-    """
-    拿着提取出的中医实体，生成 Cypher 语句去 Neo4j 数据库里查询它们的关联节点和关系。
-    """
-    import asyncio
-
-    # 从上一个节点的状态中获取实体列表，如果没有则默认空列表
-    entities = state.get("entities", [])
-    logger.info("图谱检索", extra={"node": "retrieve", "entities": entities})
-
-    # 防御机制：如果啥也没提取出来，直接返回提示，不再去查库
-    if not entities:
-        return {"graph_context": "未提取到有效实体，无法检索图谱。"}
-
-    query = """
-    UNWIND $entities AS entity
-    MATCH (n)
-    WHERE n.name CONTAINS entity
-    MATCH (n)-[r]-(m)
-    RETURN labels(n)[0] AS n_label, n.name AS n_name,
-           type(r) AS rel_type,
-           labels(m)[0] AS m_label, m.name AS m_name
-    LIMIT 50
-    """
-
-    def _run_query() -> list[str]:
-        context_list: list[str] = []
-        with driver.session() as session:
-            results = session.run(query, entities=entities)
-            for record in results:
-                label_map = {
-                    "Drug": "药品",
-                    "Ingredient": "成分",
-                    "Symptom": "主治/症状",
-                }
-                rel_map = {
-                    "CONTAINS": "包含成分",
-                    "TREATS": "可以治疗",
-                    "CONFLICTS_WITH": "配伍禁忌",
-                }
-                n_cn = label_map.get(record["n_label"], record["n_label"])
-                m_cn = label_map.get(record["m_label"], record["m_label"])
-                rel_cn = rel_map.get(record["rel_type"], record["rel_type"])
-                fact = f"{n_cn}【{record['n_name']}】 {rel_cn} {m_cn}【{record['m_name']}】"
-                context_list.append(fact)
-        return context_list
-
-    context_list = await asyncio.to_thread(_run_query)
-    unique_context = list(set(context_list))
-
-    if unique_context:
-        graph_context = "；\n".join(unique_context)
-    else:
-        graph_context = "图谱中未检索到相关关联信息。"
-
-    return {"graph_context": graph_context}
-
-
 # ==========================================
 # 4. ReAct Agent 节点 (AGNT-01, AGNT-04)
 # ==========================================
@@ -234,10 +120,10 @@ async def agent_node(state: AgentState) -> dict:
     """
     ReAct Agent 节点：LLM 决定调用哪些工具（AGNT-01）。
     """
-    from app.services.llm import llm_service
-    from app.tools import ALL_TOOLS
+    from app.tools import ALL_TOOLS, get_service
 
-    llm = llm_service.get_llm()
+    # D-01: Lazy service access via registry
+    llm = get_service("llm_service").get_llm()
     llm_with_tools = llm.bind_tools(ALL_TOOLS)
 
     response = await llm_with_tools.ainvoke(state["messages"])

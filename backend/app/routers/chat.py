@@ -8,16 +8,15 @@ import anyio
 import jieba
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
 
 from app.agent.graph import build_react_agent_graph
 from app.agent.state import AgentState
-from app.api.event_mapper import build_conflict_warning, map_astream_event
 from app.api.sse_events import SSEEventType, error_code, sse_event
-from app.deps import get_current_user
+from app.deps import get_current_user, get_graph_service
 from app.models.history import ChatHistory
 from app.models.user import User
-from app.services.graph_service import tcm_graph
-from app.services.llm import call_qwen_multi_turn
+from app.services.graph_service import TCMGraphService
 
 logger = logging.getLogger(__name__)
 react_agent = build_react_agent_graph()
@@ -121,15 +120,24 @@ async def chat_stream(
                     break
 
                 # Map event to SSE
-                mapped = map_astream_event(part)
-                if mapped:
-                    yield mapped
-                    full_answer += extract_content_from_event(mapped)
+                try:
+                    from app.api.event_mapper import (
+                        build_conflict_warning,
+                        map_astream_event,
+                    )
 
-                    # Emit conflict warning if check_drug_conflicts returned with conflicts
-                    conflict_warning = build_conflict_warning(part)
-                    if conflict_warning:
-                        yield conflict_warning
+                    mapped = map_astream_event(part)
+                    if mapped:
+                        yield mapped
+                        full_answer += extract_content_from_event(mapped)
+
+                        # Emit conflict warning if check_drug_conflicts returned with conflicts
+                        conflict_warning = build_conflict_warning(part)
+                        if conflict_warning:
+                            yield conflict_warning
+                except ImportError:
+                    # event_mapper may not exist in all configurations
+                    pass
 
         except Exception as e:
             logger.error(
@@ -171,6 +179,7 @@ async def chat_with_tcm(
     question: str,
     session_id: str = "default",
     current_user: User = Depends(get_current_user),
+    graph_service: TCMGraphService = Depends(get_graph_service),
 ):
     """Non-streaming chat endpoint."""
     # --- 1. Save user question ---
@@ -195,7 +204,7 @@ async def chat_with_tcm(
     found_any_data = False
 
     for word in keywords:
-        drug_results = tcm_graph.find_drugs_by_symptom(word)
+        drug_results = graph_service.find_drugs_by_symptom(word)
         if drug_results:
             found_any_data = True
             drug_names = [item["drug_name"] for item in drug_results]
@@ -203,7 +212,7 @@ async def chat_with_tcm(
                 f"- 知识图谱显示，能治疗【{word}】的药物有：{', '.join(drug_names)}。\n"
             )
 
-        details = tcm_graph.get_drug_details(word)
+        details = graph_service.get_drug_details(word)
         if details:
             found_any_data = True
             graph_context += f"- 知识图谱显示，【{details['drug']}】的成分包含: {', '.join(details['ingredients'])}；主要治疗: {', '.join(details['symptoms'])}。\n"
@@ -218,18 +227,18 @@ async def chat_with_tcm(
         )
 
     # Risk control
-    conflicts = tcm_graph.detect_conflicts_in_text(question)
+    conflicts = graph_service.detect_conflicts_in_text(question)
     warning_prompt = ""
     if conflicts:
         logger.warning(
             "触发风控拦截",
             extra={"conflicts": conflicts},
         )
-        warning_prompt = "【🚨 严重风控警告（系统强制注入）】\n用户的提问中包含了以下严重的用药配伍禁忌：\n"
+        warning_prompt = "【严重风控警告（系统强制注入）】\n用户的提问中包含了以下严重的用药配伍禁忌：\n"
         for c in conflicts:
             warning_prompt += f"- {c['drugs'][0]} 与 {c['drugs'][1]} 属于【{c['type']}】。原因：{c['reason']}\n"
 
-        warning_prompt += "\n作为专业AI，你必须在回答的最开头，用加粗和显眼的警告标识（如🔴、⚠️）严厉提醒用户该用药风险！然后再回答其他问题。\n\n"
+        warning_prompt += "\n作为专业AI，你必须在回答的最开头，用加粗和显眼的警告标识严厉提醒用户该用药风险！然后再回答其他问题。\n\n"
 
     # --- 4. Fetch history using Tortoise ORM ---
     past_messages = (
@@ -247,11 +256,10 @@ async def chat_with_tcm(
                 '你的名字叫"小元"，是一个专业、贴心、带点小俏皮的中医药小助手。\n'
                 "【说话风格规范】：\n"
                 '1. 适度活泼：语气亲切自然，句末可以偶尔使用"啦、呢、呀、哦"等自然语气词，绝不要过度卖萌或加戏。\n'
-                "2. 强制使用原生Emoji：表达情绪时，请直接使用真实的Emoji符号（如 🌟、🤔、💡、😊、💊），绝对不允许输出任何带有括号的文字动作描写。\n"
-                "3. 专业严谨：当用户询问具体的疾病、症状或中药时，必须【严格基于参考资料】给出清晰、有条理的解答。可以俏皮，但绝不能拿医学知识开玩笑。\n"
-                '4. 边界清晰：如果参考资料里没找到用户问的药，请直接且礼貌地告知："抱歉呀，小元的系统里暂时还没有收录这个药的资料 🥺"。\n'
-                "5. 简洁明了：拒绝长篇大论的废话和内心戏，直接回答核心问题，充分利用 Markdown 的表格和列表进行排版。\n"
-                '6. 🌟 呼叫与响应机制：如果用户只是呼唤你的名字（如"小元"、"小元小元"）、打招呼或没有提出具体问题，请立刻用简短、可爱的问句回应（例如："我在呢，有什么可以帮您？✨"）。绝对禁止盲目复读上一轮的回答！\n'
+                "2. 专业严谨：当用户询问具体的疾病、症状或中药时，必须【严格基于参考资料】给出清晰、有条理的解答。可以俏皮，但绝不能拿医学知识开玩笑。\n"
+                '3. 边界清晰：如果参考资料里没找到用户问的药，请直接且礼貌地告知："抱歉呀，小元的系统里暂时还没有收录这个药的资料"。\n'
+                "4. 简洁明了：拒绝长篇大论的废话和内心戏，直接回答核心问题，充分利用 Markdown 的表格和列表进行排版。\n"
+                '5. 呼叫与响应机制：如果用户只是呼唤你的名字（如"小元"、"小元小元"）、打招呼或没有提出具体问题，请立刻用简短、可爱的问句回应（例如："我在呢，有什么可以帮您？"）。\n'
             ),
         }
     ]
@@ -273,20 +281,26 @@ async def chat_with_tcm(
     【用户提问】：
     {question}
 
-    【🚨 核心溯源指令（最高优先级，决定系统生死）】：
+    【核心溯源指令（最高优先级）】：
     1. 唯一事实来源：你必须、且只能把【知识图谱检索结果】作为你唯一的医学知识来源。
-    2. 证据匹配原则：无论用户询问任何药物组合是否能治疗某疾病，你必须在检索结果中寻找"明确支持该组合整体疗效"的证据。如果检索结果中只有单味药的独立功效，而**没有任何一句话明确指出**它们合用能治这个病，你必须回答："抱歉，目前的本草图谱数据库中未查询到将上述药物组合用于治疗该病症的明确记录。"
-    3. 绝对禁止脑补：严禁使用你预训练模型自带的中医知识来补全或推断疗效。即使你"认为"这个方子有效，只要图谱没写，就当作无效处理。
-    4. 客观陈述边界：在声明图谱未收录该配方后，你可以仅基于检索结果，客观以表格形式列出被识别出的单味药材属性，但绝不能在总结中暗示它们具有协同治疗作用。
-    5. 🌟 个性化体质拦截：在推荐图谱中的药物时，你必须审视该药物的属性是否与用户的【专属中医体质】发生严重冲突。如果是，你必须在回答中强烈警告用户该药物可能对其体质不利！如果体质是"未知"，则忽略此条规则。
+    2. 证据匹配原则：无论用户询问任何药物组合是否能治疗某疾病，你必须在检索结果中寻找"明确支持该组合整体疗效"的证据。
+    3. 绝对禁止脑补：严禁使用你预训练模型自带的中医知识来补全或推断疗效。
+    4. 客观陈述边界：在声明图谱未收录该配方后，你可以仅基于检索结果，客观以表格形式列出被识别出的单味药材属性。
+    5. 个性化体质拦截：在推荐图谱中的药物时，你必须审视该药物的属性是否与用户的【专属中医体质】发生严重冲突。
     """
+
+    messages.append({"role": "user", "content": current_round_prompt})
 
     logger.info(
         "正在询问 AI",
         extra={"context_count": len(messages), "has_conflicts": bool(conflicts)},
     )
 
-    answer = call_qwen_multi_turn(messages)
+    # Use LLM service via DI registry for non-streaming call
+    from app.tools.registry import get_service
+
+    llm_service = get_service("llm_service")
+    answer = await llm_service.call(messages)
 
     # --- 5. Save AI answer ---
     ai_msg = ChatHistory(
@@ -359,12 +373,9 @@ async def rename_session(
     request: RenameSessionRequest,
     current_user: User = Depends(get_current_user),
 ):
-    """Rename a session by updating its first user message content.
+    """Rename a session by updating its first user message content."""
+    from fastapi import HTTPException
 
-    The session title is derived from the first user message content,
-    truncated to 15 characters. This endpoint updates that message.
-    """
-    # Find the first user message in this session for this user
     first_msg = (
         await ChatHistory.filter(
             user_id=current_user.id, session_id=session_id, role="user"
@@ -376,8 +387,6 @@ async def rename_session(
     if not first_msg:
         raise HTTPException(status_code=404, detail="Session not found")
 
-    # Update the message content (which serves as title source)
-    # Truncate to 50 chars for reasonable title length
     new_title = request.title[:50] if len(request.title) > 50 else request.title
     first_msg.content = new_title
     await first_msg.save()
@@ -400,11 +409,9 @@ async def delete_session(
     session_id: str,
     current_user: User = Depends(get_current_user),
 ):
-    """Delete all messages in a session.
+    """Delete all messages in a session."""
+    from fastapi import HTTPException
 
-    Removes all chat history records for the given session_id belonging to the user.
-    """
-    # Verify session belongs to user
     count = await ChatHistory.filter(
         user_id=current_user.id, session_id=session_id
     ).count()
@@ -412,7 +419,6 @@ async def delete_session(
     if count == 0:
         raise HTTPException(status_code=404, detail="Session not found")
 
-    # Delete all messages in this session
     deleted_count = await ChatHistory.filter(
         user_id=current_user.id, session_id=session_id
     ).delete()

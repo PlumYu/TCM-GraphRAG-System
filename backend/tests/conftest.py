@@ -1,16 +1,16 @@
 """后端测试共享 fixtures。"""
 
 import sys
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
-# Mock VectorService before any imports to avoid CUDA initialization
+import pytest
+
+# Mock heavy modules before any app imports to avoid CUDA/DB initialization
 mock_vector_service_module = MagicMock()
 sys.modules["app.services.vector_service"] = mock_vector_service_module
 
-from pytest_asyncio import fixture
-from tortoise import Tortoise
-
 from app.core.config import Settings
+from app.tools.registry import register_services
 
 # Import mock fixtures for service testing
 from tests.fixtures.mock_services import (  # noqa: F401
@@ -20,26 +20,34 @@ from tests.fixtures.mock_services import (  # noqa: F401
 )
 
 
-@fixture
-async def tortoise_session():
-    """为测试初始化 Tortoise ORM，使用内存或测试数据库。"""
-    # Use test database configuration
-    test_config = {
-        "connections": {"default": "mysql://root:root@127.0.0.1:3306/tcm_rag_test"},
-        "apps": {
-            "models": {
-                "models": ["app.models.user", "app.models.drug", "app.models.history"],
-                "default_connection": "default",
-            }
-        },
+@pytest.fixture(autouse=True)
+def mock_service_registry():
+    """Populate service registry with mocks for all tests (D-01 DI)."""
+    mock_graph = MagicMock()
+    mock_vector = MagicMock()
+    mock_llm = MagicMock()
+    mock_hybrid = AsyncMock()
+    mock_memory = MagicMock()
+
+    register_services(
+        {
+            "graph_service": mock_graph,
+            "vector_service": mock_vector,
+            "llm_service": mock_llm,
+            "hybrid_retrieval": mock_hybrid,
+            "memory_service": mock_memory,
+        }
+    )
+    yield {
+        "graph_service": mock_graph,
+        "vector_service": mock_vector,
+        "llm_service": mock_llm,
+        "hybrid_retrieval": mock_hybrid,
+        "memory_service": mock_memory,
     }
-    await Tortoise.init(config=test_config)
-    await Tortoise.generate_schemas(safe=True)
-    yield
-    await Tortoise.close_connections()
 
 
-@fixture
+@pytest.fixture
 def test_settings():
     """提供具有默认值的测试 Settings 实例。"""
     return Settings(

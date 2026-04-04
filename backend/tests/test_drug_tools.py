@@ -1,6 +1,6 @@
 """Tests for drug-related tools (TOOL-01, TOOL-02, TOOL-03)."""
 
-from unittest.mock import patch
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -9,6 +9,7 @@ from app.tools.drug_tools import (
     search_drug_by_name,
     search_drugs_by_symptom,
 )
+from app.tools.registry import register_services
 from app.tools.responses import (
     ConflictCheckResponse,
     DrugDetailResponse,
@@ -18,9 +19,10 @@ from app.tools.responses import (
 
 @pytest.fixture
 def mock_graph():
-    """Mock TCMGraphService for isolated testing."""
-    with patch("app.tools.drug_tools.tcm_graph") as mock:
-        yield mock
+    """Mock TCMGraphService via service registry for isolated testing."""
+    mock = MagicMock()
+    register_services({"graph_service": mock})
+    return mock
 
 
 @pytest.mark.unit

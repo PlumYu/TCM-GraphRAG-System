@@ -5,7 +5,7 @@ from typing import Literal
 
 from langchain_core.tools import tool
 
-from app.services.graph_service import tcm_graph
+from app.tools.registry import get_service
 from app.tools.responses import (
     ConflictCheckResponse,
     ConflictInfo,
@@ -28,7 +28,8 @@ def search_drug_by_name(drug_name: str) -> DrugDetailResponse:
         DrugDetailResponse with drug details, or empty model with neo4j_id=-1 if not found.
         Per D-03, never returns None.
     """
-    result = tcm_graph.get_drug_details(drug_name)
+    graph_service = get_service("graph_service")
+    result = graph_service.get_drug_details(drug_name)
     if not result:
         # D-03: Return empty model, not None
         logger.warning("Drug not found", extra={"drug_name": drug_name})
@@ -60,7 +61,8 @@ def search_drugs_by_symptom(
         DrugsListResponse with list of recommended drugs.
         Constitution filtering currently placeholder (CONTRAINDICATED_FOR relationships not yet in Neo4j).
     """
-    drug_results = tcm_graph.find_drugs_by_symptom(symptom)
+    graph_service = get_service("graph_service")
+    drug_results = graph_service.find_drugs_by_symptom(symptom)
 
     drugs = []
     for item in drug_results:
@@ -91,9 +93,10 @@ def check_drug_conflicts(drug_names: list[str]) -> ConflictCheckResponse:
         ConflictCheckResponse with has_conflicts flag and list of conflict pairs.
         Severity levels: CRITICAL (禁忌), WARNING (慎用), INFO (注意).
     """
+    graph_service = get_service("graph_service")
     # Join names for text-based conflict detection
     text = " ".join(drug_names)
-    conflicts_raw = tcm_graph.detect_conflicts_in_text(text)
+    conflicts_raw = graph_service.detect_conflicts_in_text(text)
 
     conflicts = []
     for c in conflicts_raw:

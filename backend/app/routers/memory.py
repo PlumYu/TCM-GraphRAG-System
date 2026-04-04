@@ -5,9 +5,9 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from app.deps import get_current_user
+from app.deps import get_current_user, get_memory_service
 from app.models.user import User
-from app.services.memory_service import memory_service
+from app.services.memory_service import MemoryService
 
 logger = logging.getLogger(__name__)
 
@@ -32,18 +32,21 @@ class MemoryListResponse(BaseModel):
 
 
 @router.get("", response_model=MemoryListResponse)
-async def get_memories(current_user: User = Depends(get_current_user)):
+async def get_memories(
+    current_user: User = Depends(get_current_user),
+    mem_service: MemoryService = Depends(get_memory_service),
+):
     """获取当前用户的所有记忆 (MEMO-05)。"""
-    memories = await memory_service.get_user_memories(str(current_user.id))
+    memories = await mem_service.get_user_memories(str(current_user.id))
 
     # 获取带 ID 的原始记忆用于历史记录
     raw_memories = []
     try:
-        if memory_service.memory:
+        if mem_service.memory:
             import asyncio
 
             raw_result = await asyncio.to_thread(
-                memory_service.memory.get_all, user_id=str(current_user.id)
+                mem_service.memory.get_all, user_id=str(current_user.id)
             )
             if isinstance(raw_result, dict):
                 raw_memories = raw_result.get("results", [])
@@ -75,10 +78,11 @@ async def get_memories(current_user: User = Depends(get_current_user)):
 async def delete_memory(
     memory_id: str,
     current_user: User = Depends(get_current_user),
+    mem_service: MemoryService = Depends(get_memory_service),
 ):
     """删除指定记忆 (MEMO-05)。"""
     # 验证记忆归属当前用户
-    memory = await memory_service.get_memory_by_id(memory_id)
+    memory = await mem_service.get_memory_by_id(memory_id)
     if not memory:
         raise HTTPException(status_code=404, detail="Memory not found")
 
@@ -87,7 +91,7 @@ async def delete_memory(
     if memory_user_id != str(current_user.id):
         raise HTTPException(status_code=403, detail="Not authorized")
 
-    success = await memory_service.delete_memory(memory_id)
+    success = await mem_service.delete_memory(memory_id)
 
     if not success:
         raise HTTPException(status_code=500, detail="Failed to delete memory")
@@ -111,9 +115,10 @@ class AddMemoryRequest(BaseModel):
 async def add_memory(
     request: AddMemoryRequest,
     current_user: User = Depends(get_current_user),
+    mem_service: MemoryService = Depends(get_memory_service),
 ):
     """手动添加一条记忆。"""
-    memory_id = await memory_service.add_memory(
+    memory_id = await mem_service.add_memory(
         user_id=str(current_user.id),
         content=request.content,
         category=request.category,

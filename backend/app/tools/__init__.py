@@ -21,7 +21,7 @@ from app.tools.registry import (  # noqa: F401
     get_service,
     register_services,
 )
-from app.tools.retrieval_tools import retrieve_hybrid
+from app.tools.retrieval_tools import find_formulas, get_reasoning_path, retrieve_hybrid
 from app.tools.user_tools import get_constitution_profile
 
 __all__ = [
@@ -33,6 +33,8 @@ __all__ = [
     "check_drug_conflicts",
     "get_constitution_profile",
     "retrieve_hybrid",
+    "get_reasoning_path",
+    "find_formulas",
 ]
 
 # create_react_agent() 的工具注册表
@@ -42,4 +44,6 @@ ALL_TOOLS = [
     check_drug_conflicts,
     get_constitution_profile,
     retrieve_hybrid,
+    get_reasoning_path,  # GRPH-01
+    find_formulas,  # GRPH-02
 ]

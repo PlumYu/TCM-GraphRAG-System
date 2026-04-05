@@ -12,7 +12,7 @@ from app.core.logging import setup_logging
 
 # 导入路由
 from app.routers import admin as admin_router_module
-from app.routers import auth, chat, documents, drugs, graph, memory, user
+from app.routers import auth, chat, documents, drugs, graph, memory, multimodal, user
 
 logger = logging.getLogger(__name__)
 
@@ -122,6 +122,15 @@ async def lifespan(app: FastAPI):
     app.state.memory_service = MemoryService()
     logger.info("服务初始化完成", extra={"phase": "services_ready"})
 
+    # VLM Service for image recognition (MULT-01, MULT-03)
+    from app.services.vlm_service import VLMService
+
+    app.state.vlm_service = VLMService()
+    if app.state.vlm_service.available:
+        logger.info("VLM service ready", extra={"model": settings.VLM_MODEL_NAME})
+    else:
+        logger.warning("VLM service unavailable (VLM_API_KEY not set)")
+
     # 初始化 DrugManagementService（KNOW-04）
     from app.services.drug_management_service import DrugManagementService
 
@@ -144,6 +153,7 @@ async def lifespan(app: FastAPI):
             "document_service": app.state.document_service,
             "drug_management_service": app.state.drug_management_service,
             "model_pool": app.state.model_pool,
+            "vlm_service": app.state.vlm_service,
         }
     )
 
@@ -192,6 +202,7 @@ app.include_router(user.router, prefix="/api", tags=["用户管理"])
 app.include_router(memory.router, prefix="/api", tags=["记忆管理"])
 app.include_router(documents.router, prefix="/api/documents", tags=["文档管理"])
 app.include_router(admin_router_module.router, prefix="/api/admin", tags=["管理后台"])
+app.include_router(multimodal.router, prefix="/api/multimodal", tags=["多模态"])
 
 # 调试模式入口
 if __name__ == "__main__":

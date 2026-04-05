@@ -42,6 +42,9 @@ class SSEEventType(str, Enum):
     CONTENT = "content"
     CONFLICT_WARNING = "conflict_warning"
     SOURCES = "sources"  # Source citations for traceability (STAB-01)
+    IMAGE_PROCESSING = "image_processing"  # Image uploaded, VLM processing started
+    IMAGE_RESULT = "image_result"  # Herb identification complete (MULT-01)
+    TONGUE_RESULT = "tongue_result"  # Tongue diagnosis complete (MULT-03)
     DONE = "done"
     ERROR = "error"
 

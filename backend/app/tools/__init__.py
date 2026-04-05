@@ -16,6 +16,7 @@ from app.tools.drug_tools import (
     search_drug_by_name,
     search_drugs_by_symptom,
 )
+from app.tools.image_tools import analyze_tongue_image, identify_herb_image
 from app.tools.registry import (  # noqa: F401
     _service_registry,
     get_service,
@@ -35,6 +36,8 @@ __all__ = [
     "retrieve_hybrid",
     "get_reasoning_path",
     "find_formulas",
+    "identify_herb_image",
+    "analyze_tongue_image",
 ]
 
 # create_react_agent() 的工具注册表
@@ -46,4 +49,6 @@ ALL_TOOLS = [
     retrieve_hybrid,
     get_reasoning_path,  # GRPH-01
     find_formulas,  # GRPH-02
+    identify_herb_image,  # MULT-01
+    analyze_tongue_image,  # MULT-03
 ]

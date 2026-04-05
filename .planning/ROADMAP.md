@@ -65,8 +65,14 @@ Plans:
   3. Uploaded TCM documents are chunked with awareness of Chinese medical terminology -- multi-character herb names, formula references, and classical terms are never split mid-term
   4. User can create, edit, and delete drug entries through an admin interface, with changes propagated to MySQL, Neo4j, and Qdrant simultaneously
   5. User can browse uploaded documents (searchable by name, sortable by date) and delete any document along with its associated vector index entries
-**Plans**: TBD
-**UI hint**: yes
+**Plans:** 5 plans
+
+Plans:
+- [ ] 03-01-PLAN.md -- Foundation: dependencies, Document model, schemas, DocumentService with parsing and TCM-aware chunking
+- [ ] 03-02-PLAN.md -- Document upload API, async processing, SSE progress, list and delete endpoints
+- [ ] 03-03-PLAN.md -- Drug CRUD admin API with three-database sync (MySQL + Neo4j + Qdrant)
+- [ ] 03-04-PLAN.md -- Frontend: Documents page and Admin page with API clients and stores
+- [ ] 03-05-PLAN.md -- Integration verification checkpoint (human-verify)
 
 ### Phase 4: Multi-Model LLM & Multimodal
 **Goal**: The system supports multiple LLM providers with intelligent routing, local model inference, and multimodal inputs (image and voice) for richer diagnostic interactions
@@ -90,5 +96,5 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4
 |-------|----------------|--------|-----------|
 | 1. Stability & Architecture Hardening | 5/5 | Complete | 2026-04-04 |
 | 2. Retrieval Quality & Observability | 5/5 | Executing | - |
-| 3. Knowledge Management Pipeline | 0/TBD | Not started | - |
+| 3. Knowledge Management Pipeline | 0/5 | Planning | - |
 | 4. Multi-Model LLM & Multimodal | 0/TBD | Not started | - |

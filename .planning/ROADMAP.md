@@ -69,7 +69,7 @@ Plans:
 
 Plans:
 - [x] 03-01-PLAN.md -- Foundation: dependencies, Document model, schemas, DocumentService with parsing and TCM-aware chunking
-- [ ] 03-02-PLAN.md -- Document upload API, async processing, SSE progress, list and delete endpoints
+- [x] 03-02-PLAN.md -- Document upload API, async processing, SSE progress, list and delete endpoints
 - [ ] 03-03-PLAN.md -- Drug CRUD admin API with three-database sync (MySQL + Neo4j + Qdrant)
 - [ ] 03-04-PLAN.md -- Frontend: Documents page and Admin page with API clients and stores
 - [ ] 03-05-PLAN.md -- Integration verification checkpoint (human-verify)
@@ -96,5 +96,5 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4
 |-------|----------------|--------|-----------|
 | 1. Stability & Architecture Hardening | 5/5 | Complete | 2026-04-04 |
 | 2. Retrieval Quality & Observability | 5/5 | Complete | 2026-04-05 |
-| 3. Knowledge Management Pipeline | 1/5 | Executing | - |
+| 3. Knowledge Management Pipeline | 2/5 | Executing | - |
 | 4. Multi-Model LLM & Multimodal | 0/TBD | Not started | - |

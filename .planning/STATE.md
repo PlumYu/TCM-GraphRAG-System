@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 03-01-PLAN.md
-last_updated: "2026-04-05T03:47:49.859Z"
-last_activity: 2026-04-05 -- Phase 03 execution started
+stopped_at: Completed 03-02-PLAN.md
+last_updated: "2026-04-05T05:11:53Z"
+last_activity: 2026-04-05 -- Completed 03-02-PLAN.md
 progress:
   total_phases: 4
   completed_phases: 2
   total_plans: 15
-  completed_plans: 11
-  percent: 47
+  completed_plans: 12
+  percent: 53
 ---
 
 # Project State
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-04-04)
 ## Current Position
 
 Phase: 03 (knowledge-management-pipeline) — EXECUTING
-Plan: 2 of 5
+Plan: 3 of 5
 Status: Executing Phase 03
-Last activity: 2026-04-05 -- Completed 03-01-PLAN.md
+Last activity: 2026-04-05 -- Completed 03-02-PLAN.md
 
-Progress: [████▊░░░░░] 47%
+Progress: [█████▎░░░░] 53%
 
 ## Performance Metrics
 
@@ -59,6 +59,7 @@ Progress: [████▊░░░░░] 47%
 | Phase 02 P04 | 5m | 2 tasks | 7 files |
 | Phase 02 P05 | 6m | 2 tasks | 8 files |
 | Phase 03 P01 | 58m | 2 tasks | 10 files |
+| Phase 03 P02 | 6m | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -88,6 +89,9 @@ Recent decisions affecting current work:
 - [03-01] Use RecursiveCharacterTextSplitter with Chinese sentence separators for TCM text chunking
 - [03-01] Batch embedding at EMBEDDING_BATCH_SIZE=100 to prevent OOM on large documents
 - [03-01] tcm_terms.txt generated from project data files plus common TCM terms (416 total)
+- [03-02] Qdrant vector deletion before MySQL soft-delete to prevent orphaned vectors
+- [03-02] Redis PubSub for real-time SSE progress with MySQL polling fallback
+- [03-02] File streaming in 1MB chunks with size validation against MAX_UPLOAD_SIZE
 
 ### Pending Todos
 
@@ -102,6 +106,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-04-05T03:50:20Z
-Stopped at: Completed 03-01-PLAN.md
+Last session: 2026-04-05T05:11:53Z
+Stopped at: Completed 03-02-PLAN.md
 Resume file: None

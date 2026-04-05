@@ -104,3 +104,37 @@ async def analyze_tongue(
 
     result_json = await analyze_tongue_image.ainvoke({"image_base64": image_b64})
     return {"type": "tongue_result", "data": json.loads(result_json)}
+
+
+@router.post("/transcribe")
+async def transcribe_audio(
+    audio: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    """Transcribe audio to text via backend ASR (MULT-02, D-18)."""
+    if not settings.ASR_ENABLED:
+        raise HTTPException(
+            status_code=503,
+            detail="语音识别服务未启用",
+        )
+
+    asr_service = get_service("asr_service")
+    if not asr_service.available:
+        raise HTTPException(
+            status_code=503,
+            detail="语音识别服务暂不可用",
+        )
+
+    audio_bytes = await audio.read()
+    if len(audio_bytes) == 0:
+        raise HTTPException(status_code=400, detail="音频文件为空")
+
+    try:
+        text = await asr_service.transcribe(audio_bytes)
+        return {"text": text}
+    except Exception as e:
+        logger.error(
+            "ASR transcription failed",
+            extra={"error": str(e), "user_id": current_user.id},
+        )
+        raise HTTPException(status_code=500, detail="语音识别失败，请稍后重试")

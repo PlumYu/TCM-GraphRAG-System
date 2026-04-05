@@ -131,6 +131,11 @@ async def lifespan(app: FastAPI):
     else:
         logger.warning("VLM service unavailable (VLM_API_KEY not set)")
 
+    # ASR fallback service (MULT-02, D-18) — optional
+    from app.services.asr_service import ASRService
+
+    app.state.asr_service = ASRService()
+
     # 初始化 DrugManagementService（KNOW-04）
     from app.services.drug_management_service import DrugManagementService
 
@@ -154,6 +159,7 @@ async def lifespan(app: FastAPI):
             "drug_management_service": app.state.drug_management_service,
             "model_pool": app.state.model_pool,
             "vlm_service": app.state.vlm_service,
+            "asr_service": app.state.asr_service,
         }
     )
 

@@ -68,6 +68,10 @@ class Settings(BaseSettings):
     MAX_IMAGE_SIZE: int = 10485760  # 10MB
     IMAGE_MAX_DIMENSION: int = 1024  # Max pixels on longest side
 
+    # ASR fallback (MULT-02, D-18)
+    ASR_ENABLED: bool = False
+    ASR_MODEL: str = "paraformer-zh"
+
     # Mem0 configuration (MEMO-01)
     MEM0_COLLECTION: str = "tcm_memories"
     MEM0_EMBEDDING_MODEL: str = "BAAI/bge-large-zh-v1.5"  # Reuse Phase 2 model

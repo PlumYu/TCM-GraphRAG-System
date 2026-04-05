@@ -84,8 +84,16 @@ Plans:
   3. The model pool monitors provider health and automatically fails over to an alternative provider when one goes down, without user-visible interruption
   4. User can upload a photo of a Chinese medicinal herb and receive identification results with properties (nature, flavor, meridian tropism) and efficacy information
   5. User can speak symptoms via voice input, which is transcribed and processed through the normal retrieval pipeline, producing the same quality results as text input
-**Plans**: TBD
+**Plans:** 6 plans
 **UI hint**: yes
+
+Plans:
+- [ ] 04-01-PLAN.md -- ModelPool with multi-provider routing, Ollama support, health monitoring, and LLMService refactor
+- [ ] 04-02-PLAN.md -- VLM service, response models, herb identification and tongue diagnosis agent tools
+- [ ] 04-03-PLAN.md -- Wire image tools into agent, SSE events, multimodal router, VLMService in lifespan
+- [ ] 04-04-PLAN.md -- Voice input composable (Web Speech API) and backend ASR fallback service
+- [ ] 04-05-PLAN.md -- Frontend multimodal UI: image/voice components, result cards, Chat.vue extension
+- [ ] 04-06-PLAN.md -- End-to-end integration verification checkpoint
 
 ## Progress
 
@@ -97,4 +105,4 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4
 | 1. Stability & Architecture Hardening | 5/5 | Complete | 2026-04-04 |
 | 2. Retrieval Quality & Observability | 5/5 | Complete | 2026-04-05 |
 | 3. Knowledge Management Pipeline | 5/5 | Complete | 2026-04-05 |
-| 4. Multi-Model LLM & Multimodal | 0/TBD | Not started | - |
+| 4. Multi-Model LLM & Multimodal | 0/6 | Not started | - |

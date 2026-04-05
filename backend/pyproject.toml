@@ -37,6 +37,10 @@ dependencies = [
     "python-dotenv>=1.0.0",
     # Resilience
     "tenacity>=9.0.0",
+    # Document processing (KNOW-01)
+    "pymupdf4llm>=1.27.2.2",
+    "python-multipart>=0.0.22",
+    "aiofiles>=25.1.0",
 ]
 
 [project.optional-dependencies]

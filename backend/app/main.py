@@ -171,6 +171,7 @@ app.include_router(chat.router, prefix="/api", tags=["AI 问答"])
 app.include_router(graph.router, prefix="/api", tags=["图谱可视化"])
 app.include_router(user.router, prefix="/api", tags=["用户管理"])
 app.include_router(memory.router, prefix="/api", tags=["记忆管理"])
+app.include_router(documents.router, prefix="/api/documents", tags=["文档管理"])
 
 # 调试模式入口
 if __name__ == "__main__":

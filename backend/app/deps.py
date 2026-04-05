@@ -7,6 +7,7 @@ from jose import JWTError, jwt
 from app.core.config import settings
 from app.core.security import ALGORITHM
 from app.models.user import User
+from app.services.document_service import DocumentService
 from app.services.graph_service import TCMGraphService
 from app.services.hybrid_retrieval import HybridRetrievalService
 from app.services.llm import LLMService
@@ -78,3 +79,14 @@ def get_cache_service(request: Request):
 def get_reranker_service(request: Request):
     """Get RerankerService from app state."""
     return request.app.state.reranker_service
+
+
+# KNOW-01: Document management DI helpers
+def get_document_service(request: Request) -> DocumentService:
+    """Get DocumentService from app state."""
+    return request.app.state.document_service
+
+
+def get_redis(request: Request):
+    """Get Redis client from app state (may be None)."""
+    return request.app.state.redis

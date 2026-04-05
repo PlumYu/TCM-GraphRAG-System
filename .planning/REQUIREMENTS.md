@@ -35,9 +35,9 @@ Requirements for v2.0 release. Each maps to roadmap phases.
 
 ### Multimodal (MULT)
 
-- [ ] **MULT-01**: 用户可上传中药材照片，系统识别药材并返回其性味归经和功效信息
-- [ ] **MULT-02**: 用户可通过语音输入描述症状，系统转文字后执行正常检索流程
-- [ ] **MULT-03**: 用户可上传舌诊图片，系统分析舌象特征并映射到中医证型
+- [x] **MULT-01**: 用户可上传中药材照片，系统识别药材并返回其性味归经和功效信息
+- [x] **MULT-02**: 用户可通过语音输入描述症状，系统转文字后执行正常检索流程
+- [x] **MULT-03**: 用户可上传舌诊图片，系统分析舌象特征并映射到中医证型
 
 ### Knowledge Graph Enhancement (GRPH)
 
@@ -100,9 +100,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | LLM-02 | Phase 4 | Complete |
 | LLM-03 | Phase 4 | Complete |
 | LLM-04 | Phase 4 | Complete |
-| MULT-01 | Phase 4 | Pending |
-| MULT-02 | Phase 4 | Pending |
-| MULT-03 | Phase 4 | Pending |
+| MULT-01 | Phase 4 | Complete |
+| MULT-02 | Phase 4 | Complete |
+| MULT-03 | Phase 4 | Complete |
 | GRPH-01 | Phase 2 | Complete |
 | GRPH-02 | Phase 2 | Complete |
 | EVAL-01 | Phase 2 | Complete |

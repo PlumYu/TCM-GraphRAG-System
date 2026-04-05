@@ -92,7 +92,7 @@ Plans:
 - [x] 04-02-PLAN.md -- VLM service, response models, herb identification and tongue diagnosis agent tools
 - [x] 04-03-PLAN.md -- Wire image tools into agent, SSE events, multimodal router, VLMService in lifespan
 - [x] 04-04-PLAN.md -- Voice input composable (Web Speech API) and backend ASR fallback service
-- [ ] 04-05-PLAN.md -- Frontend multimodal UI: image/voice components, result cards, Chat.vue extension
+- [x] 04-05-PLAN.md -- Frontend multimodal UI: image/voice components, result cards, Chat.vue extension
 - [ ] 04-06-PLAN.md -- End-to-end integration verification checkpoint
 
 ## Progress

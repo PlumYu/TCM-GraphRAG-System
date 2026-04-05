@@ -58,6 +58,16 @@ class Settings(BaseSettings):
     OLLAMA_TIER: str = "heavy"
     OLLAMA_PRIORITY: int = 10
 
+    # VLM configuration (MULT-01, MULT-03, D-16)
+    VLM_PROVIDER: str = "qwen"
+    VLM_API_KEY: str = ""
+    VLM_BASE_URL: str = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+    VLM_MODEL_NAME: str = "qwen-vl-plus"
+
+    # Image upload limits (MULT-01)
+    MAX_IMAGE_SIZE: int = 10485760  # 10MB
+    IMAGE_MAX_DIMENSION: int = 1024  # Max pixels on longest side
+
     # Mem0 configuration (MEMO-01)
     MEM0_COLLECTION: str = "tcm_memories"
     MEM0_EMBEDDING_MODEL: str = "BAAI/bge-large-zh-v1.5"  # Reuse Phase 2 model

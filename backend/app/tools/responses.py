@@ -164,3 +164,55 @@ class FormulaRecommendationResponse(BaseModel):
     citations: list[SourceCitation] = Field(
         default_factory=list, description="来源引用"
     )
+
+
+class HerbProperty(BaseModel):
+    """Herb property details from knowledge graph."""
+
+    nature: str = Field(default="", description="药性（寒/热/温/凉/平）")
+    flavor: str = Field(default="", description="药味（酸/苦/甘/辛/咸）")
+    meridian_tropism: str = Field(default="", description="归经")
+    efficacy: str = Field(default="", description="功效")
+
+
+class HerbIdentificationResponse(BaseModel):
+    """Herb image identification response (MULT-01, D-14)."""
+
+    herb_name: str = Field(description="识别的药材名称")
+    confidence: float = Field(default=0.0, description="识别置信度 0.0-1.0")
+    identified: bool = Field(default=False, description="是否成功识别")
+    properties: HerbProperty = Field(
+        default_factory=HerbProperty, description="药材属性"
+    )
+    neo4j_id: int = Field(default=-1, description="知识图谱节点 ID")
+    disclaimer: str = Field(default="", description="免责声明文本")
+    source: Literal["vlm"] = "vlm"
+    citations: list[SourceCitation] = Field(
+        default_factory=list, description="来源引用"
+    )
+
+
+class TongueFeature(BaseModel):
+    """Single tongue diagnosis feature."""
+
+    tongue_color: str = Field(default="", description="舌色")
+    coating: str = Field(default="", description="舌苔")
+    tooth_marks: str = Field(default="", description="齿痕")
+    shape: str = Field(default="", description="舌形")
+
+
+class TongueDiagnosisResponse(BaseModel):
+    """Tongue diagnosis response (MULT-03, D-22)."""
+
+    features: TongueFeature = Field(
+        default_factory=TongueFeature, description="舌象特征"
+    )
+    syndromes: list[str] = Field(default_factory=list, description="映射的中医证型")
+    disclaimer: str = Field(
+        default="仅供参考，不作为诊断依据",
+        description="免责声明（必须显示，不可关闭）",
+    )
+    source: Literal["vlm"] = "vlm"
+    citations: list[SourceCitation] = Field(
+        default_factory=list, description="来源引用"
+    )

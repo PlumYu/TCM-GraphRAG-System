@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: milestone
-status: planning
-stopped_at: Phase 04 UI-SPEC approved
-last_updated: "2026-04-05T17:47:57.994Z"
-last_activity: 2026-04-05 -- Completed Phase 03
+status: executing
+stopped_at: Completed 04-01-PLAN.md
+last_updated: "2026-04-05T18:53:46.000Z"
+last_activity: 2026-04-05 -- Completed Phase 04 Plan 01
 progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 15
-  completed_plans: 15
-  percent: 75
+  completed_plans: 16
+  percent: 80
 ---
 
 # Project State
@@ -25,12 +25,12 @@ See: .planning/PROJECT.md (updated 2026-04-04)
 
 ## Current Position
 
-Phase: 04 (multimodal-and-llm-strategy) — PENDING PLANNING
-Plan: 0 of N (not yet planned)
-Status: Phase 03 complete, Phase 04 needs planning
-Last activity: 2026-04-05 -- Completed Phase 03
+Phase: 04 (multi-model-llm-multimodal) — EXECUTING
+Plan: 1 of 6
+Status: Plan 01 complete, Plan 02 next
+Last activity: 2026-04-05 -- Completed Phase 04 Plan 01
 
-Progress: [███████▌░░] 75%
+Progress: [████████░░] 80%
 
 ## Performance Metrics
 
@@ -63,6 +63,7 @@ Progress: [███████▌░░] 75%
 | Phase 03 P03 | 15m | 2 tasks | 6 files |
 | Phase 03 P04 | 10m | 2 tasks | 8 files |
 | Phase 03 P05 | deferred | human-verify | 0 files |
+| Phase 04 P01 | 5m | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -101,6 +102,10 @@ Recent decisions affecting current work:
 - [03-03] sync_status 追踪部分失败（synced/neo4j_failed/qdrant_failed/partial）
 - [03-04] Admin.vue 使用本地状态而非独立 store
 - [03-04] 用户资料 API 增加 is_superuser 字段用于前端权限判断
+- [04-01] ModelPool uses dataclass-based ProviderConfig/ProviderHealth, not Pydantic (lightweight internal config)
+- [04-01] LLMService singleton removed in favor of ModelPool constructor injection
+- [04-01] Cross-tier fallback: HEAVY failure falls back to LIGHT providers
+- [04-01] triage_node uses heavy model for classification, sets model_tier for agent_node
 
 ### Pending Todos
 
@@ -115,6 +120,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-04-05T17:47:57.991Z
-Stopped at: Phase 04 UI-SPEC approved
-Resume file: .planning/phases/04-multi-model-llm-multimodal/04-UI-SPEC.md
+Last session: 2026-04-05T18:53:46.000Z
+Stopped at: Completed 04-01-PLAN.md
+Resume file: .planning/phases/04-multi-model-llm-multimodal/04-02-PLAN.md

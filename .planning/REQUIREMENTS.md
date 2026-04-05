@@ -28,10 +28,10 @@ Requirements for v2.0 release. Each maps to roadmap phases.
 
 ### Multi-Model LLM (LLM)
 
-- [ ] **LLM-01**: 系统支持同时配置多个 LLM 供应商（Qwen/GLM/DeepSeek/Claude/GPT），按任务类型智能路由
-- [ ] **LLM-02**: 支持通过 Ollama 使用本地部署的模型，无需外部 API 调用
-- [ ] **LLM-03**: 多模型池具备健康监控和自动故障转移，单个供应商下线不影响服务
-- [ ] **LLM-04**: 简单对话（问候、FAQ）路由到轻量模型，复杂推理路由到高能力模型
+- [x] **LLM-01**: 系统支持同时配置多个 LLM 供应商（Qwen/GLM/DeepSeek/Claude/GPT），按任务类型智能路由
+- [x] **LLM-02**: 支持通过 Ollama 使用本地部署的模型，无需外部 API 调用
+- [x] **LLM-03**: 多模型池具备健康监控和自动故障转移，单个供应商下线不影响服务
+- [x] **LLM-04**: 简单对话（问候、FAQ）路由到轻量模型，复杂推理路由到高能力模型
 
 ### Multimodal (MULT)
 
@@ -96,10 +96,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | KNOW-04 | Phase 3 | Pending |
 | KNOW-05 | Phase 3 | Complete |
 | KNOW-06 | Phase 3 | Complete |
-| LLM-01 | Phase 4 | Pending |
-| LLM-02 | Phase 4 | Pending |
-| LLM-03 | Phase 4 | Pending |
-| LLM-04 | Phase 4 | Pending |
+| LLM-01 | Phase 4 | Complete |
+| LLM-02 | Phase 4 | Complete |
+| LLM-03 | Phase 4 | Complete |
+| LLM-04 | Phase 4 | Complete |
 | MULT-01 | Phase 4 | Pending |
 | MULT-02 | Phase 4 | Pending |
 | MULT-03 | Phase 4 | Pending |

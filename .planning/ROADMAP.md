@@ -88,7 +88,7 @@ Plans:
 **UI hint**: yes
 
 Plans:
-- [ ] 04-01-PLAN.md -- ModelPool with multi-provider routing, Ollama support, health monitoring, and LLMService refactor
+- [x] 04-01-PLAN.md -- ModelPool with multi-provider routing, Ollama support, health monitoring, and LLMService refactor
 - [ ] 04-02-PLAN.md -- VLM service, response models, herb identification and tongue diagnosis agent tools
 - [ ] 04-03-PLAN.md -- Wire image tools into agent, SSE events, multimodal router, VLMService in lifespan
 - [ ] 04-04-PLAN.md -- Voice input composable (Web Speech API) and backend ASR fallback service
@@ -105,4 +105,4 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4
 | 1. Stability & Architecture Hardening | 5/5 | Complete | 2026-04-04 |
 | 2. Retrieval Quality & Observability | 5/5 | Complete | 2026-04-05 |
 | 3. Knowledge Management Pipeline | 5/5 | Complete | 2026-04-05 |
-| 4. Multi-Model LLM & Multimodal | 0/6 | Not started | - |
+| 4. Multi-Model LLM & Multimodal | 1/6 | In Progress | - |

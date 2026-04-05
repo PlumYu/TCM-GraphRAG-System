@@ -26,6 +26,31 @@ export interface SourceCitation {
   relevance_score?: number | null
 }
 
+export interface HerbIdentification {
+  herb_name: string
+  confidence: number
+  identified: boolean
+  properties: {
+    nature: string
+    flavor: string
+    meridian_tropism: string
+    efficacy: string
+  }
+  disclaimer: string
+  imageUrl?: string
+}
+
+export interface TongueDiagnosis {
+  features: {
+    tongue_color: string
+    coating: string
+    tooth_marks: string
+    shape: string
+  }
+  syndromes: string[]
+  disclaimer: string
+}
+
 export interface Message {
   role: 'user' | 'ai'
   content: string
@@ -33,6 +58,9 @@ export interface Message {
   toolCalls?: ToolCall[]
   conflictWarnings?: ConflictWarning[]
   sourceCitations?: SourceCitation[]
+  herbIdentification?: HerbIdentification
+  tongueDiagnosis?: TongueDiagnosis
+  imageUrl?: string
 }
 
 export interface Session {
@@ -51,6 +79,8 @@ export const useChatStore = defineStore('chat', () => {
   const activeToolCalls = ref<ToolCall[]>([])
   const activeConflictWarnings = ref<ConflictWarning[]>([])
   const activeCitations = ref<SourceCitation[]>([])
+  const activeHerbIdentification = ref<HerbIdentification | null>(null)
+  const activeTongueDiagnosis = ref<TongueDiagnosis | null>(null)
   const isStreaming = ref(false)
 
   // Getters
@@ -67,6 +97,8 @@ export const useChatStore = defineStore('chat', () => {
     activeToolCalls.value = []
     activeConflictWarnings.value = []
     activeCitations.value = []
+    activeHerbIdentification.value = null
+    activeTongueDiagnosis.value = null
     isStreaming.value = false
   }
 
@@ -175,6 +207,8 @@ export const useChatStore = defineStore('chat', () => {
     activeToolCalls,
     activeConflictWarnings,
     activeCitations,
+    activeHerbIdentification,
+    activeTongueDiagnosis,
     isStreaming,
     currentMessages,
     currentSession,

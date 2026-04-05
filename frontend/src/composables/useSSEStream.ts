@@ -1,6 +1,6 @@
 import { ref, type Ref } from 'vue'
 import { useChatStore } from '../stores/chatStore'
-import type { ToolCall, ConflictWarning, SourceCitation } from '../stores/chatStore'
+import type { ToolCall, ConflictWarning, SourceCitation, HerbIdentification, TongueDiagnosis } from '../stores/chatStore'
 
 interface SSEEventData {
   type: string
@@ -68,6 +68,19 @@ export function useSSEStream() {
             event.data.citations as SourceCitation[]
           )
         }
+        break
+
+      case 'image_processing':
+        // Image uploaded, VLM processing started -- no state change needed,
+        // the typing cursor already shows status text
+        break
+
+      case 'image_result':
+        chatStore.activeHerbIdentification = event.data as HerbIdentification
+        break
+
+      case 'tongue_result':
+        chatStore.activeTongueDiagnosis = event.data as TongueDiagnosis
         break
 
       case 'done':

@@ -64,7 +64,7 @@
         <div v-if="currentMessages.length === 0" class="empty-state">
           <div class="empty-icon">✨</div>
           <h2>有什么我可以帮你的？</h2>
-          <p>试试问我："半夏和乌头能一起吃吗？" 或者 "帮我查一下枸杞的功效"</p>
+          <p>试试问我："半夏和乌头能一起吃吗？" 或者 "帮我查一下枸杞的功效"，也可以拍照识别中药材</p>
         </div>
 
         <div
@@ -103,6 +103,33 @@
               :severity="warning.severity"
               :pairs="warning.pairs"
               :reasons="warning.reasons"
+            />
+
+            <!-- Herb identification result (MULT-01) -->
+            <HerbIdentificationCard
+              v-if="msg.herbIdentification"
+              :herb-name="msg.herbIdentification.herb_name"
+              :confidence="msg.herbIdentification.confidence"
+              :properties="msg.herbIdentification.properties"
+              :identified="msg.herbIdentification.identified"
+              :disclaimer="msg.herbIdentification.disclaimer"
+              :image-url="msg.herbIdentification.imageUrl || ''"
+            />
+
+            <!-- Tongue diagnosis result (MULT-03) -->
+            <TongueDiagnosisCard
+              v-if="msg.tongueDiagnosis"
+              :features="msg.tongueDiagnosis.features"
+              :syndromes="msg.tongueDiagnosis.syndromes"
+              :disclaimer="msg.tongueDiagnosis.disclaimer"
+            />
+
+            <!-- User message image thumbnail -->
+            <img
+              v-if="msg.role === 'user' && msg.imageUrl"
+              :src="msg.imageUrl"
+              class="user-image-thumb"
+              alt="上传的图片"
             />
 
             <!-- Legacy thought panel (for backward compatibility with statuses) -->
@@ -162,12 +189,35 @@
             />
           </div>
         </div>
-        <div class="input-wrapper">
+        <div
+          class="input-wrapper"
+          :class="{ 'drag-over': isDragOver }"
+          @dragover.prevent="handleDragOver"
+          @dragleave="isDragOver = false"
+          @drop.prevent="handleDrop"
+        >
+          <!-- Image preview overlay -->
+          <ImagePreview
+            v-if="previewUrl"
+            :src="previewUrl"
+            :file-name="selectedFile?.name || ''"
+            @confirm="handleImageConfirm"
+            @cancel="clearFile"
+          />
+
+          <ImageUploadButton
+            :disabled="isStreaming || isUploading"
+            @file-selected="handleFileSelected"
+          />
           <input
             v-model="userInput"
             @keyup.enter="sendMessage"
             placeholder="给小元发送消息..."
             :disabled="isStreaming"
+          />
+          <VoiceRecordButton
+            :disabled="isStreaming"
+            @transcript="handleVoiceTranscript"
           />
           <button
             @click="sendMessage"
@@ -189,19 +239,27 @@ import { ElMessageBox, ElMessage } from "element-plus"
 import { useChatStore } from "../stores/chatStore"
 import { useAuthStore } from "../stores/authStore"
 import { useSSEStream } from "../composables/useSSEStream"
+import { useImageUpload } from "../composables/useImageUpload"
 import MarkdownRenderer from "../components/MarkdownRenderer.vue"
 import ConflictWarningCard from "../components/ConflictWarningCard.vue"
 import SourceCitationCard from "../components/SourceCitationCard.vue"
+import VoiceRecordButton from "../components/VoiceRecordButton.vue"
+import ImageUploadButton from "../components/ImageUploadButton.vue"
+import ImagePreview from "../components/ImagePreview.vue"
+import HerbIdentificationCard from "../components/HerbIdentificationCard.vue"
+import TongueDiagnosisCard from "../components/TongueDiagnosisCard.vue"
 import aiAvatar from "../assets/xiaoyuan.svg"
 
 const chatStore = useChatStore()
 const authStore = useAuthStore()
-const { sessions, currentSessionId, currentMessages, isStreaming, activeToolCalls, activeConflictWarnings, activeCitations } = storeToRefs(chatStore)
+const { sessions, currentSessionId, currentMessages, isStreaming, activeToolCalls, activeConflictWarnings, activeCitations, activeHerbIdentification, activeTongueDiagnosis } = storeToRefs(chatStore)
 const { username } = storeToRefs(authStore)
 
 const userInput = ref("")
 const messagesRef = ref<HTMLElement | null>(null)
 const { content: streamContent, streamChat } = useSSEStream()
+const { selectedFile, previewUrl, isUploading, error: imageError, selectFile, clearFile, getBase64 } = useImageUpload()
+const isDragOver = ref(false)
 
 // Inline edit state for session rename
 const editingSessionId = ref<string | null>(null)
@@ -227,6 +285,104 @@ const createNewSession = () => {
 const switchSession = (sessionId: string) => {
   chatStore.switchSession(sessionId)
   scrollToBottom()
+}
+
+// --- Multimodal handlers ---
+
+function handleFileSelected(file: File) {
+  const valid = selectFile(file)
+  if (!valid && imageError.value) {
+    ElMessage.error(imageError.value)
+  }
+}
+
+async function handleImageConfirm() {
+  if (!selectedFile.value) return
+  const reqSessionId = currentSessionId.value
+  const imagePreviewUrl = previewUrl.value
+
+  // Add user message with image thumbnail
+  chatStore.addMessage(reqSessionId, {
+    role: "user",
+    content: "识别此药材",
+    imageUrl: imagePreviewUrl,
+    statuses: [],
+    toolCalls: [],
+    conflictWarnings: [],
+  })
+
+  // Add AI placeholder message
+  chatStore.addMessage(reqSessionId, {
+    role: "ai",
+    content: "",
+    toolCalls: [],
+    conflictWarnings: [],
+    statuses: ["正在识别图片..."],
+  })
+
+  scrollToBottom()
+  isUploading.value = true
+
+  try {
+    const formData = new FormData()
+    formData.append("image", selectedFile.value)
+
+    const token = localStorage.getItem("token")
+    const response = await fetch("/api/multimodal/identify-herb", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    })
+
+    if (!response.ok) {
+      throw new Error("图片识别失败，请确认图片清晰且为中药材照片后重试")
+    }
+
+    const result = await response.json()
+    const messages = chatStore.messages[reqSessionId]
+    if (messages) {
+      const lastIdx = messages.length - 1
+      messages[lastIdx].herbIdentification = {
+        ...result,
+        imageUrl: imagePreviewUrl,
+      }
+      messages[lastIdx].content = result.identified
+        ? `识别到药材：${result.herb_name}`
+        : "未能识别药材"
+      messages[lastIdx].statuses = []
+    }
+  } catch (err) {
+    const messages = chatStore.messages[reqSessionId]
+    if (messages) {
+      const lastIdx = messages.length - 1
+      messages[lastIdx].content = err instanceof Error
+        ? err.message
+        : "图片识别失败，请确认图片清晰且为中药材照片后重试"
+      messages[lastIdx].statuses = []
+    }
+  } finally {
+    isUploading.value = false
+    clearFile()
+    scrollToBottom()
+  }
+}
+
+function handleVoiceTranscript(text: string) {
+  userInput.value = text
+}
+
+function handleDragOver(e: DragEvent) {
+  e.preventDefault()
+  isDragOver.value = true
+}
+
+function handleDrop(e: DragEvent) {
+  e.preventDefault()
+  isDragOver.value = false
+  const files = e.dataTransfer?.files
+  if (files && files.length > 0) {
+    handleFileSelected(files[0])
+  }
 }
 
 const sendMessage = async () => {
@@ -265,6 +421,8 @@ const sendMessage = async () => {
         msgs[lastIdx].toolCalls = [...activeToolCalls.value]
         msgs[lastIdx].conflictWarnings = [...activeConflictWarnings.value]
         msgs[lastIdx].sourceCitations = [...activeCitations.value]
+        msgs[lastIdx].herbIdentification = activeHerbIdentification.value || undefined
+        msgs[lastIdx].tongueDiagnosis = activeTongueDiagnosis.value || undefined
       }
       scrollToBottom()
     })
@@ -280,6 +438,8 @@ const sendMessage = async () => {
       messages[lastIdx].toolCalls = [...activeToolCalls.value]
       messages[lastIdx].conflictWarnings = [...activeConflictWarnings.value]
       messages[lastIdx].sourceCitations = [...activeCitations.value]
+      messages[lastIdx].herbIdentification = activeHerbIdentification.value || undefined
+      messages[lastIdx].tongueDiagnosis = activeTongueDiagnosis.value || undefined
     }
   } catch (error) {
     const messages = chatStore.messages[reqSessionId]
@@ -712,5 +872,23 @@ input:focus {
   background: #94a3b8;
   cursor: not-allowed;
   box-shadow: none;
+}
+
+/* Drag-and-drop highlight */
+.input-wrapper.drag-over {
+  border: 2px dashed #3b82f6;
+  background: rgba(59, 130, 246, 0.02);
+}
+
+/* User image thumbnail in message */
+.user-image-thumb {
+  max-width: 120px;
+  border-radius: 8px;
+  margin-bottom: 4px;
+}
+
+/* Input wrapper needs relative positioning for ImagePreview overlay */
+.input-wrapper {
+  position: relative;
 }
 </style>

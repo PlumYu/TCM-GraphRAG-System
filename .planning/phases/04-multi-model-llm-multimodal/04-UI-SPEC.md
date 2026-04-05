@@ -39,7 +39,9 @@ Declared values (must be multiples of 4):
 | 2xl | 32px | Input area bottom padding |
 | 3xl | 48px | Empty state icon size area |
 
-Exceptions: Touch targets for voice record button and image upload button must be 44x44px minimum (mobile accessibility). The input area action buttons (microphone, camera) use 36x36px visible size with 44px tap target via padding.
+Exceptions:
+- Touch targets for voice record button and image upload button must be 44x44px minimum (mobile accessibility). The input area action buttons (microphone, camera) use 36x36px visible size with 44px tap target via padding.
+- `md = 12px` falls outside the standard set {4, 8, 16, 24, 32, 48, 64}. 12px matches Element Plus ElInput default internal padding -- preserved to avoid overriding the component library's base styles.
 
 ---
 
@@ -48,11 +50,13 @@ Exceptions: Touch targets for voice record button and image upload button must b
 | Role | Size | Weight | Line Height |
 |------|------|--------|-------------|
 | Body | 15px | 400 (regular) | 1.6 |
-| Label / Caption | 13px | 500 (medium) | 1.4 |
+| Label / Caption | 13px | 600 (semibold) | 1.4 |
 | Heading | 16px | 600 (semibold) | 1.4 |
 | Small | 12px | 400 (regular) | 1.5 |
 
-Source: Pre-populated from existing Chat.vue and MainLayout.vue styles. The project uses 4 effective sizes (12, 13, 15, 16px) with 3 weights (400, 500, 600). No changes for this phase.
+Weights used: 2 -- 400 (regular) for body and small text, 600 (semibold) for headings and labels/captions.
+
+Source: Pre-populated from existing Chat.vue and MainLayout.vue styles. The project uses 4 effective sizes (12, 13, 15, 16px). Weight 500 (medium) previously used for Label/Caption has been consolidated into 600 (semibold) to stay within the 2-weight maximum.
 
 ---
 
@@ -141,6 +145,8 @@ Accent reserved for: Send button, active navigation highlight, user message bubb
 
 ## Interaction Contracts
 
+Primary visual anchor is the message content area (the scrollable chat history); new input buttons (camera, microphone) are secondary affordances positioned around the text input field. The camera and microphone buttons are intentionally label-free icon-only buttons because they are universally recognizable icons in a chat input context (camera = image upload, microphone = voice input), and each carries an `aria-label` attribute providing accessible text for screen readers.
+
 ### 1. Image Upload Flow
 
 ```
@@ -226,7 +232,7 @@ Layout:
 
 - Card: white background, 1px #e2e8f0 border, 8px border-radius
 - Thumbnail: 80x80px, object-fit cover, 8px border-radius, left-aligned
-- Properties: key-value pairs, key in medium weight, value in regular weight
+- Properties: key-value pairs, key in semibold weight (600), value in regular weight (400)
 - Confidence badge: top-right corner
   - >= 80%: green badge (#10a37f bg, white text)
   - 50-79%: yellow badge (#f59e0b bg, white text)
@@ -255,7 +261,7 @@ Layout:
 +-----------------------------------------------+
 
 - Card: white background, 1px #e2e8f0 border, 8px border-radius
-- Features section: 2-column grid (key: medium weight, value: regular weight)
+- Features section: 2-column grid (key: semibold weight 600, value: regular weight 400)
 - Syndrome section: comma-separated list, accent-colored tags
 - Disclaimer banner: ALWAYS visible, non-dismissable (per D-23)
   - Background: #fffbeb (warm yellow)

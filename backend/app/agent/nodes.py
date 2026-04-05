@@ -104,10 +104,14 @@ async def triage_node(state: AgentState) -> dict:
         extra={"node": "triage", "is_chat": decision.is_chat},
     )
 
+    # LLM-04: 闲聊用轻量模型，医疗问答用重型模型
+    model_tier = "light" if decision.is_chat else "heavy"
+
     return {
         "needs_clarification": decision.needs_clarification,
         "is_chat": decision.is_chat,
         "clarify_msg": decision.clarify_msg,
+        "model_tier": model_tier,
     }
 
 
@@ -123,7 +127,9 @@ async def agent_node(state: AgentState) -> dict:
     from app.tools import ALL_TOOLS, get_service
 
     # D-01: Lazy service access via registry
-    llm = get_service("llm_service").get_llm()
+    # LLM-04: Route to model tier set by triage_node
+    tier = state.get("model_tier", "heavy")
+    llm = get_service("llm_service").get_llm(tier=tier)
     llm_with_tools = llm.bind_tools(ALL_TOOLS)
 
     response = await llm_with_tools.ainvoke(state["messages"])
@@ -157,6 +163,7 @@ async def agent_node(state: AgentState) -> dict:
             "iterations": state.get("iterations", 0) + 1,
             "tool_calls": len(new_history),
             "token_usage": token_usage,
+            "model_tier": tier,
         },
     )
 

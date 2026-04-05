@@ -43,13 +43,20 @@ async def lifespan(app: FastAPI):
     from app.services.hybrid_retrieval import HybridRetrievalService
     from app.services.llm import LLMService
     from app.services.memory_service import MemoryService
+    from app.services.model_pool import build_model_pool_from_config
     from app.services.reranker_service import RerankerService
     from app.services.vector_service import VectorService
     from app.tools.registry import register_services
 
     app.state.vector_service = VectorService()
     app.state.graph_service = TCMGraphService()
-    app.state.llm_service = LLMService()
+    model_pool = build_model_pool_from_config(settings)
+    app.state.model_pool = model_pool
+    app.state.llm_service = LLMService(model_pool)
+    logger.info(
+        "ModelPool initialized",
+        extra={"providers": model_pool.provider_count},
+    )
     app.state.reranker_service = RerankerService()
 
     # Redis + Cache (STAB-04, graceful degradation per Pitfall 4)
@@ -136,6 +143,7 @@ async def lifespan(app: FastAPI):
             "reranker_service": app.state.reranker_service,
             "document_service": app.state.document_service,
             "drug_management_service": app.state.drug_management_service,
+            "model_pool": app.state.model_pool,
         }
     )
 

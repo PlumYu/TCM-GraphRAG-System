@@ -34,3 +34,4 @@ class AgentState(TypedDict):
     entities: list[str]  # 提取的实体
     user_id: int  # 当前用户 ID（供工具获取体质等信息）
     metrics: MetricsAccumulator  # D-16: Accumulated retrieval latency and token usage
+    model_tier: str  # "light" or "heavy", set by triage_node (D-02, LLM-04)

@@ -1,4 +1,4 @@
-"""统一 LLM 服务，通过 ChatOpenAI 兼容接口支持 Qwen、GLM、DeepSeek 等多模型供应商。"""
+"""统一 LLM 服务，通过 ModelPool 支持多供应商分层路由和故障转移。"""
 
 import logging
 from typing import AsyncIterator
@@ -13,7 +13,7 @@ from tenacity import (
     wait_exponential,
 )
 
-from app.core.config import settings
+from app.services.model_pool import ModelPool, ModelTier
 
 logger = logging.getLogger(__name__)
 
@@ -38,98 +38,63 @@ _llm_retry = retry(
 
 class LLMService:
     """
-    统一 LLM 服务，支持多供应商切换。
+    统一 LLM 服务，通过 ModelPool 实现多供应商分层路由。
 
-    通过 LLM_PROVIDER 环境变量控制供应商切换。
-    所有供应商均通过 ChatOpenAI 兼容接口调用。
+    通过构造函数注入 ModelPool，支持 tier-based 路由（light/heavy）。
     """
 
-    _instance = None
-    _llm: ChatOpenAI = None
+    def __init__(self, model_pool: ModelPool) -> None:
+        self._pool = model_pool
 
-    # 供应商配置映射（参考 RESEARCH.md Pattern 4）
-    PROVIDER_CONFIGS = {
-        "qwen": {
-            "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
-            "default_model": "qwen-plus",
-        },
-        "glm": {
-            "base_url": "https://open.bigmodel.cn/api/paas/v4/",
-            "default_model": "glm-4",
-        },
-        "deepseek": {
-            "base_url": "https://api.deepseek.com/v1",
-            "default_model": "deepseek-chat",
-        },
-    }
-
-    def __new__(cls):
-        """单例模式，确保全局只有一个 LLM 实例。"""
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-            cls._instance._initialize()
-        return cls._instance
-
-    def _initialize(self):
-        """根据供应商配置初始化 ChatOpenAI 实例。"""
-        provider = settings.LLM_PROVIDER.lower()
-        if provider not in self.PROVIDER_CONFIGS:
-            logger.warning(
-                "未知的 LLM 供应商，回退到 qwen",
-                extra={"requested": provider, "fallback": "qwen"},
-            )
-            provider = "qwen"
-
-        config = self.PROVIDER_CONFIGS[provider]
-
-        # 允许通过 settings 覆盖（参考 CONTEXT.md）
-        base_url = settings.LLM_BASE_URL or config["base_url"]
-        model = settings.LLM_MODEL_NAME or config["default_model"]
-        api_key = settings.LLM_API_KEY_RESOLVED  # 处理向后兼容
-
-        self._llm = ChatOpenAI(
-            api_key=api_key,
-            base_url=base_url,
-            model=model,
-            temperature=0,  # 沿用 nodes.py 中的模式
-        )
-
-        logger.info(
-            "LLM 服务初始化完成",
-            extra={
-                "provider": provider,
-                "model": model,
-                "base_url": base_url,
-            },
-        )
-
-    def get_llm(self) -> ChatOpenAI:
-        """获取 ChatOpenAI 实例供直接使用。"""
-        return self._llm
+    def get_llm(self, tier: str = "heavy") -> ChatOpenAI:
+        """获取指定 tier 的 ChatOpenAI 实例。"""
+        model_tier = ModelTier(tier)
+        return self._pool.get_llm(model_tier)
 
     @_llm_retry
-    async def call(self, messages: list[dict]) -> str:
+    async def call(self, messages: list[dict], tier: str = "heavy") -> str:
         """
-        非流式调用。
+        非流式调用，支持 tier 路由和故障转移 (D-10)。
 
         Args:
             messages: 消息字典列表，包含 role 和 content
+            tier: 模型分层，"light" 或 "heavy"
 
         Returns:
             响应内容字符串
         """
-        response = await self._llm.ainvoke(messages)
-        return response.content
+        llm = self.get_llm(tier=tier)
+        provider_name = self._pool.get_provider_name(llm)
+        logger.info(
+            "LLM call",
+            extra={"tier": tier, "provider": provider_name},
+        )
+        try:
+            response = await llm.ainvoke(messages)
+            return response.content
+        except Exception as e:
+            if _is_retryable_llm_error(e) and provider_name:
+                self._pool.mark_unhealthy(provider_name)
+            raise
 
-    async def stream(self, messages: list[dict]) -> AsyncIterator[str]:
+    async def stream(
+        self, messages: list[dict], tier: str = "heavy"
+    ) -> AsyncIterator[str]:
         """
         流式调用，用于 SSE 响应。
 
         Args:
             messages: 消息字典列表，包含 role 和 content
+            tier: 模型分层，"light" 或 "heavy"
 
         Yields:
             文本片段字符串
         """
-        async for chunk in self._llm.astream(messages):
+        llm = self.get_llm(tier=tier)
+        provider_name = self._pool.get_provider_name(llm)
+        logger.info(
+            "LLM stream",
+            extra={"tier": tier, "provider": provider_name},
+        )
+        async for chunk in llm.astream(messages):
             yield chunk.content

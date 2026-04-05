@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: milestone
-status: verifying
-stopped_at: Completed 02-05-PLAN.md
-last_updated: "2026-04-04T18:46:13.793Z"
-last_activity: 2026-04-04
+status: executing
+stopped_at: Completed 03-01-PLAN.md
+last_updated: "2026-04-05T03:47:49.859Z"
+last_activity: 2026-04-05 -- Phase 03 execution started
 progress:
   total_phases: 4
   completed_phases: 2
-  total_plans: 10
-  completed_plans: 10
-  percent: 43
+  total_plans: 15
+  completed_plans: 11
+  percent: 47
 ---
 
 # Project State
@@ -21,16 +21,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-04)
 
 **Core value:** Users get evidence-backed TCM answers with traceable sources -- explainability and accuracy over everything.
-**Current focus:** Phase 02 — retrieval-quality-observability
+**Current focus:** Phase 03 — knowledge-management-pipeline
 
 ## Current Position
 
-Phase: 3
-Plan: Not started
-Status: All plans executed, pending verification
-Last activity: 2026-04-04
+Phase: 03 (knowledge-management-pipeline) — EXECUTING
+Plan: 2 of 5
+Status: Executing Phase 03
+Last activity: 2026-04-05 -- Completed 03-01-PLAN.md
 
-Progress: [████▌░░░░░] 43%
+Progress: [████▊░░░░░] 47%
 
 ## Performance Metrics
 
@@ -58,6 +58,7 @@ Progress: [████▌░░░░░] 43%
 | Phase 02 P03 | 8m | 2 tasks | 4 files |
 | Phase 02 P04 | 5m | 2 tasks | 7 files |
 | Phase 02 P05 | 6m | 2 tasks | 8 files |
+| Phase 03 P01 | 58m | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -84,6 +85,9 @@ Recent decisions affecting current work:
 - [02-05] Use LangchainLLMWrapper to wrap project's ChatOpenAI for Ragas evaluation (D-17)
 - [02-05] Online mode calls actual hybrid_retrieve() per sample; offline mode uses reference as context proxy
 - [02-05] Eval pipeline isolated in evals/ directory with optional dependency group
+- [03-01] Use RecursiveCharacterTextSplitter with Chinese sentence separators for TCM text chunking
+- [03-01] Batch embedding at EMBEDDING_BATCH_SIZE=100 to prevent OOM on large documents
+- [03-01] tcm_terms.txt generated from project data files plus common TCM terms (416 total)
 
 ### Pending Todos
 
@@ -98,6 +102,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-04-05T00:35:00Z
-Stopped at: Completed 02-05-PLAN.md
+Last session: 2026-04-05T03:50:20Z
+Stopped at: Completed 03-01-PLAN.md
 Resume file: None

@@ -19,9 +19,9 @@ Requirements for v2.0 release. Each maps to roadmap phases.
 
 ### Knowledge Management (KNOW)
 
-- [ ] **KNOW-01**: 用户可上传 PDF/Word/TXT/Markdown 文档，系统自动解析并入库
+- [x] **KNOW-01**: 用户可上传 PDF/Word/TXT/Markdown 文档，系统自动解析并入库
 - [ ] **KNOW-02**: 文档解析和向量化通过异步任务队列处理，前端显示处理进度
-- [ ] **KNOW-03**: 文档使用语义/结构感知分块策略，保留中药术语和方剂名完整性
+- [x] **KNOW-03**: 文档使用语义/结构感知分块策略，保留中药术语和方剂名完整性
 - [ ] **KNOW-04**: 用户可在线增加、编辑、删除中药条目，变更同步到 MySQL + Neo4j + Qdrant 三库
 - [ ] **KNOW-05**: 用户可查看已上传文档列表，支持按名称搜索和按时间排序
 - [ ] **KNOW-06**: 用户可删除已上传的文档及其对应的向量索引
@@ -90,9 +90,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | STAB-05 | Phase 2 | Complete |
 | STAB-06 | Phase 1 | Complete |
 | STAB-07 | Phase 1 | Complete |
-| KNOW-01 | Phase 3 | Pending |
+| KNOW-01 | Phase 3 | Complete |
 | KNOW-02 | Phase 3 | Pending |
-| KNOW-03 | Phase 3 | Pending |
+| KNOW-03 | Phase 3 | Complete |
 | KNOW-04 | Phase 3 | Pending |
 | KNOW-05 | Phase 3 | Pending |
 | KNOW-06 | Phase 3 | Pending |

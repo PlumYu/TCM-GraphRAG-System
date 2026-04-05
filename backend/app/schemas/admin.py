@@ -1,10 +1,10 @@
-"""Admin schemas for drug CRUD operations (KNOW-04)."""
+"""管理后台 Schema：中药 CRUD 请求/响应模型（KNOW-04）。"""
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class DrugCreateRequest(BaseModel):
-    """Request model for creating a new drug entry."""
+    """创建中药条目的请求模型。"""
 
     name: str = Field(min_length=1, max_length=255)
     ingredients: str = Field(min_length=1)
@@ -18,9 +18,9 @@ class DrugCreateRequest(BaseModel):
 
 
 class DrugUpdateRequest(BaseModel):
-    """Request model for updating an existing drug entry.
+    """更新中药条目的请求模型。
 
-    All fields optional -- only non-None fields are applied.
+    所有字段可选 -- 仅非 None 字段会被更新。
     """
 
     name: str | None = Field(default=None, min_length=1, max_length=255)
@@ -35,7 +35,7 @@ class DrugUpdateRequest(BaseModel):
 
 
 class DrugAdminOut(BaseModel):
-    """Response model for admin drug operations with sync status."""
+    """管理后台中药操作的响应模型（含同步状态）。"""
 
     id: int
     name: str

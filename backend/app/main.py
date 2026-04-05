@@ -114,6 +114,15 @@ async def lifespan(app: FastAPI):
     app.state.memory_service = MemoryService()
     logger.info("服务初始化完成", extra={"phase": "services_ready"})
 
+    # 初始化 DrugManagementService（KNOW-04）
+    from app.services.drug_management_service import DrugManagementService
+
+    app.state.drug_management_service = DrugManagementService(
+        graph_service=app.state.graph_service,
+        vector_service=app.state.vector_service,
+        cache_service=app.state.cache_service,
+    )
+
     # Register services for agent tools (Pitfall 2 workaround)
     register_services(
         {
@@ -125,6 +134,7 @@ async def lifespan(app: FastAPI):
             "cache_service": app.state.cache_service,  # May be None
             "reranker_service": app.state.reranker_service,
             "document_service": app.state.document_service,
+            "drug_management_service": app.state.drug_management_service,
         }
     )
 
@@ -172,6 +182,7 @@ app.include_router(graph.router, prefix="/api", tags=["图谱可视化"])
 app.include_router(user.router, prefix="/api", tags=["用户管理"])
 app.include_router(memory.router, prefix="/api", tags=["记忆管理"])
 app.include_router(documents.router, prefix="/api/documents", tags=["文档管理"])
+app.include_router(admin_router_module.router, prefix="/api/admin", tags=["管理后台"])
 
 # 调试模式入口
 if __name__ == "__main__":

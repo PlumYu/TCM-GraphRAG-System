@@ -1,8 +1,7 @@
-"""Drug management service with three-database sync (KNOW-04).
+"""中药管理服务：三库同步 CRUD（KNOW-04）。
 
-Handles create/update/delete of drug entries across MySQL (Tortoise ORM),
-Neo4j (knowledge graph), and Qdrant (vector index), with sync_status tracking
-for partial failure visibility.
+负责中药条目在 MySQL（Tortoise ORM）、Neo4j（知识图谱）、Qdrant（向量索引）
+三个数据库间的创建/更新/删除操作，通过 sync_status 追踪同步状态以暴露部分失败。
 """
 
 from __future__ import annotations
@@ -19,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 
 class DrugManagementService:
-    """Three-database drug CRUD with sync tracking."""
+    """三库中药 CRUD 服务，支持同步状态追踪。"""
 
     def __init__(
         self,
@@ -32,7 +31,7 @@ class DrugManagementService:
         self.cache_service = cache_service
 
     def _build_drug_text(self, drug: Drug) -> str:
-        """Concatenate drug fields into embedding text for Qdrant."""
+        """拼接中药字段为 Qdrant 嵌入文本。"""
         parts = [drug.name, drug.ingredients, drug.functions]
         if drug.character:
             parts.append(drug.character)
@@ -43,14 +42,14 @@ class DrugManagementService:
         return " ".join(parts)
 
     async def create_drug(self, data: DrugCreateRequest) -> tuple[Drug, str]:
-        """Create drug in MySQL, Neo4j, and Qdrant.
+        """在 MySQL、Neo4j、Qdrant 中创建中药条目。
 
-        Returns (drug, sync_status) where sync_status is one of:
-        "synced", "neo4j_failed", "qdrant_failed", "partial".
+        返回 (drug, sync_status)，sync_status 取值：
+        "synced" / "neo4j_failed" / "qdrant_failed" / "partial"。
         """
         sync_status = "synced"
 
-        # Step 1: MySQL via Tortoise ORM
+        # 第一步：写入 MySQL
         drug = await Drug.create(
             name=data.name,
             ingredients=data.ingredients,
@@ -61,7 +60,7 @@ class DrugManagementService:
             precautions=data.precautions,
         )
 
-        # Step 2: Neo4j -- MERGE drug node + relationships
+        # 第二步：Neo4j -- MERGE 药物节点 + 关系
         neo4j_id = -1
         try:
             with self.graph_service.driver.session() as session:
@@ -77,7 +76,7 @@ class DrugManagementService:
                 record = result.single()
                 neo4j_id = record["neo4j_id"] if record else -1
 
-                # Create symptom relationships
+                # 创建症状关系
                 for symptom in data.symptoms:
                     session.run(
                         "MATCH (d:Drug {name: $drug_name}) "
@@ -86,7 +85,7 @@ class DrugManagementService:
                         drug_name=drug.name,
                         symptom_name=symptom,
                     )
-                # Create ingredient relationships
+                # 创建成分关系
                 for ing in data.ingredient_names:
                     session.run(
                         "MATCH (d:Drug {name: $drug_name}) "
@@ -102,7 +101,7 @@ class DrugManagementService:
             )
             sync_status = "neo4j_failed"
 
-        # Step 3: Qdrant -- embed and upsert
+        # 第三步：Qdrant -- 嵌入并写入向量
         try:
             text = self._build_drug_text(drug)
             vectors = self.vector_service.embed_texts([text])
@@ -123,7 +122,7 @@ class DrugManagementService:
             else:
                 sync_status = "partial"
 
-        # Step 4: Cache invalidation
+        # 第四步：缓存失效
         await self._invalidate_cache()
 
         return drug, sync_status
@@ -131,9 +130,9 @@ class DrugManagementService:
     async def update_drug(
         self, drug_id: int, data: DrugUpdateRequest
     ) -> tuple[Drug, str]:
-        """Update drug across all three databases.
+        """更新三库中的中药条目。
 
-        Returns (drug, sync_status). Raises ValueError if drug not found.
+        返回 (drug, sync_status)。未找到时抛出 ValueError。
         """
         drug = await Drug.get_or_none(id=drug_id)
         if drug is None:
@@ -141,7 +140,7 @@ class DrugManagementService:
 
         sync_status = "synced"
 
-        # Step 1: Update MySQL -- only non-None fields
+        # 第一步：更新 MySQL -- 仅更新非 None 字段
         update_fields: list[str] = []
         for field_name in (
             "name",
@@ -160,7 +159,7 @@ class DrugManagementService:
         if update_fields:
             await drug.save(update_fields=update_fields)
 
-        # Step 2: Neo4j -- MERGE by name, update properties
+        # 第二步：Neo4j -- 按名称 MERGE 并更新属性
         try:
             with self.graph_service.driver.session() as session:
                 session.run(
@@ -171,9 +170,9 @@ class DrugManagementService:
                     ingredients=drug.ingredients,
                     functions=drug.functions,
                 )
-                # Update symptom relationships if provided
+                # 更新症状关系（如提供）
                 if data.symptoms is not None:
-                    # Remove old TREATS relationships
+                    # 删除旧的 TREATS 关系
                     session.run(
                         "MATCH (d:Drug {name: $name})-[r:TREATS]->() DELETE r",
                         name=drug.name,
@@ -186,7 +185,7 @@ class DrugManagementService:
                             drug_name=drug.name,
                             symptom_name=symptom,
                         )
-                # Update ingredient relationships if provided
+                # 更新成分关系（如提供）
                 if data.ingredient_names is not None:
                     session.run(
                         "MATCH (d:Drug {name: $name})-[r:CONTAINS]->() DELETE r",
@@ -207,7 +206,7 @@ class DrugManagementService:
             )
             sync_status = "neo4j_failed"
 
-        # Step 3: Re-embed and upsert to Qdrant
+        # 第三步：重新嵌入并更新 Qdrant
         try:
             text = self._build_drug_text(drug)
             vectors = self.vector_service.embed_texts([text])
@@ -228,15 +227,15 @@ class DrugManagementService:
             else:
                 sync_status = "partial"
 
-        # Step 4: Cache invalidation
+        # 第四步：缓存失效
         await self._invalidate_cache()
 
         return drug, sync_status
 
     async def delete_drug(self, drug_id: int) -> str:
-        """Delete drug from Qdrant, Neo4j, then MySQL.
+        """按 Qdrant -> Neo4j -> MySQL 顺序删除中药条目。
 
-        Returns sync_status. Raises ValueError if drug not found.
+        返回 sync_status。未找到时抛出 ValueError。
         """
         drug = await Drug.get_or_none(id=drug_id)
         if drug is None:
@@ -244,7 +243,7 @@ class DrugManagementService:
 
         sync_status = "synced"
 
-        # Step 1: Delete from Qdrant first (prevent orphaned vectors)
+        # 第一步：先删 Qdrant（防止孤立向量）
         try:
             from qdrant_client.models import PointIdsList
 
@@ -260,7 +259,7 @@ class DrugManagementService:
             )
             sync_status = "qdrant_failed"
 
-        # Step 2: Delete from Neo4j (DETACH DELETE removes node + all edges)
+        # 第二步：删除 Neo4j 节点（DETACH DELETE 同时删除所有边）
         try:
             with self.graph_service.driver.session() as session:
                 session.run(
@@ -277,16 +276,16 @@ class DrugManagementService:
             else:
                 sync_status = "partial"
 
-        # Step 3: Delete from MySQL
+        # 第三步：删除 MySQL 记录
         await drug.delete()
 
-        # Step 4: Cache invalidation
+        # 第四步：缓存失效
         await self._invalidate_cache()
 
         return sync_status
 
     async def _invalidate_cache(self) -> None:
-        """Invalidate retrieval cache after drug data changes."""
+        """中药数据变更后清除检索缓存。"""
         if self.cache_service is not None:
             try:
                 await self.cache_service.invalidate_collection("tcm_drugs")

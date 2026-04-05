@@ -45,48 +45,69 @@ async def get_current_user(
     return user
 
 
-# D-01: Service DI helpers for routers via Depends()
+# D-01: 路由服务依赖注入辅助函数
 def get_graph_service(request: Request) -> TCMGraphService:
-    """Get TCMGraphService from app state."""
+    """从应用状态获取 TCMGraphService。"""
     return request.app.state.graph_service
 
 
 def get_vector_service(request: Request) -> VectorService:
-    """Get VectorService from app state."""
+    """从应用状态获取 VectorService。"""
     return request.app.state.vector_service
 
 
 def get_hybrid_retrieval(request: Request) -> HybridRetrievalService:
-    """Get HybridRetrievalService from app state."""
+    """从应用状态获取 HybridRetrievalService。"""
     return request.app.state.hybrid_retrieval
 
 
 def get_llm_service(request: Request) -> LLMService:
-    """Get LLMService from app state."""
+    """从应用状态获取 LLMService。"""
     return request.app.state.llm_service
 
 
 def get_memory_service(request: Request) -> MemoryService:
-    """Get MemoryService from app state."""
+    """从应用状态获取 MemoryService。"""
     return request.app.state.memory_service
 
 
 def get_cache_service(request: Request):
-    """Get CacheService from app state (may be None if Redis unavailable)."""
+    """从应用状态获取 CacheService（Redis 不可用时为 None）。"""
     return request.app.state.cache_service
 
 
 def get_reranker_service(request: Request):
-    """Get RerankerService from app state."""
+    """从应用状态获取 RerankerService。"""
     return request.app.state.reranker_service
 
 
-# KNOW-01: Document management DI helpers
+# KNOW-01: 文档管理依赖注入
 def get_document_service(request: Request) -> DocumentService:
-    """Get DocumentService from app state."""
+    """从应用状态获取 DocumentService。"""
     return request.app.state.document_service
 
 
 def get_redis(request: Request):
-    """Get Redis client from app state (may be None)."""
+    """从应用状态获取 Redis 客户端（可能为 None）。"""
     return request.app.state.redis
+
+
+# KNOW-04: 中药管理依赖注入
+def get_drug_management_service(request: Request) -> "DrugManagementService":
+    """从应用状态获取 DrugManagementService。"""
+    from app.services.drug_management_service import DrugManagementService  # noqa: F811
+
+    svc: DrugManagementService = request.app.state.drug_management_service
+    return svc
+
+
+async def get_superuser(
+    user: User = Depends(get_current_user),
+) -> User:
+    """超级用户权限校验，非超级用户返回 403。"""
+    if not user.is_superuser:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required",
+        )
+    return user

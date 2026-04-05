@@ -48,6 +48,16 @@ class Settings(BaseSettings):
     # Agent 配置
     AGENT_MAX_STEPS: int = 5
 
+    # Multi-model pool (LLM-01, D-01)
+    MODEL_POOL_CONFIG: str = "[]"
+
+    # Ollama local model (LLM-02, D-05/D-06/D-07)
+    OLLAMA_BASE_URL: str = "http://localhost:11434/v1"
+    OLLAMA_MODEL: str = "qwen2.5:7b"
+    OLLAMA_ENABLED: bool = False
+    OLLAMA_TIER: str = "heavy"
+    OLLAMA_PRIORITY: int = 10
+
     # Mem0 configuration (MEMO-01)
     MEM0_COLLECTION: str = "tcm_memories"
     MEM0_EMBEDDING_MODEL: str = "BAAI/bge-large-zh-v1.5"  # Reuse Phase 2 model

@@ -59,6 +59,11 @@ class Settings(BaseSettings):
     # Redis 配置 (STAB-04)
     REDIS_URL: str = "redis://localhost:6379/0"
 
+    # Document upload 配置 (KNOW-01)
+    UPLOAD_DIR: str = "uploads"
+    MAX_UPLOAD_SIZE: int = 52428800  # 50MB
+    DOCUMENT_COLLECTION: str = "tcm_documents"
+
     @property
     def DATABASE_URL(self) -> str:
         """Tortoise ORM 格式的数据库连接 URL（mysql://，非 mysql+aiomysql://）。"""
@@ -85,7 +90,12 @@ TORTOISE_ORM = {
     },
     "apps": {
         "models": {
-            "models": ["app.models.user", "app.models.drug", "app.models.history"],
+            "models": [
+                "app.models.user",
+                "app.models.drug",
+                "app.models.history",
+                "app.models.document",
+            ],
             "default_connection": "default",
         }
     },

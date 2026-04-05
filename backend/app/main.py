@@ -33,7 +33,7 @@ async def lifespan(app: FastAPI):
         "数据库初始化完成",
         extra={
             "db_url": settings.DATABASE_URL,
-            "tables": ["users", "drugs", "chat_history"],
+            "tables": ["users", "drugs", "chat_history", "documents"],
         },
     )
 
@@ -73,6 +73,38 @@ async def lifespan(app: FastAPI):
         app.state.redis = None
         app.state.cache_service = None
 
+    # Ensure tcm_documents collection for uploaded content (KNOW-01)
+    from qdrant_client.models import Distance, PayloadSchemaType, VectorParams
+
+    if not app.state.vector_service.client.collection_exists(
+        settings.DOCUMENT_COLLECTION
+    ):
+        app.state.vector_service.client.create_collection(
+            collection_name=settings.DOCUMENT_COLLECTION,
+            vectors_config=VectorParams(size=1024, distance=Distance.COSINE),
+        )
+        logger.info(
+            "Qdrant collection created",
+            extra={"collection": settings.DOCUMENT_COLLECTION},
+        )
+    # Create payload index for document_id filtering (KNOW-06)
+    try:
+        app.state.vector_service.client.create_payload_index(
+            collection_name=settings.DOCUMENT_COLLECTION,
+            field_name="document_id",
+            field_schema=PayloadSchemaType.INTEGER,
+        )
+    except Exception:
+        pass  # Index may already exist
+
+    # Initialize DocumentService (KNOW-01)
+    from app.services.document_service import DocumentService
+
+    app.state.document_service = DocumentService(
+        vector_service=app.state.vector_service,
+        redis_client=app.state.redis,
+    )
+
     app.state.hybrid_retrieval = HybridRetrievalService(
         vector_service=app.state.vector_service,
         graph_service=app.state.graph_service,
@@ -92,6 +124,7 @@ async def lifespan(app: FastAPI):
             "memory_service": app.state.memory_service,
             "cache_service": app.state.cache_service,  # May be None
             "reranker_service": app.state.reranker_service,
+            "document_service": app.state.document_service,
         }
     )
 

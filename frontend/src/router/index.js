@@ -10,6 +10,8 @@ import Graph from "../views/Graph.vue"; // 新增知识图谱页组件
 import ConstitutionTest from "../views/ConstitutionTest.vue";
 import Profile from "../views/Profile.vue";
 import Memories from "../views/Memories.vue";
+import Documents from "../views/Documents.vue";
+import Admin from "../views/Admin.vue";
 
 const routes = [
   // ✅ 1. 单独的登录页
@@ -37,7 +39,9 @@ const routes = [
       { path: "chat", component: Chat },
       { path: "profile", component: Profile },
       { path: "memories", component: Memories },
+      { path: "documents", component: Documents },
       { path: "graph", component: Graph }, // 懒加载知识图谱页
+      { path: "admin", component: Admin },
     ],
   },
 ];

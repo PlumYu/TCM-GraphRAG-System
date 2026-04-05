@@ -123,5 +123,6 @@ async def get_user_profile(current_user: User = Depends(get_current_user)):
             "email": current_user.email,
             "gender": current_user.gender,
             "constitutions": current_user.constitutions or [],
+            "is_superuser": current_user.is_superuser,
         },
     }

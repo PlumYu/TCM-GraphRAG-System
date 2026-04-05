@@ -11,7 +11,8 @@ from app.core.config import TORTOISE_ORM, settings
 from app.core.logging import setup_logging
 
 # 导入路由
-from app.routers import auth, chat, drugs, graph, memory, user
+from app.routers import admin as admin_router_module
+from app.routers import auth, chat, documents, drugs, graph, memory, user
 
 logger = logging.getLogger(__name__)
 

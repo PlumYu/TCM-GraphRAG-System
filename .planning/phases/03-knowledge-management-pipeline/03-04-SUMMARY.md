@@ -32,6 +32,8 @@ key-files:
     - frontend/src/router/index.js
     - frontend/src/layout/MainLayout.vue
     - backend/app/routers/user.py
+    - backend/app/main.py
+    - frontend/src/views/Chat.vue
 
 key-decisions:
   - "documentStore 使用 Pinia Composition API 风格（与 authStore/chatStore 一致）"
@@ -74,9 +76,13 @@ completed: 2026-04-05
 - `frontend/src/router/index.js` — 新增 /documents 和 /admin 路由
 - `frontend/src/layout/MainLayout.vue` — 侧边栏新增导航链接
 - `backend/app/routers/user.py` — 用户资料增加 is_superuser 字段
+- `backend/app/main.py` — 修复 documents/admin 路由导入缺失
+- `frontend/src/views/Chat.vue` — 修复模板缺失的闭合标签
 
 ## Deviations from Plan
 - 增加了 backend user.py 修改（返回 is_superuser），计划中未列出但前端需要
+- 修复了 backend main.py 缺失的 documents/admin 路由导入
+- 修复了 Chat.vue 模板中缺失的闭合标签（预存问题，阻塞构建）
 
 ## Issues Encountered
 - Chat.vue 已有构建错误（Element missing end tag），与本次改动无关

@@ -161,6 +161,7 @@
               :citations="msg.sourceCitations"
             />
           </div>
+        </div>
         <div class="input-wrapper">
           <input
             v-model="userInput"

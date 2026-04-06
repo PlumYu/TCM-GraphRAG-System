@@ -49,15 +49,19 @@
 - ✓ 舌诊辅助分析（舌象特征 + 证型映射） — v2.0 Phase 04
 - ✓ 语音问诊（Web Speech API + ASR fallback） — v2.0 Phase 04
 
+<!-- v2.1 Phase 05 修复 -->
+
+- ✓ SSE `done` 事件异常路径保障（前端双重重置） — v2.1 Phase 05
+- ✓ `session_id=default` 消除，改为必传非空参数 — v2.1 Phase 05
+- ✓ Legacy graph 死代码清理（route_triage_react 移除） — v2.1 Phase 05
+- ✓ BGE 模型 VectorService 单例化（DI 管理） — v2.1 Phase 05
+- ✓ 系统提示词统一到 prompts.py — v2.1 Phase 05
+- ✓ 修复 deferred-items 中 6 项测试失败（BUG-03~06） — v2.1 Phase 05
+
 ### Active
 
 <!-- v2.1 技术债清理与生产加固 -->
 
-- [ ] 修复 `done` SSE 事件异常路径丢失
-- [ ] 修复 `session_id=default` 混淆问题
-- [ ] 移除 Legacy graph 死代码
-- [ ] 修复 BGE 模型双重实例化
-- [ ] 系统提示词去重提取
 - [ ] CORS 白名单配置化
 - [ ] 密码强度校验
 - [ ] 数据库端口绑定 127.0.0.1
@@ -65,7 +69,6 @@
 - [ ] MySQL 5.7 → 8.4 升级
 - [ ] Neo4j 同步驱动 → 异步驱动
 - [ ] N+1 会话查询修复
-- [ ] 修复 deferred-items 中 4 项测试失败
 - [ ] 补充 ReAct Agent 集成测试
 - [ ] 补充体质评分逻辑测试
 - [ ] 补充会话端点测试
@@ -95,7 +98,7 @@
 
 ## Context
 
-**当前状态：** v2.0 已完成 — 4 个阶段、21 个计划全部交付。系统从 v1.0 原型升级为生产质量系统。
+**当前状态：** v2.1 Phase 5 完成 — Bug 修复与死代码清理。prompts.py 语法修复、graph.py 死函数清理、session_id 强制必传、提示词统一、6 项失败测试修复。
 
 **代码规模：** 13,002 LOC Python + 6,693 LOC TypeScript/Vue
 
@@ -152,4 +155,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-04-06 after v2.1 milestone start*
+*Last updated: 2026-04-07 after v2.1 Phase 5 completion*

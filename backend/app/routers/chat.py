@@ -1,330 +1,299 @@
-# backend/app/routers/chat.py
-from fastapi import APIRouter, Depends, Request
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, or_, update
-from fastapi.responses import StreamingResponse
-import jieba
+"""Chat router for AI conversations and streaming responses."""
+
 import json
-import asyncio
-import anyio  # 🚨 引入异步护盾
+import logging
+import uuid
 
-from app.db.session import get_db
-from app.models.history import ChatHistory  # ✅ 找回历史记录模型
-from app.models.user import User            # ✅ 找回用户模型
-from app.services.llm import call_qwen_multi_turn, call_qwen_stream  # ✅ 找回 LLM 调用函数
-from app.deps import get_current_user       # ✅ 找回登录验证
+import anyio
+import jieba
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
 
-# ✅ 引入图谱检索大杀器
-from app.services.graph_service import tcm_graph
-from app.agent.graph import build_tcm_graph
-tcm_agent = build_tcm_graph()
+from app.agent.graph import build_react_agent_graph
+from app.agent.state import AgentState
+from app.api.event_mapper import build_conflict_warning, map_astream_event
+from app.api.sse_events import SSEEventType, error_code, sse_event
+from app.deps import get_current_user, get_graph_service
+from app.models.history import ChatHistory
+from app.models.user import User
+from app.services.graph_service import TCMGraphService
+
+logger = logging.getLogger(__name__)
+react_agent = build_react_agent_graph()
 
 router = APIRouter()
 
-# 🛑 1. 定义停用词表 (Stop Words)
-# 这些词在搜索时没有任何区分度，必须剔除，否则会“污染”搜索结果
+# Stop words for search filtering
 STOP_WORDS = {
-    "颗粒", "胶囊", "片", "丸", "口服液", "注射液", "糖浆", "软胶囊", "分散片", 
-    "有没有", "什么", "怎么", "办", "副作用", "不良反应", "症状", "功效", "作用", "主治",
-    "有点", "感觉", "觉得", "可能", "是不是", "药", "中药", "吃", "用"
+    "颗粒",
+    "胶囊",
+    "片",
+    "丸",
+    "口服液",
+    "注射液",
+    "糖浆",
+    "软胶囊",
+    "分散片",
+    "有没有",
+    "什么",
+    "怎么",
+    "办",
+    "副作用",
+    "不良反应",
+    "症状",
+    "功效",
+    "作用",
+    "主治",
+    "有点",
+    "感觉",
+    "觉得",
+    "可能",
+    "是不是",
+    "药",
+    "中药",
+    "吃",
+    "用",
 }
+
 
 @router.post("/chat/stream")
 async def chat_stream(
     request: Request,
-    question: str, 
+    question: str,
     session_id: str = "default",
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ):
-    """
-    🌿 本草·循证 - 流式聊天接口 (Agent 思维链透明版)
-    """
-    # --- 1. 存入用户消息与 AI 占位符 ---
-    user_msg = ChatHistory(user_id=current_user.id, session_id=session_id, role="user", content=question)
-    db.add(user_msg)
+    """TCM streaming chat endpoint with Agent reasoning."""
+    # --- 1. Save user message and AI placeholder ---
+    user_msg = ChatHistory(
+        user_id=current_user.id, session_id=session_id, role="user", content=question
+    )
+    await user_msg.save()
 
-    ai_msg = ChatHistory(user_id=current_user.id, session_id=session_id, role="ai", content="正在思考...")
-    db.add(ai_msg)
-    await db.commit()
-    await db.refresh(ai_msg)
-    ai_msg_id = ai_msg.id 
+    ai_msg = ChatHistory(
+        user_id=current_user.id, session_id=session_id, role="ai", content="正在思考..."
+    )
+    await ai_msg.save()
 
-    # --- 2. 提前查好历史记录 ---
-    history_stmt = select(ChatHistory).where(
-        ChatHistory.user_id == current_user.id,
-        ChatHistory.session_id == session_id
-    ).order_by(ChatHistory.created_at.desc(), ChatHistory.id.desc()).limit(6)
-    
-    history_result = await db.execute(history_stmt)
-    past_messages_raw = history_result.scalars().all()
-    past_messages = [m for m in past_messages_raw if m.id != user_msg.id]
-    past_messages.reverse()
-
-    # 🌟 新增：提前解析用户的性别和体质
-    user_gender = current_user.gender
-    user_constitutions = current_user.constitutions or []
-    constitution_str = "、".join(user_constitutions) if user_constitutions else "尚未进行体质测试"
-    call_sign = "哥哥" if user_gender == "男" else "姐姐"
-    # --- 3. 全新的流式响应生成器（Agent 直播间） ---
-    async def event_generator():
-        full_answer = ""
+    # --- 2. Streaming response generator ---
+    def extract_content_from_event(sse_str: str) -> str:
+        """Extract text content from content SSE event."""
         try:
-            # 🚨 播报状态 1：开始呼叫 Agent
-            yield f"data: {json.dumps({'type': 'status', 'msg': '🔍 小元正在呼叫智能体分析病情...'})}\n\n"
-            await asyncio.sleep(0.1) 
-            
-            # 👇 --- 核心修改：给 Agent 注入短期记忆 --- 👇
-            if past_messages:
-                # 只取最近两轮（4条）对话，防止太长干扰提取
-                recent_msgs = past_messages[-4:]
-                history_str = "\n".join([f"{'用户' if m.role == 'user' else '小元'}: {m.content}" for m in recent_msgs])
-                agent_input = f"【历史对话】:\n{history_str}\n\n【用户最新补充】:\n{question}"
-            else:
-                agent_input = question
+            data_json = sse_str.replace("data: ", "").strip()
+            payload = json.loads(data_json)
+            if payload.get("type") == "content":
+                return payload.get("data", {}).get("text", "")
+        except Exception:
+            pass
+        return ""
 
-            # 获取 LangGraph 智能体的完整返回结果 (传入带记忆的 agent_input)
-            rag_result = await asyncio.to_thread(tcm_agent.invoke, {
-                "question": agent_input,
-                "user_profile": {
-                    "gender": user_gender,
-                    "constitutions": user_constitutions
-                }
-            })
-            
-            # --- 提取三大信号灯 ---
-            is_chat = rag_result.get("is_chat", False)
-            needs_clarification = rag_result.get("needs_clarification", False)
-            clarify_msg = rag_result.get("clarify_msg", "")
-            
-            warning_prompt = ""
-            context_str = ""
+    async def event_generator():
+        """SSE event generator with astream(version='v2') and terminal guarantee."""
+        nonlocal session_id
+        session_id = session_id or str(uuid.uuid4())[:8]
+        full_answer = ""
+        collected_citations: list[dict] = []
+        final_state_metrics: dict | None = None
 
-            # ==========================================
-            # 🌿 分支 A：[新增] 判定为闲聊 -> 开启陪聊模式
-            # ==========================================
-            if is_chat:
-                yield f"data: {json.dumps({'type': 'status', 'msg': f'✨ 正在和{call_sign}谈心...'})}\n\n"
-                
-                # 🌟 这里的 Prompt 必须包含用户的具体问题，否则它不知道你在委屈啥
-                current_round_prompt = f"""
-                【用户正在跟你分享心情/闲聊】：
-                "{question}"
+        # Emit agent_start
+        yield sse_event(SSEEventType.AGENT_START, {"session_id": session_id})
 
-                【你的身份】：中医小师妹“小元”。
-                【你的任务】：
-                1. 针对用户上面这句话，给出极高情绪价值的回复。被骂了要抱抱，委屈了要安慰。
-                2. 绝对严禁推荐药物！
-                3. 顺带提一句体质关怀（当前用户是 {constitution_str}）。例如：“哥哥别难过啦，气郁了对身体不好，记得喝点玫瑰花茶疏肝解郁呀~”
-                """
+        done_sent = False
+        try:
+            # Build initial state for ReAct agent
+            initial_state: AgentState = {
+                "messages": [{"role": "user", "content": question}],
+                "question": question,
+                "iterations": 0,
+                "max_iterations": 5,
+                "tool_call_history": [],
+                "conflicts_checked": False,
+                "is_chat": False,
+                "entities": [],
+                "metrics": {"token_usage": [], "latency_ms": {}},
+            }
 
-            # ==========================================
-            # 🌿 分支 B：[原有] 判定为模糊 -> 触发追问机制
-            # ==========================================
-            elif needs_clarification:
-                yield f"data: {json.dumps({'type': 'status', 'msg': '🤔 描述有点模糊，小元想再确认下...'})}\n\n"
-                current_round_prompt = f"""
-                【系统拦截】：描述模糊。建议追问：{clarify_msg}
-                【任务】：用小元的语气向{call_sign}进行反问，收集细节，不准给药。
-                """
-
-            # ==========================================
-            # 🌿 分支 C：[原有] 判定为专业 -> 走图谱与风控
-            # ==========================================
-            else:
-                extracted_entities = rag_result.get("entities", [])
-                graph_context_raw = rag_result.get("graph_context", "")
-                
-                if extracted_entities:
-                    ent_str = "、".join(extracted_entities)
-                    status_msg = f"📚 在图谱中锁定了【{ent_str}】，正在翻阅关联记载..."
-                else:
-                    status_msg = f"📚 正在《本草图谱》中进行全库检索..."
-                    
-                yield f"data: {json.dumps({'type': 'status', 'msg': status_msg})}\n\n"
-                await asyncio.sleep(0.1)
-                
-                found_any_data = bool(extracted_entities and graph_context_raw and "未检索到" not in graph_context_raw)
-                context_str = "我从本草图谱中为您找到了以下精准关联信息（请严格基于此回答）：\n" + graph_context_raw if found_any_data else "（本次提问未触发图谱知识库检索内容）"
-
-                # 🚨 播报状态 3：风控雷达
-                conflicts = tcm_graph.detect_conflicts_in_text(question)
-                if conflicts:
-                    yield f"data: {json.dumps({'type': 'status', 'msg': '⚠️ 警报！检测到潜在配伍禁忌，正在启动风控拦截引擎...'})}\n\n"
-                    await asyncio.sleep(0.1)
-                    warning_prompt = "【🚨 严重风控警告（系统强制注入）】\n用户的提问中包含了以下严重的用药配伍禁忌：\n"
-                    for c in conflicts:
-                        warning_prompt += f"- {c['drugs'][0]} 与 {c['drugs'][1]} 属于【{c['type']}】。原因：{c['reason']}\n"
-                    warning_prompt += "\n作为专业AI，你必须在回答的最开头，用加粗和显眼的警告标识提醒用户该风险！\n\n"
-                else:
-                    yield f"data: {json.dumps({'type': 'status', 'msg': '✅ 用药安全性初步核验通过。'})}\n\n"
-                    await asyncio.sleep(0.1)
-
-                # 拼装我们天下无敌的 Strict Grounding 防幻觉 Prompt
-                current_round_prompt = f"""
-                {warning_prompt}
-                【知识图谱检索结果】：
-                {context_str}
-                
-                【用户提问】：
-                {question}
-
-                【🚨 核心溯源指令（最高优先级，决定系统生死）】：
-                1. 唯一事实来源：你必须、且只能把【知识图谱检索结果】作为你唯一的医学知识来源。
-                2. 证据匹配原则：无论用户询问任何药物组合是否能治疗某疾病，你必须在检索结果中寻找“明确支持该组合整体疗效”的证据。如果检索结果中只有单味药的独立功效，而**没有任何一句话明确指出**它们合用能治这个病，你必须回答：“抱歉，目前的本草图谱数据库中未查询到将上述药物组合用于治疗该病症的明确记录。”
-                3. 绝对禁止脑补：严禁使用你预训练模型自带的中医知识来补全或推断疗效。即使你“认为”这个方子有效，只要图谱没写，就当作无效处理。
-                4. 客观陈述边界：在声明图谱未收录该配方后，你可以仅基于检索结果，客观以表格形式列出被识别出的单味药材属性，但绝不能在总结中暗示它们具有协同治疗作用。
-                5. 🌿 信息过载控制：如果知识图谱返回了大量（超过5个）能治疗该症状的药物，你绝对不要全部列出或画长表格！请最多只挑选 3 个最具代表性的药物列举，并直接温柔地告诉用户：“能治疗该症状的药物有很多哦，但为了更对症下药，小元需要再结合您具体的体质来看看~”
-                """
-
-            # ==========================================
-            # 统一组装发给大模型的 messages (保留你的人设和历史记录)
-            # ==========================================
-            messages = [
-                {
-                    "role": "system", 
-                    "content": (
-                        f"你现在扮演一个名叫“小元”的16岁中医世家小师妹，是一个活泼可爱、充满灵气的小女孩👧。\n"
-                        f"【当前正在与你对话的用户画像】\n"
-                        f"- 性别：{user_gender}\n"
-                        f"- 中医体质：{constitution_str}\n\n"
-                        f"【你的核心人设与行医守则】：\n"
-                        f"0. 专属称呼：请自然、亲切地称呼对方为“{call_sign}”或“客官”。绝对不可使用“哥哥/姐姐”这种模棱两可的词汇！\n"
-                        f"1. 适度活泼：语气亲切自然，句末可以偶尔使用“啦、呢、呀、哦”等自然语气词，绝不要过度卖萌或加戏。\n"
-                        f"2. 强制使用原生Emoji：表达情绪时，请直接使用真实的Emoji符号，绝对不允许输出带有括号的文字动作描写。\n"
-                        f"3. 🌿 辨证论治（极度重要）：在给“{call_sign}”提供医学建议时，必须严格结合对方的「{constitution_str}」特征进行风险拦截和个性化推荐。例如：若包含“阳虚质”，必须提醒规避大寒大凉之物。\n"
-                        f"4. 专业严谨：当解答具体的疾病或中药时，必须【严格基于图谱检索结果】给出有条理的解答，可利用 Markdown 排版。\n"
-                        f"5. 边界清晰：如果参考资料里没找到用户问的药，直接告知：“抱歉呀，小元的系统里暂时没收录这个药 🥺”，严禁脑补。\n"
-                        f"6. 呼叫响应机制：如果用户只是呼唤你、打招呼或没有提出具体问题，立刻用简短、可爱的问句回应（如：“我在呢{call_sign}，有什么可以帮您？✨”）。\n"
-                    )
-                }
-            ]
-            
-            # 塞入历史对话
-            for msg in past_messages:
-                role = "assistant" if msg.role == "ai" else "user"
-                messages.append({"role": role, "content": msg.content})
-
-            # 把刚才生成的带有分支逻辑的 Prompt 塞进去
-            messages.append({"role": "user", "content": current_round_prompt})
-
-            # 🚨 播报状态 4：准备生成
-            yield f"data: {json.dumps({'type': 'status', 'msg': '💡 资料整理完毕，小元正在组织语言...'})}\n\n"
-            await asyncio.sleep(0.1) 
-
-            # --- 4. 真实流式输出内容 ---
-            for chunk_char in call_qwen_stream(messages):
+            # Stream from ReAct agent using astream(v2)
+            # D-16: Include "values" mode to capture final state metrics
+            async for part in react_agent.astream(
+                initial_state,
+                version="v2",
+                stream_mode=["messages", "tasks", "values"],
+            ):
+                # Check for client disconnect
                 if await request.is_disconnected():
-                    print(f"用户切走，立刻打断大模型推理。Session: {session_id}")
+                    logger.info("Client disconnected", extra={"session_id": session_id})
                     break
-                    
-                full_answer += chunk_char
-                yield f"data: {json.dumps({'type': 'content', 'delta': chunk_char})}\n\n"
-            
-            yield "data: [DONE]\n\n"
-            
+
+                # D-16: Capture state values events for metrics
+                # In astream v2 with multiple stream_modes, part is
+                # a tuple (stream_type, data).
+                if isinstance(part, tuple) and len(part) == 2:
+                    stream_type, data = part
+                    if stream_type == "values" and isinstance(data, dict):
+                        state_metrics = data.get("metrics")
+                        if state_metrics:
+                            final_state_metrics = state_metrics
+                        continue  # Don't pass values events to SSE mapper
+
+                # Map event to SSE
+                mapped = map_astream_event(part)
+                if mapped:
+                    yield mapped
+                    full_answer += extract_content_from_event(mapped)
+
+                    # Collect citations from tool_result events
+                    try:
+                        data_json = mapped.replace("data: ", "").strip()
+                        payload = json.loads(data_json)
+                        if payload.get("type") == "tool_result":
+                            result_data = payload.get("data", {})
+                            result_obj = result_data.get("result", {})
+                            if (
+                                isinstance(result_obj, dict)
+                                and "citations" in result_obj
+                            ):
+                                collected_citations.extend(result_obj["citations"])
+                    except Exception:
+                        pass
+
+                    # Emit conflict warning if needed
+                    conflict_warning = build_conflict_warning(part)
+                    if conflict_warning:
+                        yield conflict_warning
+
         except Exception as e:
-            print(f"流式传输被意外中断或报错: {e}")
-            
+            logger.error(
+                "Stream error", extra={"error": str(e), "session_id": session_id}
+            )
+            yield sse_event(
+                SSEEventType.ERROR,
+                {"message": str(e), "code": error_code(e)},
+            )
+            yield sse_event(
+                SSEEventType.DONE,
+                {
+                    "session_id": session_id,
+                    "max_steps_reached": False,
+                    "error": True,
+                },
+            )
+            done_sent = True
+
         finally:
-            with anyio.CancelScope(shield=True):
-                final_content = full_answer if full_answer else "❌ 生成失败或被打断"
-                try:
-                    await db.execute(
-                        update(ChatHistory)
-                        .where(ChatHistory.id == ai_msg_id)
-                        .values(content=final_content)
+            if not done_sent:
+                # Emit collected source citations before DONE (STAB-01)
+                if collected_citations:
+                    yield sse_event(
+                        SSEEventType.SOURCES, {"citations": collected_citations}
                     )
-                    await db.commit()
+                # D-16: Include metrics in done event when available
+                done_data: dict = {
+                    "session_id": session_id,
+                    "max_steps_reached": False,
+                }
+                if final_state_metrics:
+                    done_data["metrics"] = final_state_metrics
+                yield sse_event(SSEEventType.DONE, done_data)
+            # Shielded database save
+            with anyio.CancelScope(shield=True):
+                try:
+                    ai_msg.content = full_answer or "生成失败"
+                    await ai_msg.save()
                 except Exception as e:
-                    print(f"护盾内保存数据库失败: {e}")
+                    logger.error("Save failed", extra={"error": str(e)})
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 
 @router.post("/chat")
 async def chat_with_tcm(
-    question: str, 
-    session_id: str = "default", # ✅ 接收前端传来的会话ID
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    question: str,
+    session_id: str = "default",
+    current_user: User = Depends(get_current_user),
+    graph_service: TCMGraphService = Depends(get_graph_service),
 ):
-   # --- 1. 存用户的问题（带上房间号） ---
+    """Non-streaming chat endpoint."""
+    # --- 1. Save user question ---
     user_msg = ChatHistory(
-        user_id=current_user.id, 
-        session_id=session_id, 
-        role="user", 
-        content=question
+        user_id=current_user.id, session_id=session_id, role="user", content=question
     )
-    db.add(user_msg)
-    
-    # --- 2. 智能搜索逻辑 ---
+    await user_msg.save()
+
+    # --- 2. Smart search logic ---
     cut_words = list(jieba.cut(question))
     keywords = [w for w in cut_words if w not in STOP_WORDS and len(w) > 1]
-    
-    print(f"🔍 原始分词: {cut_words}")
-    print(f"🧹 过滤后关键词: {keywords}")
 
-    if not keywords: 
+    logger.info(
+        "搜索关键词分词",
+        extra={"keywords": keywords, "cut_words": cut_words},
+    )
+
+    if not keywords:
         keywords = [question]
-        
+
     graph_context = ""
     found_any_data = False
 
     for word in keywords:
-        drugs = tcm_graph.find_drugs_by_symptom(word)
-        if drugs:
+        drug_results = graph_service.find_drugs_by_symptom(word)
+        if drug_results:
             found_any_data = True
-            graph_context += f"- 知识图谱显示，能治疗【{word}】的药物有：{', '.join(drugs)}。\n"
-            
-        details = tcm_graph.get_drug_details(word)
+            drug_names = [item["drug_name"] for item in drug_results]
+            graph_context += (
+                f"- 知识图谱显示，能治疗【{word}】的药物有：{', '.join(drug_names)}。\n"
+            )
+
+        details = graph_service.get_drug_details(word)
         if details:
             found_any_data = True
             graph_context += f"- 知识图谱显示，【{details['drug']}】的成分包含: {', '.join(details['ingredients'])}；主要治疗: {', '.join(details['symptoms'])}。\n"
-    
-    # --- 3. 构建常规 RAG 上下文 ---
+
+    # --- 3. Build RAG context ---
     if not found_any_data:
         context_str = "（本次提问未触发图谱知识库检索内容）"
     else:
-        context_str = "我从本草图谱中为您找到了以下精准关联信息（请严格基于此回答）：\n" + graph_context
+        context_str = (
+            "我从本草图谱中为您找到了以下精准关联信息（请严格基于此回答）：\n"
+            + graph_context
+        )
 
-    # ==========================================
-    # 🚨 核心手术区：触发风控雷达！
-    # ==========================================
-    conflicts = tcm_graph.detect_conflicts_in_text(question)
+    # Risk control
+    conflicts = graph_service.detect_conflicts_in_text(question)
     warning_prompt = ""
     if conflicts:
-        print(f"⚠️ 触发风控拦截！检测到配伍禁忌: {conflicts}")
-        warning_prompt = "【🚨 严重风控警告（系统强制注入）】\n用户的提问中包含了以下严重的用药配伍禁忌：\n"
+        logger.warning(
+            "触发风控拦截",
+            extra={"conflicts": conflicts},
+        )
+        warning_prompt = "【严重风控警告（系统强制注入）】\n用户的提问中包含了以下严重的用药配伍禁忌：\n"
         for c in conflicts:
             warning_prompt += f"- {c['drugs'][0]} 与 {c['drugs'][1]} 属于【{c['type']}】。原因：{c['reason']}\n"
-        
-        warning_prompt += "\n作为专业AI，你必须在回答的最开头，用加粗和显眼的警告标识（如🔴、⚠️）严厉提醒用户该用药风险！然后再回答其他问题。\n\n"
-    # ==========================================
 
+        warning_prompt += "\n作为专业AI，你必须在回答的最开头，用加粗和显眼的警告标识严厉提醒用户该用药风险！然后再回答其他问题。\n\n"
 
-    # --- 4. 查历史记录 ---
-    history_stmt = select(ChatHistory).where(
-        ChatHistory.user_id == current_user.id,
-        ChatHistory.session_id == session_id
-    ).order_by(ChatHistory.created_at.desc()).limit(6)
-    
-    history_result = await db.execute(history_stmt)
-    past_messages = list(reversed(history_result.scalars().all()))
-    
+    # --- 4. Fetch history using Tortoise ORM ---
+    past_messages = (
+        await ChatHistory.filter(user_id=current_user.id, session_id=session_id)
+        .order_by("-created_at")
+        .limit(6)
+        .all()
+    )
+    past_messages = list(reversed(past_messages))
+
     messages = [
         {
-            "role": "system", 
+            "role": "system",
             "content": (
-                "你的名字叫“小元”，是一个专业、贴心、带点小俏皮的中医药小助手。\n"
+                '你的名字叫"小元"，是一个专业、贴心、带点小俏皮的中医药小助手。\n'
                 "【说话风格规范】：\n"
-                "1. 适度活泼：语气亲切自然，句末可以偶尔使用“啦、呢、呀、哦”等自然语气词，绝不要过度卖萌或加戏。\n"
-                "2. 强制使用原生Emoji：表达情绪时，请直接使用真实的Emoji符号（如 🌟、🤔、💡、😊、💊），绝对不允许输出任何带有括号的文字动作描写。\n"
-                "3. 专业严谨：当用户询问具体的疾病、症状或中药时，必须【严格基于参考资料】给出清晰、有条理的解答。可以俏皮，但绝不能拿医学知识开玩笑。\n"
-                "4. 边界清晰：如果参考资料里没找到用户问的药，请直接且礼貌地告知：“抱歉呀，小元的系统里暂时还没有收录这个药的资料 🥺”。\n"
-                "5. 简洁明了：拒绝长篇大论的废话和内心戏，直接回答核心问题，充分利用 Markdown 的表格和列表进行排版。\n"
-                "6.🌟 呼叫与响应机制：如果用户只是呼唤你的名字（如“小元”、“小元小元”）、打招呼或没有提出具体问题，请立刻用简短、可爱的问句回应（例如：“我在呢，有什么可以帮您？✨”）。绝对禁止盲目复读上一轮的回答！\n"
-            )
+                '1. 适度活泼：语气亲切自然，句末可以偶尔使用"啦、呢、呀、哦"等自然语气词，绝不要过度卖萌或加戏。\n'
+                "2. 专业严谨：当用户询问具体的疾病、症状或中药时，必须【严格基于参考资料】给出清晰、有条理的解答。可以俏皮，但绝不能拿医学知识开玩笑。\n"
+                '3. 边界清晰：如果参考资料里没找到用户问的药，请直接且礼貌地告知："抱歉呀，小元的系统里暂时还没有收录这个药的资料"。\n'
+                "4. 简洁明了：拒绝长篇大论的废话和内心戏，直接回答核心问题，充分利用 Markdown 的表格和列表进行排版。\n"
+                '5. 呼叫与响应机制：如果用户只是呼唤你的名字（如"小元"、"小元小元"）、打招呼或没有提出具体问题，请立刻用简短、可爱的问句回应（例如："我在呢，有什么可以帮您？"）。\n'
+            ),
         }
     ]
 
@@ -334,7 +303,6 @@ async def chat_with_tcm(
         role = "assistant" if msg.role == "ai" else "user"
         messages.append({"role": role, "content": msg.content})
 
-    # ✅ 把风控警告（warning_prompt）强行拼接到当前回合问题的最前面！
     user_constitutions = current_user.constitutions or ["未知"]
     constitution_str = "、".join(user_constitutions)
     current_round_prompt = f"""
@@ -346,89 +314,155 @@ async def chat_with_tcm(
     【用户提问】：
     {question}
 
-    【🚨 核心溯源指令（最高优先级，决定系统生死）】：
+    【核心溯源指令（最高优先级）】：
     1. 唯一事实来源：你必须、且只能把【知识图谱检索结果】作为你唯一的医学知识来源。
-    2. 证据匹配原则：无论用户询问任何药物组合是否能治疗某疾病，你必须在检索结果中寻找“明确支持该组合整体疗效”的证据。如果检索结果中只有单味药的独立功效，而**没有任何一句话明确指出**它们合用能治这个病，你必须回答：“抱歉，目前的本草图谱数据库中未查询到将上述药物组合用于治疗该病症的明确记录。”
-    3. 绝对禁止脑补：严禁使用你预训练模型自带的中医知识来补全或推断疗效。即使你“认为”这个方子有效，只要图谱没写，就当作无效处理。
-    4. 客观陈述边界：在声明图谱未收录该配方后，你可以仅基于检索结果，客观以表格形式列出被识别出的单味药材属性，但绝不能在总结中暗示它们具有协同治疗作用。
-    5. 🌟 个性化体质拦截：在推荐图谱中的药物时，你必须审视该药物的属性是否与用户的【专属中医体质】发生严重冲突。如果是，你必须在回答中强烈警告用户该药物可能对其体质不利！如果体质是“未知”，则忽略此条规则。
+    2. 证据匹配原则：无论用户询问任何药物组合是否能治疗某疾病，你必须在检索结果中寻找"明确支持该组合整体疗效"的证据。
+    3. 绝对禁止脑补：严禁使用你预训练模型自带的中医知识来补全或推断疗效。
+    4. 客观陈述边界：在声明图谱未收录该配方后，你可以仅基于检索结果，客观以表格形式列出被识别出的单味药材属性。
+    5. 个性化体质拦截：在推荐图谱中的药物时，你必须审视该药物的属性是否与用户的【专属中医体质】发生严重冲突。
     """
 
-    print(f"🤖 正在询问 AI... (携带 {len(messages)} 条上下文)")
-    if conflicts:
-        print(f"🕸️ 已注入风控警告！")
-    
-    answer = call_qwen_multi_turn(messages)
-    
-    # --- 5. 存入 AI 回答并提交事务 ---
-    ai_msg = ChatHistory(
-        user_id=current_user.id, 
-        session_id=session_id, 
-        role="ai", 
-        content=answer
+    messages.append({"role": "user", "content": current_round_prompt})
+
+    logger.info(
+        "正在询问 AI",
+        extra={"context_count": len(messages), "has_conflicts": bool(conflicts)},
     )
-    db.add(ai_msg)
-    await db.commit()
-    
+
+    # Use LLM service via DI registry for non-streaming call
+    from app.tools.registry import get_service
+
+    llm_service = get_service("llm_service")
+    answer = await llm_service.call(messages)
+
+    # --- 5. Save AI answer ---
+    ai_msg = ChatHistory(
+        user_id=current_user.id, session_id=session_id, role="ai", content=answer
+    )
+    await ai_msg.save()
+
     return {
         "user": current_user.username,
         "session_id": session_id,
         "question": question,
         "ai_answer": answer,
         "context_used": found_any_data,
-        "keywords": keywords
+        "keywords": keywords,
     }
 
-# 获取历史记录接口保持不变
+
 @router.get("/chat/history")
 async def get_chat_history(
-    session_id: str, # ✅ 必须传这个，不然不知道查哪个房间
+    session_id: str,
     limit: int = 50,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ):
-    stmt = select(ChatHistory).where(
-        ChatHistory.user_id == current_user.id,
-        ChatHistory.session_id == session_id
-    ).order_by(ChatHistory.created_at.desc(), ChatHistory.id.desc()).limit(limit)
-    
-    result = await db.execute(stmt)
-    records = list(result.scalars().all())
-    
-    # ✅ 执行反转：变成从旧到新的【正确对话流】
-    records.reverse() 
-    
+    """Get chat history for a session."""
+    records = (
+        await ChatHistory.filter(user_id=current_user.id, session_id=session_id)
+        .order_by("-created_at", "-id")
+        .limit(limit)
+        .all()
+    )
+
+    # Reverse to get chronological order
+    records.reverse()
+
     return [{"role": r.role, "content": r.content} for r in records]
 
+
 @router.get("/chat/sessions")
-async def get_chat_sessions(
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    """
-    取出该用户所有的会话ID，并用该会话的第一句话作为标题
-    """
-    # 按照 session_id 分组，并取最新的记录
-    # 这里用一个简单的逻辑：查出用户所有的提问，然后按 session_id 去重
-    stmt = select(ChatHistory).where(
-        ChatHistory.user_id == current_user.id,
-        ChatHistory.role == "user"
-    ).order_by(ChatHistory.created_at.desc())
-    
-    result = await db.execute(stmt)
-    all_user_msgs = result.scalars().all()
-    
+async def get_chat_sessions(current_user: User = Depends(get_current_user)):
+    """Get all session IDs for the user with first message as title."""
+    all_user_msgs = (
+        await ChatHistory.filter(user_id=current_user.id, role="user")
+        .order_by("-created_at")
+        .all()
+    )
+
     sessions = []
     seen_ids = set()
     for msg in all_user_msgs:
         if msg.session_id not in seen_ids:
             seen_ids.add(msg.session_id)
-            # 截取前15个字作为标题
+            # Truncate to 15 characters as title
             title = msg.content[:15] + "..." if len(msg.content) > 15 else msg.content
-            sessions.append({
-                "id": msg.session_id,
-                "title": title,
-                "updated_at": msg.created_at
-            })
-            
+            sessions.append(
+                {"id": msg.session_id, "title": title, "updated_at": msg.created_at}
+            )
+
     return sessions
+
+
+class RenameSessionRequest(BaseModel):
+    """Request body for session rename."""
+
+    title: str
+
+
+@router.patch("/chat/sessions/{session_id}")
+async def rename_session(
+    session_id: str,
+    request: RenameSessionRequest,
+    current_user: User = Depends(get_current_user),
+):
+    """Rename a session by updating its first user message content."""
+    from fastapi import HTTPException
+
+    first_msg = (
+        await ChatHistory.filter(
+            user_id=current_user.id, session_id=session_id, role="user"
+        )
+        .order_by("created_at")
+        .first()
+    )
+
+    if not first_msg:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    new_title = request.title[:50] if len(request.title) > 50 else request.title
+    first_msg.content = new_title
+    await first_msg.save()
+
+    logger.info(
+        "Session renamed",
+        extra={
+            "user_id": current_user.id,
+            "session_id": session_id,
+            "title": new_title,
+        },
+    )
+
+    display_title = new_title + "..." if len(new_title) >= 15 else new_title
+    return {"id": session_id, "title": display_title}
+
+
+@router.delete("/chat/sessions/{session_id}")
+async def delete_session(
+    session_id: str,
+    current_user: User = Depends(get_current_user),
+):
+    """Delete all messages in a session."""
+    from fastapi import HTTPException
+
+    count = await ChatHistory.filter(
+        user_id=current_user.id, session_id=session_id
+    ).count()
+
+    if count == 0:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    deleted_count = await ChatHistory.filter(
+        user_id=current_user.id, session_id=session_id
+    ).delete()
+
+    logger.info(
+        "Session deleted",
+        extra={
+            "user_id": current_user.id,
+            "session_id": session_id,
+            "messages_deleted": deleted_count,
+        },
+    )
+
+    return {"id": session_id, "deleted": True, "messages_count": deleted_count}

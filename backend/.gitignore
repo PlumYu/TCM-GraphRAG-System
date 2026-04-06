@@ -1,5 +1,33 @@
-# .gitignore
-tcm-rag/
+# Python
 __pycache__/
-*.db
+*.py[cod]
+*.pyo
+.venv/
+venv/
+*.egg-info/
+
+# Testing
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environment
 .env
+.env.local
+
+# Database
+*.db
+tcm-rag/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# Logs
+*.log
+
+# Migrations
+migrations/versions/*.py
+!migrations/versions/__init__.py

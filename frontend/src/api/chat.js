@@ -25,4 +25,14 @@ export const chatApi = {
   getSessions() {
     return request.get("/chat/sessions");
   },
+
+  // 4. 重命名会话 (FRNT-05)
+  renameSession(sessionId, title) {
+    return request.patch(`/chat/sessions/${sessionId}`, { title });
+  },
+
+  // 5. 删除会话 (FRNT-05)
+  deleteSession(sessionId) {
+    return request.delete(`/chat/sessions/${sessionId}`);
+  },
 };

@@ -10,16 +10,24 @@
         <router-link to="/home" class="nav-item" active-class="active">
           🏠 首页
         </router-link>
-        <router-link to="/constitution" class="nav-item" active-class="active">
-          🧬 体质测试
-        </router-link>
         <router-link to="/chat" class="nav-item" active-class="active">
-          🤖 AI 问答
+          💬 对话
+        </router-link>
+        <router-link to="/profile" class="nav-item" active-class="active">
+          🌿 体质档案
+        </router-link>
+        <router-link to="/memories" class="nav-item" active-class="active">
+          🧠 记忆管理
+        </router-link>
+        <router-link to="/documents" class="nav-item" active-class="active">
+          📄 文档管理
         </router-link>
         <router-link to="/graph" class="nav-item" active-class="active">
-          🌐 知识图谱
+          📊 知识图谱
         </router-link>
-        <div class="nav-item disabled">📚 数据管理</div>
+        <router-link v-if="isSuperuser" to="/admin" class="nav-item" active-class="active">
+          ⚙️ 管理后台
+        </router-link>
       </nav>
 
       <div class="user-area">
@@ -40,18 +48,31 @@
 <script setup>
 import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
+import { userApi } from "../api/user";
 
 const router = useRouter();
 
 /**
- * ✅ 动态获取用户名
+ * 动态获取用户名
  */
 const username = ref(localStorage.getItem("username") || "PlumYu");
 
-onMounted(() => {
+/**
+ * 当前用户是否为超级用户（控制管理后台入口可见性）
+ */
+const isSuperuser = ref(false);
+
+onMounted(async () => {
   const storedName = localStorage.getItem("username");
   if (storedName) {
     username.value = storedName;
+  }
+  // 请求用户档案获取管理员标志
+  try {
+    const res = await userApi.getProfile();
+    isSuperuser.value = res.data?.is_superuser === true;
+  } catch {
+    isSuperuser.value = false;
   }
 });
 

@@ -1,23 +1,33 @@
-from sqlalchemy import Column, Integer, String, Text, ForeignKey, DateTime, Index
-from sqlalchemy.orm import relationship
-from sqlalchemy.sql import func
-from app.db.base import Base
+"""对话历史模型，用于会话存储。"""
 
-class ChatHistory(Base):
-    __tablename__ = "chat_history"
+from datetime import datetime
 
-    id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    session_id = Column(String(64), nullable=False, index=True, server_default="default")
+from tortoise import Model, fields
 
-    role = Column(String(20), nullable=False)  # "user" 或 "ai"
-    content = Column(Text, nullable=False)     # 聊天内容
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
 
-    # 关联用户（可选，方便反向查询）
-    user = relationship("User", back_populates="chat_histories")
+class ChatHistory(Model):
+    """对话历史模型。"""
 
-    # ✅ 联合索引：加速特定用户在特定会话下的查询
-    __table_args__ = (
-        Index('ix_chat_history_user_session', 'user_id', 'session_id'),
+    id = fields.IntField(primary_key=True, autoincrement=True)
+    session_id = fields.CharField(
+        max_length=64, null=False, db_index=True, default="default"
     )
+    session_title = fields.CharField(
+        max_length=100, null=True, default=None
+    )  # 可选的会话标题（仅在首条消息时设置）
+    role = fields.CharField(max_length=20, null=False)  # "user" or "ai"
+    content = fields.TextField(null=False)
+    created_at: datetime = fields.DatetimeField(auto_now_add=True)
+
+    # 外键关联 User（自动创建 user_id 字段）
+    user: fields.ForeignKeyRelation["User"] = fields.ForeignKeyField(
+        "models.User", related_name="chat_histories", db_index=True
+    )
+
+    class Meta:
+        table = "chat_history"
+        # user_id + session_id 联合索引
+        indexes = [("user_id", "session_id")]
+
+    def __repr__(self) -> str:
+        return f"<ChatHistory(id={self.id}, user_id={self.user_id}, role={self.role})>"

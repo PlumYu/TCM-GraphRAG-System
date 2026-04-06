@@ -1,10 +1,10 @@
 import axios from 'axios'
-import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 
 // 创建 axios 实例
 const service = axios.create({
   baseURL: '/api', // 统一 API 前缀
-  timeout: 10000   // 请求超时时间
+  timeout: 30000   // 请求超时时间（AI 生成可能需要较长时间）
 })
 
 // 1. 请求拦截器：每次请求前，自动把本地 Token 塞进 Header
@@ -12,7 +12,6 @@ service.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('token')
     if (token) {
-      // 🚨 注意：这里必须严格遵循 "Bearer " + token 的格式
       config.headers['Authorization'] = `Bearer ${token}`
     }
     return config
@@ -25,32 +24,25 @@ service.interceptors.request.use(
 // 2. 响应拦截器：专门对付 401 和其他错误
 service.interceptors.response.use(
   (response) => {
-    // 如果后端返回了业务代码（比如 res.data.code），可以在这里统一处理
     return response.data
   },
   (error) => {
-    console.dir(error) // 调试用
-    
     if (error.response) {
       const status = error.response.status
-      
-      // 🚨 重点：处理 401 凭证过期
+
       if (status === 401) {
-        console.error("凭证无效，准备强制退出...")
         localStorage.clear()
-        
-        // 如果在非组件环境下，最稳妥的跳转方式
+        ElMessage.error('登录已过期，请重新登录')
         window.location.href = '/login'
         return Promise.reject(new Error('登录已过期，请重新登录'))
       }
-      
-      // 其他错误处理（如 500, 403, 404）
+
       const message = error.response.data?.detail || '服务器异常'
-      alert(`Error ${status}: ${message}`)
+      ElMessage.error(`Error ${status}: ${message}`)
     } else {
-      alert('网络异常，请检查后端服务是否启动')
+      ElMessage.error('网络异常，请检查后端服务是否启动')
     }
-    
+
     return Promise.reject(error)
   }
 )

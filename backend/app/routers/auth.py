@@ -1,51 +1,55 @@
-# backend/app/routers/auth.py
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, or_
+"""用户认证路由：注册与登录。"""
+
+from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, EmailStr
-from app.db.session import get_db
+
+from app.core.security import create_access_token, get_password_hash, verify_password
 from app.models.user import User
-from app.core.security import get_password_hash, verify_password, create_access_token
-from datetime import datetime
 
 router = APIRouter()
 
-# --- 1. 定义数据模型 (Schema) ---
-# 用来接收前端发来的注册数据
+
+# --- 1. 数据模型定义（Schema）---
+
+
 class UserCreate(BaseModel):
+    """用户注册请求数据。"""
+
     username: str
     password: str
-    email: EmailStr  # 强制验证邮箱格式\
+    email: EmailStr  # 强制邮箱格式校验
     gender: str
 
-# 用来接收登录数据
+
 class UserLogin(BaseModel):
+    """用户登录请求数据。"""
+
     username: str
     password: str
 
-# 用来返回 Token 给前端
+
 class Token(BaseModel):
+    """Token 响应数据。"""
+
     access_token: str
     token_type: str
     username: str
 
-# --- 2. 注册接口 ---
-@router.post("/register", response_model=Token)
-async def register(user_data: UserCreate, db: AsyncSession = Depends(get_db)):
-    # A. 检查用户名或邮箱是否已经存在
-    # select * from users where username=xxx OR email=xxx
-    result = await db.execute(
-        select(User).where(
-            or_(User.username == user_data.username, User.email == user_data.email)
-        )
-    )
-    if result.scalars().first():
-        raise HTTPException(
-            status_code=400, 
-            detail="用户名或邮箱已存在"
-        )
 
-    # B. 创建新用户 (记得加密密码！)
+# --- 2. 注册端点 ---
+@router.post("/register", response_model=Token)
+async def register(user_data: UserCreate):
+    """注册新用户并返回认证 Token。"""
+    # 检查用户名或邮箱是否已存在
+    existing_user = (
+        await User.filter(username=user_data.username).first()
+        or await User.filter(email=user_data.email).first()
+    )
+
+    if existing_user:
+        raise HTTPException(status_code=400, detail="用户名或邮箱已存在")
+
+    # 创建新用户，密码加密存储
     new_user = User(
         username=user_data.username,
         email=user_data.email,
@@ -54,27 +58,26 @@ async def register(user_data: UserCreate, db: AsyncSession = Depends(get_db)):
         is_active=True,
         is_superuser=False,
     )
-    
-    db.add(new_user)
-    await db.commit()
-    await db.refresh(new_user)
 
-    # C. 注册成功后，直接给用户发一个 Token，让他自动登录
+    await new_user.save()
+
+    # 生成 token，实现注册后自动登录
     access_token = create_access_token(subject=new_user.username)
     return {
-        "access_token": access_token, 
+        "access_token": access_token,
         "token_type": "bearer",
-        "username": new_user.username
+        "username": new_user.username,
     }
 
-# --- 3. 登录接口 ---
-@router.post("/login", response_model=Token)
-async def login(user_data: UserLogin, db: AsyncSession = Depends(get_db)):
-    # A. 去数据库找这个人
-    result = await db.execute(select(User).where(User.username == user_data.username))
-    user = result.scalars().first()
 
-    # B. 验证用户是否存在，以及密码是否匹配
+# --- 3. 登录端点 ---
+@router.post("/login", response_model=Token)
+async def login(user_data: UserLogin):
+    """验证用户凭证并返回 Token。"""
+    # 根据用户名查找用户
+    user = await User.get_or_none(username=user_data.username)
+
+    # 验证用户存在且密码匹配
     if not user or not verify_password(user_data.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -82,10 +85,10 @@ async def login(user_data: UserLogin, db: AsyncSession = Depends(get_db)):
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # C. 生成 Token
+    # 生成 token
     access_token = create_access_token(subject=user.username)
     return {
-        "access_token": access_token, 
+        "access_token": access_token,
         "token_type": "bearer",
-        "username": user.username
+        "username": user.username,
     }

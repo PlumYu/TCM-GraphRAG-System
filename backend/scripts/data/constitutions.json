@@ -1,0 +1,49 @@
+{
+  "constitutions": [
+    {
+      "name": "平和质",
+      "description": "阴阳气血调和，体态适中，面色红润",
+      "contraindicated_drugs": []
+    },
+    {
+      "name": "气虚质",
+      "description": "元气不足，疲乏、气短、自汗等",
+      "contraindicated_drugs": ["麻黄", "细辛"]
+    },
+    {
+      "name": "阳虚质",
+      "description": "阳气不足，畏寒肢冷等",
+      "contraindicated_drugs": ["黄连", "黄柏", "栀子", "龙胆草"]
+    },
+    {
+      "name": "阴虚质",
+      "description": "阴液不足，口燥咽干、手足心热等",
+      "contraindicated_drugs": ["附子", "肉桂", "干姜", "细辛"]
+    },
+    {
+      "name": "痰湿质",
+      "description": "痰湿凝聚，形体肥胖、腹部肥满等",
+      "contraindicated_drugs": ["熟地", "阿胶", "鹿角胶"]
+    },
+    {
+      "name": "湿热质",
+      "description": "湿热内蕴，面垢油光、口苦等",
+      "contraindicated_drugs": ["附子", "肉桂", "人参", "鹿角胶"]
+    },
+    {
+      "name": "血瘀质",
+      "description": "血行不畅，肤色晦暗、舌质紫暗等",
+      "contraindicated_drugs": []
+    },
+    {
+      "name": "气郁质",
+      "description": "气机郁滞，神情抑郁、忧虑脆弱等",
+      "contraindicated_drugs": []
+    },
+    {
+      "name": "特禀质",
+      "description": "先天失常，过敏体质等",
+      "contraindicated_drugs": []
+    }
+  ]
+}

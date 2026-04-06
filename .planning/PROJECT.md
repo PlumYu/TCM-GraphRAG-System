@@ -43,14 +43,14 @@
 - [ ] 文档处理异步任务队列
 
 **多模态能力：**
-- [ ] 中药材图像识别（拍照识药）
-- [ ] 语音问诊（语音转文字后检索）
-- [ ] 舌诊/脉诊辅助分析
+- [x] 中药材图像识别（拍照识药） — Validated in Phase 04
+- [x] 语音问诊（语音转文字后检索） — Validated in Phase 04
+- [x] 舌诊/脉诊辅助分析 — Validated in Phase 04
 
 **LLM 策略扩展：**
-- [ ] 多模型池支持（Qwen/GLM/DeepSeek + Claude/GPT）
-- [ ] 本地模型支持（Ollama 等）
-- [ ] 智能模型路由（按任务类型选模型）
+- [x] 多模型池支持（Qwen/GLM/DeepSeek + Claude/GPT） — Validated in Phase 04
+- [x] 本地模型支持（Ollama 等） — Validated in Phase 04
+- [x] 智能模型路由（按任务类型选模型） — Validated in Phase 04
 
 **架构升级：**
 - [ ] 异步任务队列（Celery/RQ 等，处理文档解析、嵌入等耗时任务）
@@ -66,7 +66,7 @@
 
 ## Context
 
-**当前状态：** v1.0 完成，核心 RAG 链路跑通。三库协同工作，ReAct Agent 能调用工具完成检索 → 推理 → 回答。但缺少系统性测试，潜在的质量和稳定性问题未充分暴露。
+**当前状态：** Phase 04 完成 — 多模型 LLM 池（分层路由 + 健康监测 + 故障转移）、VLM 图像识别（药材 + 舌诊）、语音输入（Web Speech API + ASR fallback）全部就绪。22 个新单元测试通过。
 
 **技术栈：**
 - 后端：FastAPI + LangGraph + Tortoise ORM

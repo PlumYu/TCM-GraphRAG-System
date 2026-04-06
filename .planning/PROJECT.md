@@ -2,7 +2,7 @@
 
 ## What This Is
 
-基于 GraphRAG 的中医药可解释性智能诊疗系统。三核驱动架构（MySQL + Neo4j 知识图谱 + Qdrant 向量库），通过 LangGraph ReAct Agent + RRF 混合检索消除 LLM 幻觉，提供有循证依据的中药推荐。内置配伍禁忌检测和 Mem0 用户记忆系统。面向中医从业者、医学生/研究者和普通健康用户三类群体。
+基于 GraphRAG 的中医药可解释性智能诊疗系统。三核驱动架构（MySQL + Neo4j 知识图谱 + Qdrant 向量库），通过 LangGraph ReAct Agent + Cross-encoder 重排序 + RRF 混合检索消除 LLM 幻觉，提供有循证依据的中药推荐。内置配伍禁忌检测、Mem0 用户记忆系统、多模型 LLM 池（分层路由 + 故障转移）、多模态输入（药材图像识别 + 舌诊分析 + 语音问诊）和知识库管理（文档上传 + 中药 CRUD）。面向中医从业者、医学生/研究者和普通健康用户三类群体。
 
 ## Core Value
 
@@ -12,7 +12,7 @@
 
 ### Validated
 
-<!-- 已有 v1.0 实现的能力 -->
+<!-- v1.0 基线能力 -->
 
 - ✓ 用户注册/登录（JWT 认证） — v1.0
 - ✓ 流式对话（SSE 推送） — v1.0
@@ -26,35 +26,34 @@
 - ✓ 会话历史管理（按 session 分组） — v1.0
 - ✓ Markdown 渲染 + 代码高亮 — v1.0
 
+<!-- v2.0 新增能力 -->
+
+- ✓ Agent 回答包含结构化源引用（药典条目、图谱节点） — v2.0 Phase 01
+- ✓ LLM/数据库调用指数退避重试 + 结构化错误日志 — v2.0 Phase 01
+- ✓ RRF neo4j_id=-1 bug 修复，图谱结果不再丢弃 — v2.0 Phase 01
+- ✓ 全服务依赖注入（lifespan 管理），测试可隔离 — v2.0 Phase 01
+- ✓ Redis 缓存热点查询，知识库更新自动失效 — v2.0 Phase 01
+- ✓ Cross-encoder 重排序提升检索精度 — v2.0 Phase 02
+- ✓ 检索可观测性（上下文精度、召回率、延迟、token） — v2.0 Phase 02
+- ✓ RAG 评估管线（faithfulness、context precision、answer relevancy） — v2.0 Phase 02
+- ✓ 推理路径可视化（症状→证型→治法→药材） — v2.0 Phase 02
+- ✓ 经典方剂推荐（体质过滤） — v2.0 Phase 02
+- ✓ 多格式文档上传（PDF/Word/TXT/MD）自动解析入库 — v2.0 Phase 03
+- ✓ 文档处理异步任务队列 + SSE 进度推送 — v2.0 Phase 03
+- ✓ 中医术语感知分块（jieba + 416 TCM 词典） — v2.0 Phase 03
+- ✓ 中药 CRUD 管理（三库同步） — v2.0 Phase 03
+- ✓ 文档列表浏览/搜索/删除 — v2.0 Phase 03
+- ✓ 多模型 LLM 池（Qwen/GLM/DeepSeek + Ollama 本地模型） — v2.0 Phase 04
+- ✓ 分层路由（light/heavy）+ 健康监测 + 跨层故障转移 — v2.0 Phase 04
+- ✓ 中药材图像识别（VLM + 图谱属性查询） — v2.0 Phase 04
+- ✓ 舌诊辅助分析（舌象特征 + 证型映射） — v2.0 Phase 04
+- ✓ 语音问诊（Web Speech API + ASR fallback） — v2.0 Phase 04
+
 ### Active
 
-<!-- 当前里程碑：v2.0 目标 -->
+<!-- 下一里程碑候选 -->
 
-**稳定性与质量提升：**
-- [ ] 检索质量优化（减少不相关结果、提高召回率）
-- [ ] 响应速度优化（Agent 推理和检索耗时）
-- [ ] 前端交互体验优化（UI 流畅度、易用性）
-- [ ] 错误处理与边界情况加固
-
-**知识库管理：**
-- [ ] 多格式文档上传（PDF/Word/TXT/MD）自动解析入库
-- [ ] 在线知识条目编辑（增/改/删中药信息）
-- [ ] 多数据源对接与管理（外部药典 API、论文库等）
-- [ ] 文档处理异步任务队列
-
-**多模态能力：**
-- [x] 中药材图像识别（拍照识药） — Validated in Phase 04
-- [x] 语音问诊（语音转文字后检索） — Validated in Phase 04
-- [x] 舌诊/脉诊辅助分析 — Validated in Phase 04
-
-**LLM 策略扩展：**
-- [x] 多模型池支持（Qwen/GLM/DeepSeek + Claude/GPT） — Validated in Phase 04
-- [x] 本地模型支持（Ollama 等） — Validated in Phase 04
-- [x] 智能模型路由（按任务类型选模型） — Validated in Phase 04
-
-**架构升级：**
-- [ ] 异步任务队列（Celery/RQ 等，处理文档解析、嵌入等耗时任务）
-- [ ] 缓存层（热点查询缓存，减少重复检索）
+（待 `/gsd:new-milestone` 定义）
 
 ### Out of Scope
 
@@ -63,38 +62,50 @@
 - 移动端 App — Web 优先，移动端后续考虑
 - 微服务拆分 — 当前规模不需要，引入复杂度过高
 - 付费/商业化功能 — 项目定位未确定
+- 脉诊硬件集成 — 无标准化协议，硬件成本高
+- EHR/EMR 集成 — 企业级医疗集成是独立产品类别
+- 用户端模型微调 — 计算成本高，数据质量难控制
 
 ## Context
 
-**当前状态：** Phase 04 完成 — 多模型 LLM 池（分层路由 + 健康监测 + 故障转移）、VLM 图像识别（药材 + 舌诊）、语音输入（Web Speech API + ASR fallback）全部就绪。22 个新单元测试通过。
+**当前状态：** v2.0 已完成 — 4 个阶段、21 个计划全部交付。系统从 v1.0 原型升级为生产质量系统。
+
+**代码规模：** 13,002 LOC Python + 6,693 LOC TypeScript/Vue
 
 **技术栈：**
 - 后端：FastAPI + LangGraph + Tortoise ORM
 - 前端：Vue 3 + Pinia + Element Plus + Tailwind CSS
-- 数据库：MySQL 5.7 + Neo4j 5.15 + Qdrant 1.17
+- 数据库：MySQL 5.7 + Neo4j 5.15 + Qdrant 1.17 + Redis
 - 嵌入模型：BGE-large-zh-v1.5 (1024 维)
-- LLM：Qwen/GLM/DeepSeek (通过 OpenAI 兼容接口)
+- 重排序：bge-reranker-v2-m3 (Cross-encoder)
+- LLM：多供应商模型池（Qwen/GLM/DeepSeek + Ollama 本地模型）
+- VLM：可配置视觉语言模型（药材识别 + 舌诊）
 
 **已有代码库映射：** `.planning/codebase/` 下有完整的架构、技术栈、约定、集成、结构、测试、关注点分析文档。
 
-**关键依赖：** CUDA GPU（嵌入模型推理），Docker（三个数据库容器）
+**关键依赖：** CUDA GPU（嵌入模型 + 重排序推理），Docker（数据库容器），Redis（缓存）
 
 ## Constraints
 
-- **Tech stack**: Python 3.11+ / FastAPI / LangGraph / Vue 3 — 延续 v1.0 技术栈，不做大切换
-- **Dependencies**: 三库架构（MySQL + Neo4j + Qdrant）保持不变 — 已有数据和索引
-- **GPU**: 嵌入模型需要 CUDA GPU — 多模态模型可能增加 GPU 需求
-- **Compatibility**: 不破坏 v1.0 已有 API 接口和数据格式 — 新功能增量添加
-- **Quality**: 每个阶段必须有对应测试 — 不再跳过测试直接上功能
+- **Tech stack**: Python 3.11+ / FastAPI / LangGraph / Vue 3 — 延续技术栈
+- **Dependencies**: 四库架构（MySQL + Neo4j + Qdrant + Redis）保持不变
+- **GPU**: 嵌入模型 + 重排序需要 CUDA GPU（~6-7 GB VRAM）
+- **Compatibility**: 不破坏已有 API 接口和数据格式
+- **Quality**: 每个阶段必须有对应测试
 
 ## Key Decisions
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| 稳定性和新功能并行推进 | 用户希望持续迭代，不想等稳定完才加功能 | — Pending |
-| 文档处理引入异步任务队列 | PDF/Word 解析和向量化是耗时操作，不能阻塞请求 | — Pending |
-| 多模态从图像识别开始 | 拍照识药是最直接的应用场景 | — Pending |
-| LLM 支持本地模型 + 云端模型 | 降低成本、减少延迟、增加灵活性 | — Pending |
+| 稳定性和新功能并行推进 | 用户希望持续迭代 | ✓ Good — 4 阶段 3 天完成 |
+| 文档处理引入异步任务队列 | PDF/Word 解析是耗时操作 | ✓ Good — Redis PubSub + SSE 进度 |
+| 多模态从图像识别开始 | 拍照识药最直接 | ✓ Good — VLM 药材+舌诊 |
+| LLM 支持本地模型 + 云端模型 | 降低成本、减少延迟 | ✓ Good — Ollama 本地 + 云端分层 |
+| ModelPool 用 dataclass 不用 Pydantic | 内部配置无需验证开销 | ✓ Good — 轻量高效 |
+| LLMService 移除单例改构造注入 | 对齐 DI 模式 | ✓ Good — 可测试 |
+| Cross-encoder 设为可选（None 降级） | 不强制 GPU 依赖 | ✓ Good — 灵活部署 |
+| 中医术语词典 jieba 自定义 | 保证分块不切断药名 | ✓ Good — 416 TCM 术语 |
+| 三库删除顺序 Qdrant→Neo4j→MySQL | 防孤立向量 | ✓ Good — 数据一致性 |
 
 ## Evolution
 
@@ -114,4 +125,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-04-05 after Phase 02 completion*
+*Last updated: 2026-04-06 after v2.0 milestone*

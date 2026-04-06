@@ -2,7 +2,7 @@
 
 ## What This Is
 
-基于 GraphRAG 的中医药可解释性智能诊疗系统。三核驱动架构（MySQL + Neo4j 知识图谱 + Qdrant 向量库），通过 LangGraph ReAct Agent + Cross-encoder 重排序 + RRF 混合检索消除 LLM 幻觉，提供有循证依据的中药推荐。内置配伍禁忌检测、Mem0 用户记忆系统、多模型 LLM 池（分层路由 + 故障转移）、多模态输入（药材图像识别 + 舌诊分析 + 语音问诊）和知识库管理（文档上传 + 中药 CRUD）。面向中医从业者、医学生/研究者和普通健康用户三类群体。
+基于 GraphRAG 的中医药可解释性智能诊疗系统。四库驱动架构（MySQL + Neo4j 知识图谱 + Qdrant 向量库 + Redis 缓存），通过 LangGraph ReAct Agent + Cross-encoder 重排序 + RRF 混合检索消除 LLM 幻觉，提供有循证依据的中药推荐。内置配伍禁忌检测、Mem0 用户记忆系统、多模型 LLM 池（分层路由 + 故障转移）、多模态输入（药材图像识别 + 舌诊分析 + 语音问诊）和知识库管理（文档上传 + 中药 CRUD）。面向中医从业者、医学生/研究者和普通健康用户三类群体。
 
 ## Core Value
 
@@ -51,9 +51,36 @@
 
 ### Active
 
-<!-- 下一里程碑候选 -->
+<!-- v2.1 技术债清理与生产加固 -->
 
-（待 `/gsd:new-milestone` 定义）
+- [ ] 修复 `done` SSE 事件异常路径丢失
+- [ ] 修复 `session_id=default` 混淆问题
+- [ ] 移除 Legacy graph 死代码
+- [ ] 修复 BGE 模型双重实例化
+- [ ] 系统提示词去重提取
+- [ ] CORS 白名单配置化
+- [ ] 密码强度校验
+- [ ] 数据库端口绑定 127.0.0.1
+- [ ] python-jose → PyJWT 迁移
+- [ ] MySQL 5.7 → 8.4 升级
+- [ ] Neo4j 同步驱动 → 异步驱动
+- [ ] N+1 会话查询修复
+- [ ] 修复 deferred-items 中 4 项测试失败
+- [ ] 补充 ReAct Agent 集成测试
+- [ ] 补充体质评分逻辑测试
+- [ ] 补充会话端点测试
+
+## Current Milestone: v2.1 技术债清理与生产加固
+
+**Goal:** 清理 v2.0 积累的技术债、修复已知 bug、加固安全性、提升测试覆盖率，为 v3.0 功能迭代和生产上线扫清障碍。
+
+**Target features:**
+- Bug 修复（done 事件、session_id、deferred-items 测试）
+- 死代码清理（Legacy graph、双重 VectorService、提示词重复）
+- 安全加固（CORS、密码强度、端口绑定、JWT 库替换）
+- 依赖升级（MySQL 8.4）
+- 性能修复（BGE 双重加载、异步 Neo4j、N+1 查询）
+- 测试补充（Agent 集成、体质评分、会话端点）
 
 ### Out of Scope
 
@@ -125,4 +152,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-04-06 after v2.0 milestone*
+*Last updated: 2026-04-06 after v2.1 milestone start*

@@ -1,17 +1,17 @@
 ---
 gsd_state_version: 1.0
-milestone: v2.0
-milestone_name: Production Quality
-status: complete
-stopped_at: v2.0 milestone archived
-last_updated: "2026-04-06T14:35:00.000Z"
+milestone: v2.1
+milestone_name: 技术债清理与生产加固
+status: active
+stopped_at: null
+last_updated: "2026-04-06T16:00:00.000Z"
 last_activity: 2026-04-06
 progress:
-  total_phases: 4
-  completed_phases: 4
-  total_plans: 21
-  completed_plans: 21
-  percent: 100
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -21,39 +21,20 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-06)
 
 **Core value:** 用户提出中医药相关问题时，系统必须基于知识图谱和向量检索返回有据可查的回答 — 可解释性和准确性是一切功能的基础。
-**Current focus:** v2.0 里程碑已完成。等待下一里程碑规划。
+**Current focus:** v2.1 技术债清理与生产加固
 
 ## Current Position
 
-Phase: All complete
-Plan: N/A
-Status: Milestone v2.0 shipped
-Last activity: 2026-04-06
-
-Progress: [██████████] 100%
-
-## Performance Metrics
-
-**Velocity:**
-
-- Total plans completed: 21
-- Timeline: 2026-04-04 ~ 2026-04-06 (3 days)
-- Commits: 71
-
-**By Phase:**
-
-| Phase | Plans | Duration | Files |
-|-------|-------|----------|-------|
-| 01 - Stability & Architecture | 5/5 | 2026-04-04 | ~40 files |
-| 02 - Retrieval & Observability | 5/5 | 2026-04-05 | ~35 files |
-| 03 - Knowledge Management | 5/5 | 2026-04-05 | ~28 files |
-| 04 - Multi-Model & Multimodal | 6/6 | 2026-04-06 | ~16 files |
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-04-06 — Milestone v2.1 started
 
 ## Accumulated Context
 
 ### Decisions
 
-All decisions archived in PROJECT.md Key Decisions table.
+All prior decisions archived in PROJECT.md Key Decisions table.
 
 ### Pending Todos
 
@@ -61,10 +42,10 @@ None.
 
 ### Blockers/Concerns
 
-None — v2.0 complete.
+- CONCERNS.md (2026-04-04) 列出了完整的技术债清单，作为本里程碑的工作来源
 
 ## Session Continuity
 
 Last session: 2026-04-06
-Stopped at: v2.0 milestone archived
+Stopped at: Defining v2.1 requirements
 Resume file: None

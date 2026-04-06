@@ -40,7 +40,11 @@ Full details: [milestones/v2.0-ROADMAP.md](milestones/v2.0-ROADMAP.md)
   3. 代码库中不存在 `build_tcm_graph`、`route_triage`、`extract_entities` 等 Legacy graph 函数
   4. VectorService 全局只有一个实例（DI 管理），系统提示词通过 `prompts.py` 共享构建
   5. `pytest tests/` 中原有的 4 项 deferred-items 测试全部通过（BUG-03 ~ BUG-06）
-**Plans**: TBD
+**Plans:** 2 plans
+
+Plans:
+- [ ] 05-01-PLAN.md — 语法修复、死代码清理、测试修复（BUG-06, BUG-03~05, CLEAN-01 残留）
+- [ ] 05-02-PLAN.md — session_id 必传参数、提示词统一（BUG-02, CLEAN-03）
 
 ### Phase 6: 安全加固与依赖升级
 **Goal**: 消除安全隐患并将关键依赖升级到受支持版本
@@ -85,7 +89,7 @@ Phases execute in numeric order: 5 → 6 → 7 → 8
 | 2. Retrieval Quality & Observability | v2.0 | 5/5 | Complete | 2026-04-05 |
 | 3. Knowledge Management Pipeline | v2.0 | 5/5 | Complete | 2026-04-05 |
 | 4. Multi-Model LLM & Multimodal | v2.0 | 6/6 | Complete | 2026-04-06 |
-| 5. Bug 修复与死代码清理 | v2.1 | 0/? | Not started | - |
+| 5. Bug 修复与死代码清理 | v2.1 | 0/2 | Planning | - |
 | 6. 安全加固与依赖升级 | v2.1 | 0/? | Not started | - |
 | 7. 性能优化 | v2.1 | 0/? | Not started | - |
 | 8. 测试补充 | v2.1 | 0/? | Not started | - |

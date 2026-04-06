@@ -43,7 +43,7 @@ Full details: [milestones/v2.0-ROADMAP.md](milestones/v2.0-ROADMAP.md)
 **Plans:** 2 plans
 
 Plans:
-- [ ] 05-01-PLAN.md — 语法修复、死代码清理、测试修复（BUG-06, BUG-03~05, CLEAN-01 残留）
+- [x] 05-01-PLAN.md — 语法修复、死代码清理、测试修复（BUG-06, BUG-03~05, CLEAN-01 残留）
 - [ ] 05-02-PLAN.md — session_id 必传参数、提示词统一（BUG-02, CLEAN-03）
 
 ### Phase 6: 安全加固与依赖升级
@@ -89,7 +89,7 @@ Phases execute in numeric order: 5 → 6 → 7 → 8
 | 2. Retrieval Quality & Observability | v2.0 | 5/5 | Complete | 2026-04-05 |
 | 3. Knowledge Management Pipeline | v2.0 | 5/5 | Complete | 2026-04-05 |
 | 4. Multi-Model LLM & Multimodal | v2.0 | 6/6 | Complete | 2026-04-06 |
-| 5. Bug 修复与死代码清理 | v2.1 | 0/2 | Planning | - |
+| 5. Bug 修复与死代码清理 | v2.1 | 1/2 | Executing | - |
 | 6. 安全加固与依赖升级 | v2.1 | 0/? | Not started | - |
 | 7. 性能优化 | v2.1 | 0/? | Not started | - |
 | 8. 测试补充 | v2.1 | 0/? | Not started | - |

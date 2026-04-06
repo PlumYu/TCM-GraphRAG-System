@@ -58,8 +58,10 @@ async def test_add_memory_constitution_forever(memory_service):
 
     # Verify TTL setting
     call_args = memory_service.memory.add.call_args
-    expires_at = call_args.kwargs.get("expires_at")
-    assert expires_at is not None
+    metadata = call_args.kwargs.get("metadata", {})
+    expires_at_str = metadata.get("expires_at")
+    assert expires_at_str is not None
+    expires_at = datetime.fromisoformat(expires_at_str)
     # Should be a very long time (permanent)
     assert expires_at > datetime.now() + timedelta(days=365)
 
@@ -78,8 +80,10 @@ async def test_add_memory_symptom_30_days(memory_service):
 
     # Verify TTL setting
     call_args = memory_service.memory.add.call_args
-    expires_at = call_args.kwargs.get("expires_at")
-    assert expires_at is not None
+    metadata = call_args.kwargs.get("metadata", {})
+    expires_at_str = metadata.get("expires_at")
+    assert expires_at_str is not None
+    expires_at = datetime.fromisoformat(expires_at_str)
     # Should be about 30 days later
     expected = datetime.now() + timedelta(days=30)
     delta = abs((expires_at - expected).total_seconds())

@@ -122,7 +122,7 @@ def format_memory_notification(memories: dict[str, Any]) -> str | None:
         return None
 
     return MEMORY_NOTIFICATION_TEMPLATE.format(
-        memory_summary=\"、\".join(items[:3])  # 最多展示 3 项
+        memory_summary="、".join(items[:3])  # 最多展示 3 项
     )
 
 

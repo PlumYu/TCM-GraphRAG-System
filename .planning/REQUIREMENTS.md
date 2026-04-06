@@ -9,17 +9,17 @@
 
 ### Bug 修复
 
-- [ ] **BUG-01**: `done` SSE 事件在异常路径也必须发送，前端不再卡在 `isStreaming=true`
+- [x] **BUG-01**: `done` SSE 事件在异常路径也必须发送，前端不再卡在 `isStreaming=true`
 - [ ] **BUG-02**: 移除 `session_id=default` 默认值，后端强制要求客户端传入 UUID
-- [ ] **BUG-03**: 修复 conflict_guard 测试使用英文药名导致检测失败
-- [ ] **BUG-04**: 修复 update_state_after_tools 断言不匹配
-- [ ] **BUG-05**: 修复 memory_service TTL 测试检查错误的 call_args 路径
-- [ ] **BUG-06**: 修复 prompts.py 转义引号语法错误
+- [x] **BUG-03**: 修复 conflict_guard 测试使用英文药名导致检测失败
+- [x] **BUG-04**: 修复 update_state_after_tools 断言不匹配
+- [x] **BUG-05**: 修复 memory_service TTL 测试检查错误的 call_args 路径
+- [x] **BUG-06**: 修复 prompts.py 转义引号语法错误
 
 ### 死代码清理
 
-- [ ] **CLEAN-01**: 移除 Legacy graph（`build_tcm_graph`、`route_triage`、`extract_entities`、`retrieve_from_neo4j`、`tcm_agent`）
-- [ ] **CLEAN-02**: 消除 VectorService 双重实例化，统一为 DI 管理的单例
+- [x] **CLEAN-01**: 移除 Legacy graph（`build_tcm_graph`、`route_triage`、`extract_entities`、`retrieve_from_neo4j`、`tcm_agent`）
+- [x] **CLEAN-02**: 消除 VectorService 双重实例化，统一为 DI 管理的单例
 - [ ] **CLEAN-03**: 提取系统提示词到 `prompts.py` 共享构建函数，消除 chat.py 中的重复
 
 ### 安全加固
@@ -70,14 +70,14 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| BUG-01 | Phase 5 | Pending |
+| BUG-01 | Phase 5 | Complete |
 | BUG-02 | Phase 5 | Pending |
-| BUG-03 | Phase 5 | Pending |
-| BUG-04 | Phase 5 | Pending |
-| BUG-05 | Phase 5 | Pending |
-| BUG-06 | Phase 5 | Pending |
-| CLEAN-01 | Phase 5 | Pending |
-| CLEAN-02 | Phase 5 | Pending |
+| BUG-03 | Phase 5 | Complete |
+| BUG-04 | Phase 5 | Complete |
+| BUG-05 | Phase 5 | Complete |
+| BUG-06 | Phase 5 | Complete |
+| CLEAN-01 | Phase 5 | Complete |
+| CLEAN-02 | Phase 5 | Complete |
 | CLEAN-03 | Phase 5 | Pending |
 | SEC-01 | Phase 6 | Pending |
 | SEC-02 | Phase 6 | Pending |
@@ -99,4 +99,4 @@
 
 ---
 *Requirements defined: 2026-04-06*
-*Last updated: 2026-04-06 after roadmap creation*
+*Last updated: 2026-04-07 after 05-01 plan completion*

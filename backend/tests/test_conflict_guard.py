@@ -34,9 +34,7 @@ class MockMessage:
 def test_conflict_guard_blocks_drug_answer_without_check():
     """AGNT-02: 未执行配伍检查时药物回答被阻止。"""
     state: AgentState = {
-        "messages": [
-            MockMessage(content="Ren shen and Huang qi are good for qi deficiency")
-        ],
+        "messages": [MockMessage(content="人参和黄芪补气效果很好")],
         "conflicts_checked": False,
         "question": "test",
         "iterations": 0,
@@ -144,9 +142,7 @@ def test_state_guard_integration():
     """AGNT-02: 集成测试 - 绕过工具时守卫阻止。"""
     # Simulate: has drug names, not checked, no tool calls
     state: AgentState = {
-        "messages": [
-            MockMessage(content="Ren shen and Huang qi are good", tool_calls=[])
-        ],
+        "messages": [MockMessage(content="人参和黄芪补气效果很好", tool_calls=[])],
         "conflicts_checked": False,
         "iterations": 0,
         "max_iterations": 5,
@@ -258,7 +254,8 @@ def test_update_state_marks_conflicts_checked():
 
     result = update_state_after_tools(state)
 
-    assert result == {"conflicts_checked": True}
+    assert result["conflicts_checked"] is True
+    assert "tool_call_history" in result
 
 
 @pytest.mark.unit
@@ -277,4 +274,5 @@ def test_update_state_no_change_for_other_tools():
 
     result = update_state_after_tools(state)
 
-    assert result == {}
+    assert "conflicts_checked" not in result
+    assert "tool_call_history" in result

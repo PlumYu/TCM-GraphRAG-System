@@ -24,11 +24,6 @@ logger = logging.getLogger(__name__)
 # ==========================================
 
 
-def route_triage_react(state: AgentState) -> str:
-    """Triage 路由：所有意图都进入 agent，闲聊由 agent 直接回复 (D-02)."""
-    return "agent"
-
-
 def build_react_agent_graph():
     """构建 ReAct Agent StateGraph (AGNT-01, AGNT-02)."""
     builder = StateGraph(AgentState)

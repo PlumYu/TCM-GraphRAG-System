@@ -2,22 +2,23 @@
 
 import json
 import logging
-import uuid
 
 import anyio
 import jieba
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from app.agent.graph import build_react_agent_graph
+from app.agent.prompts import build_system_prompt
 from app.agent.state import AgentState
 from app.api.event_mapper import build_conflict_warning, map_astream_event
 from app.api.sse_events import SSEEventType, error_code, sse_event
-from app.deps import get_current_user, get_graph_service
+from app.deps import get_current_user
 from app.models.history import ChatHistory
 from app.models.user import User
-from app.services.graph_service import TCMGraphService
+from app.services.graph_service import tcm_graph
+from app.services.llm import call_qwen_multi_turn
 
 logger = logging.getLogger(__name__)
 react_agent = build_react_agent_graph()
@@ -61,7 +62,7 @@ STOP_WORDS = {
 async def chat_stream(
     request: Request,
     question: str,
-    session_id: str = "default",
+    session_id: str = Query(..., min_length=1),
     current_user: User = Depends(get_current_user),
 ):
     """TCM streaming chat endpoint with Agent reasoning."""
@@ -90,16 +91,11 @@ async def chat_stream(
 
     async def event_generator():
         """SSE event generator with astream(version='v2') and terminal guarantee."""
-        nonlocal session_id
-        session_id = session_id or str(uuid.uuid4())[:8]
         full_answer = ""
-        collected_citations: list[dict] = []
-        final_state_metrics: dict | None = None
 
         # Emit agent_start
         yield sse_event(SSEEventType.AGENT_START, {"session_id": session_id})
 
-        done_sent = False
         try:
             # Build initial state for ReAct agent
             initial_state: AgentState = {
@@ -111,31 +107,16 @@ async def chat_stream(
                 "conflicts_checked": False,
                 "is_chat": False,
                 "entities": [],
-                "metrics": {"token_usage": [], "latency_ms": {}},
             }
 
             # Stream from ReAct agent using astream(v2)
-            # D-16: Include "values" mode to capture final state metrics
             async for part in react_agent.astream(
-                initial_state,
-                version="v2",
-                stream_mode=["messages", "tasks", "values"],
+                initial_state, version="v2", stream_mode=["messages", "tasks"]
             ):
                 # Check for client disconnect
                 if await request.is_disconnected():
                     logger.info("Client disconnected", extra={"session_id": session_id})
                     break
-
-                # D-16: Capture state values events for metrics
-                # In astream v2 with multiple stream_modes, part is
-                # a tuple (stream_type, data).
-                if isinstance(part, tuple) and len(part) == 2:
-                    stream_type, data = part
-                    if stream_type == "values" and isinstance(data, dict):
-                        state_metrics = data.get("metrics")
-                        if state_metrics:
-                            final_state_metrics = state_metrics
-                        continue  # Don't pass values events to SSE mapper
 
                 # Map event to SSE
                 mapped = map_astream_event(part)
@@ -143,22 +124,7 @@ async def chat_stream(
                     yield mapped
                     full_answer += extract_content_from_event(mapped)
 
-                    # Collect citations from tool_result events
-                    try:
-                        data_json = mapped.replace("data: ", "").strip()
-                        payload = json.loads(data_json)
-                        if payload.get("type") == "tool_result":
-                            result_data = payload.get("data", {})
-                            result_obj = result_data.get("result", {})
-                            if (
-                                isinstance(result_obj, dict)
-                                and "citations" in result_obj
-                            ):
-                                collected_citations.extend(result_obj["citations"])
-                    except Exception:
-                        pass
-
-                    # Emit conflict warning if needed
+                    # Emit conflict warning if check_drug_conflicts returned with conflicts
                     conflict_warning = build_conflict_warning(part)
                     if conflict_warning:
                         yield conflict_warning
@@ -171,31 +137,14 @@ async def chat_stream(
                 SSEEventType.ERROR,
                 {"message": str(e), "code": error_code(e)},
             )
+        else:
+            # Success terminal event (D-04: always emit done)
             yield sse_event(
                 SSEEventType.DONE,
-                {
-                    "session_id": session_id,
-                    "max_steps_reached": False,
-                    "error": True,
-                },
+                {"session_id": session_id, "max_steps_reached": False},
             )
-            done_sent = True
 
         finally:
-            if not done_sent:
-                # Emit collected source citations before DONE (STAB-01)
-                if collected_citations:
-                    yield sse_event(
-                        SSEEventType.SOURCES, {"citations": collected_citations}
-                    )
-                # D-16: Include metrics in done event when available
-                done_data: dict = {
-                    "session_id": session_id,
-                    "max_steps_reached": False,
-                }
-                if final_state_metrics:
-                    done_data["metrics"] = final_state_metrics
-                yield sse_event(SSEEventType.DONE, done_data)
             # Shielded database save
             with anyio.CancelScope(shield=True):
                 try:
@@ -210,9 +159,8 @@ async def chat_stream(
 @router.post("/chat")
 async def chat_with_tcm(
     question: str,
-    session_id: str = "default",
+    session_id: str = Query(..., min_length=1),
     current_user: User = Depends(get_current_user),
-    graph_service: TCMGraphService = Depends(get_graph_service),
 ):
     """Non-streaming chat endpoint."""
     # --- 1. Save user question ---
@@ -237,15 +185,14 @@ async def chat_with_tcm(
     found_any_data = False
 
     for word in keywords:
-        drug_results = graph_service.find_drugs_by_symptom(word)
-        if drug_results:
+        drugs = tcm_graph.find_drugs_by_symptom(word)
+        if drugs:
             found_any_data = True
-            drug_names = [item["drug_name"] for item in drug_results]
             graph_context += (
-                f"- 知识图谱显示，能治疗【{word}】的药物有：{', '.join(drug_names)}。\n"
+                f"- 知识图谱显示，能治疗【{word}】的药物有：{', '.join(drugs)}。\n"
             )
 
-        details = graph_service.get_drug_details(word)
+        details = tcm_graph.get_drug_details(word)
         if details:
             found_any_data = True
             graph_context += f"- 知识图谱显示，【{details['drug']}】的成分包含: {', '.join(details['ingredients'])}；主要治疗: {', '.join(details['symptoms'])}。\n"
@@ -260,18 +207,18 @@ async def chat_with_tcm(
         )
 
     # Risk control
-    conflicts = graph_service.detect_conflicts_in_text(question)
+    conflicts = tcm_graph.detect_conflicts_in_text(question)
     warning_prompt = ""
     if conflicts:
         logger.warning(
             "触发风控拦截",
             extra={"conflicts": conflicts},
         )
-        warning_prompt = "【严重风控警告（系统强制注入）】\n用户的提问中包含了以下严重的用药配伍禁忌：\n"
+        warning_prompt = "【🚨 严重风控警告（系统强制注入）】\n用户的提问中包含了以下严重的用药配伍禁忌：\n"
         for c in conflicts:
             warning_prompt += f"- {c['drugs'][0]} 与 {c['drugs'][1]} 属于【{c['type']}】。原因：{c['reason']}\n"
 
-        warning_prompt += "\n作为专业AI，你必须在回答的最开头，用加粗和显眼的警告标识严厉提醒用户该用药风险！然后再回答其他问题。\n\n"
+        warning_prompt += "\n作为专业AI，你必须在回答的最开头，用加粗和显眼的警告标识（如🔴、⚠️）严厉提醒用户该用药风险！然后再回答其他问题。\n\n"
 
     # --- 4. Fetch history using Tortoise ORM ---
     past_messages = (
@@ -285,15 +232,7 @@ async def chat_with_tcm(
     messages = [
         {
             "role": "system",
-            "content": (
-                '你的名字叫"小元"，是一个专业、贴心、带点小俏皮的中医药小助手。\n'
-                "【说话风格规范】：\n"
-                '1. 适度活泼：语气亲切自然，句末可以偶尔使用"啦、呢、呀、哦"等自然语气词，绝不要过度卖萌或加戏。\n'
-                "2. 专业严谨：当用户询问具体的疾病、症状或中药时，必须【严格基于参考资料】给出清晰、有条理的解答。可以俏皮，但绝不能拿医学知识开玩笑。\n"
-                '3. 边界清晰：如果参考资料里没找到用户问的药，请直接且礼貌地告知："抱歉呀，小元的系统里暂时还没有收录这个药的资料"。\n'
-                "4. 简洁明了：拒绝长篇大论的废话和内心戏，直接回答核心问题，充分利用 Markdown 的表格和列表进行排版。\n"
-                '5. 呼叫与响应机制：如果用户只是呼唤你的名字（如"小元"、"小元小元"）、打招呼或没有提出具体问题，请立刻用简短、可爱的问句回应（例如："我在呢，有什么可以帮您？"）。\n'
-            ),
+            "content": build_system_prompt(include_disclaimer=False),
         }
     ]
 
@@ -314,26 +253,20 @@ async def chat_with_tcm(
     【用户提问】：
     {question}
 
-    【核心溯源指令（最高优先级）】：
+    【🚨 核心溯源指令（最高优先级，决定系统生死）】：
     1. 唯一事实来源：你必须、且只能把【知识图谱检索结果】作为你唯一的医学知识来源。
-    2. 证据匹配原则：无论用户询问任何药物组合是否能治疗某疾病，你必须在检索结果中寻找"明确支持该组合整体疗效"的证据。
-    3. 绝对禁止脑补：严禁使用你预训练模型自带的中医知识来补全或推断疗效。
-    4. 客观陈述边界：在声明图谱未收录该配方后，你可以仅基于检索结果，客观以表格形式列出被识别出的单味药材属性。
-    5. 个性化体质拦截：在推荐图谱中的药物时，你必须审视该药物的属性是否与用户的【专属中医体质】发生严重冲突。
+    2. 证据匹配原则：无论用户询问任何药物组合是否能治疗某疾病，你必须在检索结果中寻找"明确支持该组合整体疗效"的证据。如果检索结果中只有单味药的独立功效，而**没有任何一句话明确指出**它们合用能治这个病，你必须回答："抱歉，目前的本草图谱数据库中未查询到将上述药物组合用于治疗该病症的明确记录。"
+    3. 绝对禁止脑补：严禁使用你预训练模型自带的中医知识来补全或推断疗效。即使你"认为"这个方子有效，只要图谱没写，就当作无效处理。
+    4. 客观陈述边界：在声明图谱未收录该配方后，你可以仅基于检索结果，客观以表格形式列出被识别出的单味药材属性，但绝不能在总结中暗示它们具有协同治疗作用。
+    5. 🌟 个性化体质拦截：在推荐图谱中的药物时，你必须审视该药物的属性是否与用户的【专属中医体质】发生严重冲突。如果是，你必须在回答中强烈警告用户该药物可能对其体质不利！如果体质是"未知"，则忽略此条规则。
     """
-
-    messages.append({"role": "user", "content": current_round_prompt})
 
     logger.info(
         "正在询问 AI",
         extra={"context_count": len(messages), "has_conflicts": bool(conflicts)},
     )
 
-    # Use LLM service via DI registry for non-streaming call
-    from app.tools.registry import get_service
-
-    llm_service = get_service("llm_service")
-    answer = await llm_service.call(messages)
+    answer = call_qwen_multi_turn(messages)
 
     # --- 5. Save AI answer ---
     ai_msg = ChatHistory(
@@ -406,9 +339,12 @@ async def rename_session(
     request: RenameSessionRequest,
     current_user: User = Depends(get_current_user),
 ):
-    """Rename a session by updating its first user message content."""
-    from fastapi import HTTPException
+    """Rename a session by updating its first user message content.
 
+    The session title is derived from the first user message content,
+    truncated to 15 characters. This endpoint updates that message.
+    """
+    # Find the first user message in this session for this user
     first_msg = (
         await ChatHistory.filter(
             user_id=current_user.id, session_id=session_id, role="user"
@@ -420,6 +356,8 @@ async def rename_session(
     if not first_msg:
         raise HTTPException(status_code=404, detail="Session not found")
 
+    # Update the message content (which serves as title source)
+    # Truncate to 50 chars for reasonable title length
     new_title = request.title[:50] if len(request.title) > 50 else request.title
     first_msg.content = new_title
     await first_msg.save()
@@ -442,9 +380,11 @@ async def delete_session(
     session_id: str,
     current_user: User = Depends(get_current_user),
 ):
-    """Delete all messages in a session."""
-    from fastapi import HTTPException
+    """Delete all messages in a session.
 
+    Removes all chat history records for the given session_id belonging to the user.
+    """
+    # Verify session belongs to user
     count = await ChatHistory.filter(
         user_id=current_user.id, session_id=session_id
     ).count()
@@ -452,6 +392,7 @@ async def delete_session(
     if count == 0:
         raise HTTPException(status_code=404, detail="Session not found")
 
+    # Delete all messages in this session
     deleted_count = await ChatHistory.filter(
         user_id=current_user.id, session_id=session_id
     ).delete()

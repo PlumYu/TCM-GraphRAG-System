@@ -44,7 +44,7 @@ Full details: [milestones/v2.0-ROADMAP.md](milestones/v2.0-ROADMAP.md)
 
 Plans:
 - [x] 05-01-PLAN.md — 语法修复、死代码清理、测试修复（BUG-06, BUG-03~05, CLEAN-01 残留）
-- [ ] 05-02-PLAN.md — session_id 必传参数、提示词统一（BUG-02, CLEAN-03）
+- [x] 05-02-PLAN.md — session_id 必传参数、提示词统一（BUG-02, CLEAN-03）
 
 ### Phase 6: 安全加固与依赖升级
 **Goal**: 消除安全隐患并将关键依赖升级到受支持版本

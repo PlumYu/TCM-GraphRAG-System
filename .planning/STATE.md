@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: 技术债清理与生产加固
-status: executing
-stopped_at: Completed 05-01-PLAN.md
-last_updated: "2026-04-07T00:19:43Z"
-last_activity: 2026-04-07 -- Phase 05 Plan 01 executed
+status: verifying
+stopped_at: Completed 05-02-PLAN.md
+last_updated: "2026-04-06T16:34:17.453Z"
+last_activity: 2026-04-06
 progress:
   total_phases: 4
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 2
-  completed_plans: 1
+  completed_plans: 2
   percent: 12
 ---
 
@@ -27,8 +27,8 @@ See: .planning/PROJECT.md (updated 2026-04-06)
 
 Phase: 05 (bug) — EXECUTING
 Plan: 2 of 2
-Status: Executing Phase 05
-Last activity: 2026-04-07 -- Phase 05 Plan 01 executed
+Status: Phase complete — ready for verification
+Last activity: 2026-04-06
 
 Progress: [█░░░░░░░░░] 12%
 
@@ -45,12 +45,15 @@ Progress: [█░░░░░░░░░] 12%
 | Phase | Plan | Duration | Tasks | Files |
 |-------|------|----------|-------|-------|
 | 05    | 01   | 4min     | 3     | 4     |
+| Phase 05 P02 | 6min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
 ### Decisions
 
 - BUG-01/CLEAN-02 已在 v2.0 修复确认，无需额外代码修改
+- [Phase 05]: BUG-02 session_id 采用方案 C（移除默认值 + 非空校验），不做 UUID 格式校验
+- [Phase 05]: CLEAN-03 /chat 端点系统提示词统一使用 build_system_prompt(include_disclaimer=False)
 
 ### Pending Todos
 
@@ -62,6 +65,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-04-07T00:19:43Z
-Stopped at: Completed 05-01-PLAN.md
-Resume file: .planning/phases/05-bug/05-01-SUMMARY.md
+Last session: 2026-04-06T16:34:17.450Z
+Stopped at: Completed 05-02-PLAN.md
+Resume file: None

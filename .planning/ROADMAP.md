@@ -70,7 +70,11 @@ Plans:
   1. Neo4j 所有查询通过 `AsyncGraphDatabase` 异步驱动执行，不再阻塞事件循环
   2. `get_chat_sessions` 接口只执行一条 SQL（窗口函数或子查询），不产生 N+1 查询
   3. 生产环境启动时 SentenceTransformer 不显示进度条（`show_progress_bar=False`）
-**Plans**: TBD
+**Plans:** 2 plans
+
+Plans:
+- [ ] 07-01-PLAN.md — Neo4j AsyncGraphDatabase 异步迁移 + 全部下游调用方适配 + 测试迁移（PERF-01）
+- [ ] 07-02-PLAN.md — N+1 会话查询优化 (group_by) + 嵌入进度条配置化（PERF-02, PERF-03）
 
 ### Phase 8: 测试补充
 **Goal**: 补充关键路径的测试覆盖，确保清理和优化后的代码行为可验证
@@ -95,5 +99,5 @@ Phases execute in numeric order: 5 → 6 → 7 → 8
 | 4. Multi-Model LLM & Multimodal | v2.0 | 6/6 | Complete | 2026-04-06 |
 | 5. Bug 修复与死代码清理 | v2.1 | 1/2 | Executing | - |
 | 6. 安全加固与依赖升级 | v2.1 | 0/2 | Not started | - |
-| 7. 性能优化 | v2.1 | 0/? | Not started | - |
+| 7. 性能优化 | v2.1 | 0/2 | Not started | - |
 | 8. 测试补充 | v2.1 | 0/? | Not started | - |

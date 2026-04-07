@@ -3,6 +3,7 @@
 import jwt
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jwt import InvalidTokenError
 
 from app.core.config import settings
 from app.core.security import ALGORITHM

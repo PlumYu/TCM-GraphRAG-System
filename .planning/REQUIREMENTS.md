@@ -24,11 +24,11 @@
 
 ### 安全加固
 
-- [ ] **SEC-01**: CORS `allow_origins` 从 `*` 改为环境变量配置的白名单
+- [x] **SEC-01**: CORS `allow_origins` 从 `*` 改为环境变量配置的白名单
 - [x] **SEC-02**: 注册接口添加密码强度校验（最少 8 位）
 - [x] **SEC-03**: Docker Compose 数据库端口绑定 `127.0.0.1`
-- [ ] **SEC-04**: `python-jose` 替换为 `PyJWT`
-- [ ] **SEC-05**: 移除 config.py 中硬编码的默认密码，缺失时 pydantic-settings 抛 ValidationError
+- [x] **SEC-04**: `python-jose` 替换为 `PyJWT`
+- [x] **SEC-05**: 移除 config.py 中硬编码的默认密码，缺失时 pydantic-settings 抛 ValidationError
 
 ### 依赖升级
 
@@ -79,11 +79,11 @@
 | CLEAN-01 | Phase 5 | Complete |
 | CLEAN-02 | Phase 5 | Complete |
 | CLEAN-03 | Phase 5 | Complete |
-| SEC-01 | Phase 6 | Pending |
+| SEC-01 | Phase 6 | Complete |
 | SEC-02 | Phase 6 | Complete |
 | SEC-03 | Phase 6 | Complete |
-| SEC-04 | Phase 6 | Pending |
-| SEC-05 | Phase 6 | Pending |
+| SEC-04 | Phase 6 | Complete |
+| SEC-05 | Phase 6 | Complete |
 | DEP-01 | Phase 6 | Complete |
 | PERF-01 | Phase 7 | Pending |
 | PERF-02 | Phase 7 | Pending |
@@ -99,4 +99,4 @@
 
 ---
 *Requirements defined: 2026-04-06*
-*Last updated: 2026-04-07 after 05-01 plan completion*
+*Last updated: 2026-04-07 after phase 6 completion*

@@ -59,7 +59,7 @@ Plans:
 **Plans:** 2 plans
 
 Plans:
-- [ ] 06-01-PLAN.md — CORS 白名单、JWT 库迁移 (python-jose -> PyJWT)、硬编码密码移除（SEC-01, SEC-04, SEC-05）
+- [x] 06-01-PLAN.md — CORS 白名单、JWT 库迁移 (python-jose -> PyJWT)、硬编码密码移除（SEC-01, SEC-04, SEC-05）
 - [x] 06-02-PLAN.md — 密码强度校验、Docker 端口绑定、MySQL 8.4 升级（SEC-02, SEC-03, DEP-01）
 
 ### Phase 7: 性能优化

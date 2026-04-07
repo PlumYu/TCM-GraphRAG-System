@@ -58,15 +58,19 @@
 - ✓ 系统提示词统一到 prompts.py — v2.1 Phase 05
 - ✓ 修复 deferred-items 中 6 项测试失败（BUG-03~06） — v2.1 Phase 05
 
+<!-- v2.1 Phase 06 安全加固 -->
+
+- ✓ CORS 白名单配置化（环境变量 CORS_ORIGINS） — v2.1 Phase 06
+- ✓ 密码强度校验（前后端同步 8 位最低） — v2.1 Phase 06
+- ✓ 数据库端口绑定 127.0.0.1 — v2.1 Phase 06
+- ✓ python-jose → PyJWT 迁移 — v2.1 Phase 06
+- ✓ MySQL 5.7 → 8.4 升级 — v2.1 Phase 06
+- ✓ NEO4J_PASSWORD 硬编码默认值移除 — v2.1 Phase 06
+
 ### Active
 
 <!-- v2.1 技术债清理与生产加固 -->
 
-- [ ] CORS 白名单配置化
-- [ ] 密码强度校验
-- [ ] 数据库端口绑定 127.0.0.1
-- [ ] python-jose → PyJWT 迁移
-- [ ] MySQL 5.7 → 8.4 升级
 - [ ] Neo4j 同步驱动 → 异步驱动
 - [ ] N+1 会话查询修复
 - [ ] 补充 ReAct Agent 集成测试

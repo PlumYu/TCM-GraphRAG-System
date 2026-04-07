@@ -56,7 +56,11 @@ Plans:
   3. Docker Compose 中数据库端口绑定 `127.0.0.1`，外部网络无法直连数据库
   4. JWT 编解码使用 PyJWT 库，`python-jose` 已从 `pyproject.toml` 移除；config.py 不含硬编码默认密码
   5. MySQL 容器运行 8.4 版本，现有数据正常读写
-**Plans**: TBD
+**Plans:** 2 plans
+
+Plans:
+- [ ] 06-01-PLAN.md — CORS 白名单、JWT 库迁移 (python-jose -> PyJWT)、硬编码密码移除（SEC-01, SEC-04, SEC-05）
+- [ ] 06-02-PLAN.md — 密码强度校验、Docker 端口绑定、MySQL 8.4 升级（SEC-02, SEC-03, DEP-01）
 
 ### Phase 7: 性能优化
 **Goal**: 消除已知性能瓶颈，异步化阻塞调用，减少不必要的资源消耗
@@ -90,6 +94,6 @@ Phases execute in numeric order: 5 → 6 → 7 → 8
 | 3. Knowledge Management Pipeline | v2.0 | 5/5 | Complete | 2026-04-05 |
 | 4. Multi-Model LLM & Multimodal | v2.0 | 6/6 | Complete | 2026-04-06 |
 | 5. Bug 修复与死代码清理 | v2.1 | 1/2 | Executing | - |
-| 6. 安全加固与依赖升级 | v2.1 | 0/? | Not started | - |
+| 6. 安全加固与依赖升级 | v2.1 | 0/2 | Not started | - |
 | 7. 性能优化 | v2.1 | 0/? | Not started | - |
 | 8. 测试补充 | v2.1 | 0/? | Not started | - |

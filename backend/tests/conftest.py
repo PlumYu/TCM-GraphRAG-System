@@ -23,7 +23,7 @@ from tests.fixtures.mock_services import (  # noqa: F401
 @pytest.fixture(autouse=True)
 def mock_service_registry():
     """Populate service registry with mocks for all tests (D-01 DI)."""
-    mock_graph = MagicMock()
+    mock_graph = AsyncMock()
     mock_vector = MagicMock()
     mock_llm = MagicMock()
     mock_hybrid = AsyncMock()

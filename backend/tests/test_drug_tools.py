@@ -1,6 +1,6 @@
 """Tests for drug-related tools (TOOL-01, TOOL-02, TOOL-03)."""
 
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -20,13 +20,14 @@ from app.tools.responses import (
 @pytest.fixture
 def mock_graph():
     """Mock TCMGraphService via service registry for isolated testing."""
-    mock = MagicMock()
+    mock = AsyncMock()
     register_services({"graph_service": mock})
     return mock
 
 
 @pytest.mark.unit
-def test_search_drug_by_name_returns_structured_response(mock_graph):
+@pytest.mark.asyncio
+async def test_search_drug_by_name_returns_structured_response(mock_graph):
     """TOOL-01: Returns DrugDetailResponse with neo4j_id."""
     mock_graph.get_drug_details.return_value = {
         "drug": "人参",
@@ -35,7 +36,7 @@ def test_search_drug_by_name_returns_structured_response(mock_graph):
         "symptoms": ["气虚", "脾虚"],
     }
 
-    result = search_drug_by_name.invoke({"drug_name": "人参"})
+    result = await search_drug_by_name.ainvoke({"drug_name": "人参"})
 
     assert isinstance(result, DrugDetailResponse)
     assert result.name == "人参"
@@ -44,11 +45,12 @@ def test_search_drug_by_name_returns_structured_response(mock_graph):
 
 
 @pytest.mark.unit
-def test_search_drug_by_name_returns_empty_on_not_found(mock_graph):
+@pytest.mark.asyncio
+async def test_search_drug_by_name_returns_empty_on_not_found(mock_graph):
     """TOOL-01: Returns empty model (not None) per D-03."""
     mock_graph.get_drug_details.return_value = None
 
-    result = search_drug_by_name.invoke({"drug_name": "unknown"})
+    result = await search_drug_by_name.ainvoke({"drug_name": "unknown"})
 
     assert result is not None
     assert isinstance(result, DrugDetailResponse)
@@ -58,7 +60,8 @@ def test_search_drug_by_name_returns_empty_on_not_found(mock_graph):
 
 
 @pytest.mark.unit
-def test_search_drugs_by_symptom_filters_constitution(mock_graph):
+@pytest.mark.asyncio
+async def test_search_drugs_by_symptom_filters_constitution(mock_graph):
     """TOOL-02: Returns filtered list based on user constitutions."""
     mock_graph.find_drugs_by_symptom.return_value = [
         {"drug_name": "人参", "neo4j_id": 42},
@@ -66,7 +69,7 @@ def test_search_drugs_by_symptom_filters_constitution(mock_graph):
         {"drug_name": "当归", "neo4j_id": 44},
     ]
 
-    result = search_drugs_by_symptom.invoke(
+    result = await search_drugs_by_symptom.ainvoke(
         {
             "symptom": "脾虚",
             "user_constitutions": ["气虚质"],
@@ -80,13 +83,14 @@ def test_search_drugs_by_symptom_filters_constitution(mock_graph):
 
 
 @pytest.mark.unit
-def test_check_drug_conflicts_returns_conflicts(mock_graph):
+@pytest.mark.asyncio
+async def test_check_drug_conflicts_returns_conflicts(mock_graph):
     """TOOL-03: Returns ConflictCheckResponse with severity."""
     mock_graph.detect_conflicts_in_text.return_value = [
         {"drugs": ("人参", "藜芦"), "type": "禁忌", "reason": "十八反"},
     ]
 
-    result = check_drug_conflicts.invoke({"drug_names": ["人参", "藜芦"]})
+    result = await check_drug_conflicts.ainvoke({"drug_names": ["人参", "藜芦"]})
 
     assert isinstance(result, ConflictCheckResponse)
     assert result.has_conflicts is True
@@ -96,11 +100,12 @@ def test_check_drug_conflicts_returns_conflicts(mock_graph):
 
 
 @pytest.mark.unit
-def test_check_drug_conflicts_returns_empty_when_safe(mock_graph):
+@pytest.mark.asyncio
+async def test_check_drug_conflicts_returns_empty_when_safe(mock_graph):
     """TOOL-03: Returns empty conflicts list (not None) per D-03."""
     mock_graph.detect_conflicts_in_text.return_value = []
 
-    result = check_drug_conflicts.invoke({"drug_names": ["人参", "黄芪"]})
+    result = await check_drug_conflicts.ainvoke({"drug_names": ["人参", "黄芪"]})
 
     assert result is not None
     assert isinstance(result, ConflictCheckResponse)

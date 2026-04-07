@@ -5,10 +5,31 @@ Validates that tenacity retry decorators correctly handle transient errors
 """
 
 import logging
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from neo4j.exceptions import ClientError, ServiceUnavailable, SessionExpired
+
+
+class AsyncIterableResult:
+    """Mock async iterable result for Neo4j async driver responses."""
+
+    def __init__(self, records: list):
+        self._records = records
+
+    async def single(self):
+        return self._records[0] if self._records else None
+
+    def __aiter__(self):
+        self._iter = iter(self._records)
+        return self
+
+    async def __anext__(self):
+        try:
+            return next(self._iter)
+        except StopIteration:
+            raise StopAsyncIteration
+
 
 # ---------------------------------------------------------------------------
 # Neo4j (graph_service) retry tests
@@ -26,95 +47,103 @@ class TestNeo4jRetry:
         service.driver = MagicMock()
         return service
 
-    def test_retries_on_service_unavailable_then_succeeds(self):
+    @pytest.mark.asyncio
+    async def test_retries_on_service_unavailable_then_succeeds(self):
         """ServiceUnavailable triggers retry, succeeds on 2nd attempt."""
         service = self._make_service()
-        mock_session = MagicMock()
+        mock_session = AsyncMock()
 
-        # Build a mock result that is iterable for the list comprehension
+        # Build a mock result that is async iterable
         mock_record = {"drug_name": "人参", "neo4j_id": 42}
 
         # First call raises, second succeeds
-        mock_session.run.side_effect = [
-            ServiceUnavailable("Connection lost"),
-            MagicMock(__iter__=lambda self: iter([mock_record])),
-        ]
+        mock_session.run = AsyncMock(
+            side_effect=[
+                ServiceUnavailable("Connection lost"),
+                AsyncIterableResult([mock_record]),
+            ]
+        )
 
-        ctx = MagicMock()
-        ctx.__enter__ = MagicMock(return_value=mock_session)
-        ctx.__exit__ = MagicMock(return_value=False)
+        ctx = AsyncMock()
+        ctx.__aenter__.return_value = mock_session
+        ctx.__aexit__.return_value = False
         service.driver.session.return_value = ctx
 
         # Disable wait for fast test
         service.find_drugs_by_symptom.retry.wait = lambda *a, **kw: 0
 
-        result = service.find_drugs_by_symptom("头痛")
+        result = await service.find_drugs_by_symptom("头痛")
 
         assert len(result) == 1
         assert result[0]["drug_name"] == "人参"
         assert result[0]["neo4j_id"] == 42
         assert mock_session.run.call_count == 2
 
-    def test_no_retry_on_non_transient_error(self):
+    @pytest.mark.asyncio
+    async def test_no_retry_on_non_transient_error(self):
         """Non-transient errors (e.g., bad Cypher) are NOT retried."""
         service = self._make_service()
-        mock_session = MagicMock()
+        mock_session = AsyncMock()
 
         # ClientError is NOT in the retry list, but it IS an Exception
         # so it should be caught by the inner except and return empty
-        mock_session.run.side_effect = ClientError("SyntaxError in Cypher")
+        mock_session.run = AsyncMock(side_effect=ClientError("SyntaxError in Cypher"))
 
-        ctx = MagicMock()
-        ctx.__enter__ = MagicMock(return_value=mock_session)
-        ctx.__exit__ = MagicMock(return_value=False)
+        ctx = AsyncMock()
+        ctx.__aenter__.return_value = mock_session
+        ctx.__aexit__.return_value = False
         service.driver.session.return_value = ctx
 
-        result = service.find_drugs_by_symptom("头痛")
+        result = await service.find_drugs_by_symptom("头痛")
 
         assert result == []
         # Should only be called once (no retry)
         assert mock_session.run.call_count == 1
 
-    def test_max_retries_exhausted_raises(self):
+    @pytest.mark.asyncio
+    async def test_max_retries_exhausted_raises(self):
         """After 3 attempts, transient error propagates."""
         service = self._make_service()
-        mock_session = MagicMock()
+        mock_session = AsyncMock()
 
-        # All 3 calls raise transient error
-        mock_session.run.side_effect = ServiceUnavailable("Connection lost")
+        # All calls raise transient error
+        mock_session.run = AsyncMock(side_effect=ServiceUnavailable("Connection lost"))
 
-        ctx = MagicMock()
-        ctx.__enter__ = MagicMock(return_value=mock_session)
-        ctx.__exit__ = MagicMock(return_value=False)
+        ctx = AsyncMock()
+        ctx.__aenter__.return_value = mock_session
+        ctx.__aexit__.return_value = False
         service.driver.session.return_value = ctx
 
         service.find_drugs_by_symptom.retry.wait = lambda *a, **kw: 0
 
         with pytest.raises(ServiceUnavailable):
-            service.find_drugs_by_symptom("头痛")
+            await service.find_drugs_by_symptom("头痛")
 
         assert mock_session.run.call_count == 3
 
-    def test_session_expired_triggers_retry(self):
+    @pytest.mark.asyncio
+    async def test_session_expired_triggers_retry(self):
         """SessionExpired is also a transient error that triggers retry."""
         service = self._make_service()
-        mock_session = MagicMock()
+        mock_session = AsyncMock()
 
         mock_record = {"drug_name": "黄芪", "neo4j_id": 99}
 
-        mock_session.run.side_effect = [
-            SessionExpired("Session expired"),
-            MagicMock(__iter__=lambda self: iter([mock_record])),
-        ]
+        mock_session.run = AsyncMock(
+            side_effect=[
+                SessionExpired("Session expired"),
+                AsyncIterableResult([mock_record]),
+            ]
+        )
 
-        ctx = MagicMock()
-        ctx.__enter__ = MagicMock(return_value=mock_session)
-        ctx.__exit__ = MagicMock(return_value=False)
+        ctx = AsyncMock()
+        ctx.__aenter__.return_value = mock_session
+        ctx.__aexit__.return_value = False
         service.driver.session.return_value = ctx
 
         service.find_drugs_by_symptom.retry.wait = lambda *a, **kw: 0
 
-        result = service.find_drugs_by_symptom("感冒")
+        result = await service.find_drugs_by_symptom("感冒")
         assert len(result) == 1
         assert mock_session.run.call_count == 2
 
@@ -349,30 +378,33 @@ class TestMem0Retry:
 class TestRetryLogging:
     """Test that retry attempts produce WARNING-level log messages."""
 
-    def test_retry_logs_warning_on_neo4j_retry(self, caplog):
+    @pytest.mark.asyncio
+    async def test_retry_logs_warning_on_neo4j_retry(self, caplog):
         """Each retry attempt logs at WARNING level."""
         from app.services.graph_service import TCMGraphService
 
         service = TCMGraphService.__new__(TCMGraphService)
         service.driver = MagicMock()
-        mock_session = MagicMock()
+        mock_session = AsyncMock()
 
         mock_record = {"drug_name": "人参", "neo4j_id": 42}
 
-        mock_session.run.side_effect = [
-            ServiceUnavailable("Connection lost"),
-            MagicMock(__iter__=lambda self: iter([mock_record])),
-        ]
+        mock_session.run = AsyncMock(
+            side_effect=[
+                ServiceUnavailable("Connection lost"),
+                AsyncIterableResult([mock_record]),
+            ]
+        )
 
-        ctx = MagicMock()
-        ctx.__enter__ = MagicMock(return_value=mock_session)
-        ctx.__exit__ = MagicMock(return_value=False)
+        ctx = AsyncMock()
+        ctx.__aenter__.return_value = mock_session
+        ctx.__aexit__.return_value = False
         service.driver.session.return_value = ctx
 
         service.find_drugs_by_symptom.retry.wait = lambda *a, **kw: 0
 
         with caplog.at_level(logging.WARNING):
-            result = service.find_drugs_by_symptom("头痛")
+            result = await service.find_drugs_by_symptom("头痛")
 
         assert len(result) == 1
         # Verify WARNING was logged during retry

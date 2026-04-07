@@ -6,7 +6,7 @@
 - User 模型 (Tortoise ORM)
 """
 
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -20,7 +20,7 @@ def mock_graph_service():
     - find_drugs_by_symptom: Drug search by symptom
     - detect_conflicts_in_text: Contradiction detection (十八反/十九畏)
     """
-    service = MagicMock()
+    service = AsyncMock()
 
     # get_drug_details responses
     def mock_get_drug_details(drug_name: str) -> dict | None:

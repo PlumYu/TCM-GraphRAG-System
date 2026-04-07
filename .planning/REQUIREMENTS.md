@@ -36,7 +36,7 @@
 
 ### 性能优化
 
-- [ ] **PERF-01**: Neo4j 同步驱动迁移为 `neo4j.AsyncGraphDatabase` 异步驱动
+- [x] **PERF-01**: Neo4j 同步驱动迁移为 `neo4j.AsyncGraphDatabase` 异步驱动
 - [ ] **PERF-02**: `get_chat_sessions` N+1 查询优化为单条 SQL（窗口函数或子查询）
 - [ ] **PERF-03**: 生产环境关闭 SentenceTransformer `show_progress_bar`
 
@@ -85,7 +85,7 @@
 | SEC-04 | Phase 6 | Complete |
 | SEC-05 | Phase 6 | Complete |
 | DEP-01 | Phase 6 | Complete |
-| PERF-01 | Phase 7 | Pending |
+| PERF-01 | Phase 7 | Complete |
 | PERF-02 | Phase 7 | Pending |
 | PERF-03 | Phase 7 | Pending |
 | TEST-01 | Phase 8 | Pending |
@@ -99,4 +99,4 @@
 
 ---
 *Requirements defined: 2026-04-06*
-*Last updated: 2026-04-07 after phase 6 completion*
+*Last updated: 2026-04-07 after phase 7 plan 01 completion*

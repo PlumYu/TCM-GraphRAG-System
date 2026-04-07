@@ -73,7 +73,7 @@ Plans:
 **Plans:** 2 plans
 
 Plans:
-- [ ] 07-01-PLAN.md — Neo4j AsyncGraphDatabase 异步迁移 + 全部下游调用方适配 + 测试迁移（PERF-01）
+- [x] 07-01-PLAN.md — Neo4j AsyncGraphDatabase 异步迁移 + 全部下游调用方适配 + 测试迁移（PERF-01）
 - [ ] 07-02-PLAN.md — N+1 会话查询优化 (group_by) + 嵌入进度条配置化（PERF-02, PERF-03）
 
 ### Phase 8: 测试补充
@@ -97,7 +97,7 @@ Phases execute in numeric order: 5 → 6 → 7 → 8
 | 2. Retrieval Quality & Observability | v2.0 | 5/5 | Complete | 2026-04-05 |
 | 3. Knowledge Management Pipeline | v2.0 | 5/5 | Complete | 2026-04-05 |
 | 4. Multi-Model LLM & Multimodal | v2.0 | 6/6 | Complete | 2026-04-06 |
-| 5. Bug 修复与死代码清理 | v2.1 | 1/2 | Executing | - |
-| 6. 安全加固与依赖升级 | v2.1 | 0/2 | Not started | - |
-| 7. 性能优化 | v2.1 | 0/2 | Not started | - |
+| 5. Bug 修复与死代码清理 | v2.1 | 2/2 | Complete | 2026-04-06 |
+| 6. 安全加固与依赖升级 | v2.1 | 2/2 | Complete | 2026-04-07 |
+| 7. 性能优化 | v2.1 | 1/2 | Executing | - |
 | 8. 测试补充 | v2.1 | 0/? | Not started | - |

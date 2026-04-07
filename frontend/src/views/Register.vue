@@ -95,8 +95,8 @@ const handleRegister = async () => {
   if (!emailRegex.test(form.email)) {
     return Message.error("邮箱格式有误，请检查是否包含 @ 和正确的域名");
   }
-  if (form.password.length < 6) {
-    return Message.warning("为了您的账号安全，密码长度至少需要 6 位");
+  if (form.password.length < 8) {
+    return Message.warning("为了您的账号安全，密码长度至少需要 8 位");
   }
 
   loading.value = true;

@@ -1,7 +1,7 @@
 """用户认证路由：注册与登录。"""
 
 from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 
 from app.core.security import create_access_token, get_password_hash, verify_password
 from app.models.user import User
@@ -16,7 +16,7 @@ class UserCreate(BaseModel):
     """用户注册请求数据。"""
 
     username: str
-    password: str
+    password: str = Field(min_length=8)  # SEC-02: 密码最少 8 位
     email: EmailStr  # 强制邮箱格式校验
     gender: str
 

@@ -106,6 +106,75 @@ class TCMGraphService:
                 print(f"❌ 可视化图谱查询出错: {e}")
                 return {"nodes": [], "links": []}
             
+    def get_visual_graph_for_entities(self, entities: list) -> dict:
+        """
+        根据实体列表查询一度关联，返回前端 ECharts 图谱数据
+        """
+        if not entities:
+            return {"nodes": [], "links": []}
+        query = """
+        UNWIND $entities AS entity
+        MATCH (n)
+        WHERE n.name CONTAINS entity
+        MATCH (n)-[r]-(m)
+        RETURN n.name AS source, labels(n)[0] AS source_label,
+               type(r) AS rel_type,
+               m.name AS target, labels(m)[0] AS target_label
+        LIMIT 30
+        """
+        nodes_dict = {}
+        links = []
+        try:
+            with self.driver.session() as session:
+                result = session.run(query, entities=entities)
+                for record in result:
+                    s_name = record["source"]
+                    s_label = record["source_label"]
+                    t_name = record["target"]
+                    t_label = record["target_label"]
+                    r_type = record["rel_type"]
+                    if s_name not in nodes_dict:
+                        nodes_dict[s_name] = {"id": s_name, "name": s_name, "category": s_label}
+                    if t_name not in nodes_dict:
+                        nodes_dict[t_name] = {"id": t_name, "name": t_name, "category": t_label}
+                    links.append({
+                        "source": s_name,
+                        "target": t_name,
+                        "value": r_type
+                    })
+            return {"nodes": list(nodes_dict.values()), "links": links}
+        except Exception as e:
+            print(f"❌ 实体图谱查询出错: {e}")
+            return {"nodes": [], "links": []}
+
+    def find_similar_drugs(self, drug_name: str, top_n: int = 3) -> list:
+        """
+        基于共享成分计算 Jaccard 相似度，推荐平替药品
+        """
+        query = """
+        MATCH (d1:Drug)-[:CONTAINS]->(i:Ingredient)<-[:CONTAINS]-(d2:Drug)
+        WHERE d1.name CONTAINS $name AND d1 <> d2
+        WITH d1, d2, count(i) AS shared
+        MATCH (d1)-[:CONTAINS]->(i1:Ingredient)
+        WITH d1, d2, shared, count(DISTINCT i1) AS total1
+        MATCH (d2)-[:CONTAINS]->(i2:Ingredient)
+        WITH d2, shared, total1, count(DISTINCT i2) AS total2
+        WITH d2.name AS name, shared,
+             toFloat(shared) / (total1 + total2 - shared) AS jaccard
+        ORDER BY jaccard DESC
+        LIMIT $top_n
+        """
+        try:
+            with self.driver.session() as session:
+                result = session.run(query, name=drug_name, top_n=top_n)
+                return [
+                    {"name": r["name"], "similarity": round(r["jaccard"] * 100, 1), "shared": r["shared"]}
+                    for r in result
+                ]
+        except Exception as e:
+            print(f"平替药查询出错: {e}")
+            return []
+
     def detect_conflicts_in_text(self, user_text: str) -> list:
         """
         🚀 风控雷达：直接用 Neo4j 扫描用户输入的纯文本，寻找冲突组合！

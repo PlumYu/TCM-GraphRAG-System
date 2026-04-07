@@ -24,12 +24,13 @@
         <span class="link">立即探索 &rarr;</span>
       </div>
 
-      <div class="card">
-        <div class="icon-wrapper disabled-icon">
-          <span class="icon">📚</span>
+      <div class="card interactive" @click="$router.push('/drugs')">
+        <div class="icon-wrapper">
+          <span class="icon">💊</span>
         </div>
-        <h3>数据管理 <span class="badge">开发中</span></h3>
-        <p>录入和维护中药数据库（敬请期待）。</p>
+        <h3>中成药库</h3>
+        <p>浏览 4000+ 中成药说明书，支持搜索和筛选。</p>
+        <span class="link">立即查看 &rarr;</span>
       </div>
     </div>
   </div>

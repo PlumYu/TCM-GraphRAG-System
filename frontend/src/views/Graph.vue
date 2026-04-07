@@ -30,9 +30,10 @@ const chartRef = ref(null)
 const chartInstance = shallowRef(null)
 
 const categories = [
-  { name: '中药', itemStyle: { color: '#3b82f6' } }, 
-  { name: '成分', itemStyle: { color: '#10b981' } }, 
-  { name: '症状', itemStyle: { color: '#f59e0b' } }  
+  { name: '中药', itemStyle: { color: '#3b82f6' } },
+  { name: '成分', itemStyle: { color: '#10b981' } },
+  { name: '症状', itemStyle: { color: '#f59e0b' } },
+  { name: '证候', itemStyle: { color: '#8b5cf6' } }
 ]
 
 // ✅ 这里的逻辑变得极其纯粹，只负责调接口和传数据
@@ -62,7 +63,7 @@ const fetchGraphData = async () => {
 
 const renderGraph = (nodes, links) => {
   const formattedNodes = nodes.map(node => {
-    let cat = node.category === 'Drug' ? '中药' : (node.category === 'Ingredient' ? '成分' : '症状')
+    let cat = node.category === 'Drug' ? '中药' : (node.category === 'Ingredient' ? '成分' : (node.category === 'Syndrome' ? '证候' : '症状'))
     return {
       ...node,
       symbolSize: node.category === 'Drug' ? 55 : 30,

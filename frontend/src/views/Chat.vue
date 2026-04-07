@@ -94,12 +94,43 @@
                 }}
               </div>
             </div>
+
+            <InlineGraph
+              v-if="msg.role === 'ai' && msg.graphData"
+              :graphData="msg.graphData"
+            />
+
+            <div v-if="msg.role === 'ai' && msg.alternatives" class="alternatives-card">
+              <div class="alt-header">💊 平替药推荐</div>
+              <div v-for="(drugs, entity) in msg.alternatives" :key="entity" class="alt-group">
+                <div class="alt-entity">{{ entity }} 的相似药品：</div>
+                <div v-for="drug in drugs" :key="drug.name" class="alt-item" @click="$router.push('/drugs?keyword=' + drug.name)">
+                  <span class="alt-name">{{ drug.name }}</span>
+                  <span class="alt-sim">相似度 {{ drug.similarity }}%</span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
       <div class="input-area">
+        <div v-if="tongueResult" class="tongue-result-bar">
+          <span>📋 已附带舌诊结果</span>
+          <button class="tongue-clear-btn" @click="tongueResult = ''">✕</button>
+        </div>
         <div class="input-wrapper">
+          <button class="icon-btn" @click="$refs.tongueInput.click()" title="舌象拍照分析">📷</button>
+          <input
+            ref="tongueInput"
+            type="file"
+            accept="image/*"
+            style="display: none"
+            @change="handleTongueUpload"
+          />
+          <button class="icon-btn" :class="{ recording: isRecording }" @click="toggleRecording" title="语音输入">
+            {{ isRecording ? '⏹️' : '🎙️' }}
+          </button>
           <input
             v-model="userInput"
             @keyup.enter="sendMessage"
@@ -122,7 +153,10 @@
 <script setup>
 import { ref, onMounted, nextTick, computed } from "vue";
 import { chatApi } from "../api/chat";
+import { tongueApi } from "../api/tongue";
+import { speechApi } from "../api/speech";
 import MarkdownRenderer from "../components/MarkdownRenderer.vue";
+import InlineGraph from "../components/InlineGraph.vue";
 import aiAvatar from "../assets/xiaoyuan.svg";
 
 const username = ref(localStorage.getItem("username") || "PlumYu");
@@ -132,6 +166,10 @@ const sessions = ref([]);
 const currentSessionId = ref("");
 const chatData = ref({}); // 💡 新增：字典结构存所有会话
 const loadingSessions = ref(new Set()); // 💡 新增：锁定正在生成的会话
+const tongueResult = ref(""); // 舌诊分析结果
+const isRecording = ref(false);
+let mediaRecorder = null;
+let audioChunks = [];
 // 💡 新增：动态计算当前该显示的聊天记录
 const chatHistory = computed(
   () => chatData.value[currentSessionId.value] || [],
@@ -167,7 +205,7 @@ const switchSession = async (sessionId) => {
     try {
       const res = await chatApi.getHistory(sessionId);
       // 给历史记录补上 statuses 字段防报错
-      chatData.value[sessionId] = res.map((m) => ({ ...m, statuses: [] }));
+      chatData.value[sessionId] = res.map((m) => ({ ...m, statuses: [], graphData: null }));
       scrollToBottom();
     } catch (error) {
       console.warn("历史记录拉取失败");
@@ -175,6 +213,67 @@ const switchSession = async (sessionId) => {
   } else {
     scrollToBottom();
   }
+};
+
+const toggleRecording = async () => {
+  if (isRecording.value) {
+    isRecording.value = false;
+    if (mediaRecorder && mediaRecorder.state !== "inactive") {
+      mediaRecorder.stop();
+    }
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    audioChunks = [];
+    mediaRecorder = new MediaRecorder(stream);
+    mediaRecorder.ondataavailable = (e) => {
+      if (e.data.size > 0) audioChunks.push(e.data);
+    };
+    mediaRecorder.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop());
+      const blob = new Blob(audioChunks, { type: "audio/wav" });
+      try {
+        const res = await speechApi.recognize(blob);
+        if (res.success && res.text) {
+          userInput.value += res.text;
+        }
+      } catch {
+        console.error("语音识别请求失败");
+      }
+    };
+    mediaRecorder.start();
+    isRecording.value = true;
+  } catch {
+    console.error("无法获取麦克风权限");
+  }
+};
+
+const handleTongueUpload = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  e.target.value = "";
+  const reqSessionId = currentSessionId.value;
+  if (!chatData.value[reqSessionId]) chatData.value[reqSessionId] = [];
+  chatData.value[reqSessionId].push({
+    role: "ai",
+    content: "📷 正在分析舌象照片，请稍候...",
+    statuses: [],
+    graphData: null,
+  });
+  scrollToBottom();
+  try {
+    const res = await tongueApi.analyze(file);
+    chatData.value[reqSessionId][chatData.value[reqSessionId].length - 1].content =
+      res.success
+        ? "📋 **舌诊分析结果**\n\n" + res.analysis + "\n\n> 该结果已自动附带到下次问诊中"
+        : "❌ " + res.analysis;
+    if (res.success) tongueResult.value = res.analysis;
+  } catch {
+    chatData.value[reqSessionId][chatData.value[reqSessionId].length - 1].content =
+      "❌ 舌象分析失败，请检查网络连接";
+  }
+  scrollToBottom();
 };
 
 const sendMessage = async () => {
@@ -199,8 +298,10 @@ const sendMessage = async () => {
   const aiMsgIndex =
     chatData.value[reqSessionId].push({
       role: "ai",
-      content: "", // 一开始正文是空的
-      statuses: [], // 专门用来接收后端发来的思考过程
+      content: "",
+      statuses: [],
+      graphData: null,
+      alternatives: null,
     }) - 1;
 
   userInput.value = "";
@@ -212,8 +313,13 @@ const sendMessage = async () => {
     const token = localStorage.getItem("token");
 
     // 🚨 4. 彻底移除了 signal: currentAbortController.signal，让请求在后台一直飞！
+    let streamUrl = `/api/chat/stream?question=${encodeURIComponent(question)}&session_id=${reqSessionId}`;
+    if (tongueResult.value) {
+      streamUrl += `&tongue_analysis=${encodeURIComponent(tongueResult.value)}`;
+      tongueResult.value = "";
+    }
     const response = await fetch(
-      `/api/chat/stream?question=${encodeURIComponent(question)}&session_id=${reqSessionId}`,
+      streamUrl,
       {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
@@ -249,6 +355,10 @@ const sendMessage = async () => {
               chatData.value[reqSessionId][aiMsgIndex].statuses.push(
                 parsed.msg,
               );
+            } else if (parsed.type === "graph") {
+              chatData.value[reqSessionId][aiMsgIndex].graphData = parsed.data;
+            } else if (parsed.type === "alternatives") {
+              chatData.value[reqSessionId][aiMsgIndex].alternatives = parsed.data;
             } else if (parsed.type === "content") {
               chatData.value[reqSessionId][aiMsgIndex].content += parsed.delta;
             } else if (parsed.delta) {
@@ -626,4 +736,81 @@ input:focus {
   cursor: not-allowed;
   box-shadow: none;
 }
+.icon-btn {
+  width: 44px;
+  height: 44px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+.icon-btn:hover {
+  background: #f1f5f9;
+  border-color: #3b82f6;
+}
+.icon-btn.recording {
+  background: #fef2f2;
+  border-color: #ef4444;
+  animation: pulse-record 1s infinite;
+}
+@keyframes pulse-record {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.3); }
+  50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+}
+.tongue-result-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 16px;
+  font-size: 12px;
+  color: #3b82f6;
+  background: #eff6ff;
+  border-radius: 8px;
+  margin: 0 auto 8px auto;
+  max-width: 800px;
+  width: calc(100% - 48px);
+}
+.tongue-clear-btn {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  font-size: 14px;
+}
+.alternatives-card {
+  margin-top: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #f8fafc;
+}
+.alt-header {
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+  border-bottom: 1px solid #e2e8f0;
+}
+.alt-group { padding: 8px 14px; }
+.alt-entity { font-size: 12px; color: #64748b; margin-bottom: 6px; }
+.alt-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 10px;
+  margin-bottom: 4px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.alt-item:hover { background: #e2e8f0; }
+.alt-name { font-size: 13px; color: #1e293b; font-weight: 500; }
+.alt-sim { font-size: 12px; color: #3b82f6; }
 </style>

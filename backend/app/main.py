@@ -17,6 +17,8 @@ from app.routers import drugs
 from app.routers import chat, graph  # ✅ 新增：导入聊天路由和图谱路由
 from app.routers import auth  # ✅ 新增：导入认证路由
 from app.routers import user  # 🌟 引入刚写的 user 路由
+from app.routers import tongue  # 舌诊识别路由
+from app.routers import speech  # 语音识别路由
 
 from app.services.graph_service import tcm_graph
 
@@ -51,6 +53,8 @@ app.include_router(drugs.router, prefix="/api", tags=["中药查询"])
 app.include_router(chat.router, prefix="/api", tags=["AI 问答"]) # ✅ 新增这一行
 app.include_router(graph.router, prefix="/api", tags=["图谱可视化"])  # 👈 把新接口挂载到 /api/graph 路径下
 app.include_router(user.router, prefix="/api", tags=["用户管理"])  # 🌟 把 user 接口挂载上去
+app.include_router(tongue.router, prefix="/api", tags=["舌诊识别"])
+app.include_router(speech.router, prefix="/api", tags=["语音识别"])
 
 # 这一段是为了方便直接用 python 运行 (Debug 模式)
 if __name__ == "__main__":

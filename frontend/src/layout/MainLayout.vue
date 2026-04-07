@@ -19,7 +19,9 @@
         <router-link to="/graph" class="nav-item" active-class="active">
           🌐 知识图谱
         </router-link>
-        <div class="nav-item disabled">📚 数据管理</div>
+        <router-link to="/drugs" class="nav-item" active-class="active">
+          💊 中成药库
+        </router-link>
       </nav>
 
       <div class="user-area">

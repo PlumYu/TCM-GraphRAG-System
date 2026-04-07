@@ -15,9 +15,43 @@ from app.services.llm import call_qwen_multi_turn, call_qwen_stream  # ✅ 找�
 from app.deps import get_current_user       # ✅ 找回登录验证
 
 # ✅ 引入图谱检索大杀器
+from app.models.drug import Drug
 from app.services.graph_service import tcm_graph
 from app.agent.graph import build_tcm_graph
 tcm_agent = build_tcm_graph()
+
+
+async def get_drug_warnings_for_entities(entities: list, db: AsyncSession) -> str:
+    """查询提取到的实体对应药品的特殊人群警告"""
+    if not entities:
+        return ""
+    conditions = [Drug.name.contains(e) for e in entities]
+    stmt = select(Drug).where(
+        or_(*conditions),
+        or_(
+            Drug.pregnancy_warning == True,
+            Drug.children_warning == True,
+            Drug.elderly_warning == True,
+            Drug.lactation_warning == True,
+        )
+    )
+    result = await db.execute(stmt)
+    drugs = result.scalars().all()
+    if not drugs:
+        return ""
+    warnings = []
+    for d in drugs:
+        tags = []
+        if d.pregnancy_warning:
+            tags.append("孕妇慎用")
+        if d.children_warning:
+            tags.append("儿童慎用")
+        if d.elderly_warning:
+            tags.append("老年人慎用")
+        if d.lactation_warning:
+            tags.append("哺乳期慎用")
+        warnings.append(f"- {d.name}：{'、'.join(tags)}")
+    return "【⚠️ 特殊人群用药警告】\n" + "\n".join(warnings)
 
 router = APIRouter()
 
@@ -32,8 +66,9 @@ STOP_WORDS = {
 @router.post("/chat/stream")
 async def chat_stream(
     request: Request,
-    question: str, 
+    question: str,
     session_id: str = "default",
+    tongue_analysis: str = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -82,6 +117,10 @@ async def chat_stream(
                 agent_input = f"【历史对话】:\n{history_str}\n\n【用户最新补充】:\n{question}"
             else:
                 agent_input = question
+
+            # 舌诊结果注入上下文
+            if tongue_analysis:
+                agent_input += f"\n\n【舌诊分析结果】:\n{tongue_analysis}"
 
             # 获取 LangGraph 智能体的完整返回结果 (传入带记忆的 agent_input)
             rag_result = await asyncio.to_thread(tcm_agent.invoke, {
@@ -143,9 +182,22 @@ async def chat_stream(
                     
                 yield f"data: {json.dumps({'type': 'status', 'msg': status_msg})}\n\n"
                 await asyncio.sleep(0.1)
-                
+
+                # 🌐 为提取到的实体生成内嵌知识图谱数据
+                if extracted_entities:
+                    graph_data = await asyncio.to_thread(
+                        tcm_graph.get_visual_graph_for_entities, extracted_entities
+                    )
+                    if graph_data["nodes"]:
+                        yield f"data: {json.dumps({'type': 'graph', 'data': graph_data})}\n\n"
+
                 found_any_data = bool(extracted_entities and graph_context_raw and "未检索到" not in graph_context_raw)
                 context_str = "我从本草图谱中为您找到了以下精准关联信息（请严格基于此回答）：\n" + graph_context_raw if found_any_data else "（本次提问未触发图谱知识库检索内容）"
+
+                # 🚨 特殊人群用药警告检测
+                drug_warnings = await get_drug_warnings_for_entities(extracted_entities, db)
+                if drug_warnings:
+                    context_str += "\n\n" + drug_warnings
 
                 # 🚨 播报状态 3：风控雷达
                 conflicts = tcm_graph.detect_conflicts_in_text(question)
@@ -174,7 +226,8 @@ async def chat_stream(
                 2. 证据匹配原则：无论用户询问任何药物组合是否能治疗某疾病，你必须在检索结果中寻找“明确支持该组合整体疗效”的证据。如果检索结果中只有单味药的独立功效，而**没有任何一句话明确指出**它们合用能治这个病，你必须回答：“抱歉，目前的本草图谱数据库中未查询到将上述药物组合用于治疗该病症的明确记录。”
                 3. 绝对禁止脑补：严禁使用你预训练模型自带的中医知识来补全或推断疗效。即使你“认为”这个方子有效，只要图谱没写，就当作无效处理。
                 4. 客观陈述边界：在声明图谱未收录该配方后，你可以仅基于检索结果，客观以表格形式列出被识别出的单味药材属性，但绝不能在总结中暗示它们具有协同治疗作用。
-                5. 🌿 信息过载控制：如果知识图谱返回了大量（超过5个）能治疗该症状的药物，你绝对不要全部列出或画长表格！请最多只挑选 3 个最具代表性的药物列举，并直接温柔地告诉用户：“能治疗该症状的药物有很多哦，但为了更对症下药，小元需要再结合您具体的体质来看看~”
+                5. 🌿 信息过载控制：如果知识图谱返回了大量（超过5个）能治疗该症状的药物，你绝对不要全部列出或画长表格！请最多只挑选 3 个最具代表性的药物列举，并直接温柔地告诉用户：”能治疗该症状的药物有很多哦，但为了更对症下药，小元需要再结合您具体的体质来看看~”
+                6. 循证溯源标注：在回答末尾，务必添加 Markdown 分割线 ---，然后标注 **数据来源**：中国医药信息查询平台，并列出你引用的所有药品名称。
                 """
 
             # ==========================================
@@ -195,7 +248,13 @@ async def chat_stream(
                         f"3. 🌿 辨证论治（极度重要）：在给“{call_sign}”提供医学建议时，必须严格结合对方的「{constitution_str}」特征进行风险拦截和个性化推荐。例如：若包含“阳虚质”，必须提醒规避大寒大凉之物。\n"
                         f"4. 专业严谨：当解答具体的疾病或中药时，必须【严格基于图谱检索结果】给出有条理的解答，可利用 Markdown 排版。\n"
                         f"5. 边界清晰：如果参考资料里没找到用户问的药，直接告知：“抱歉呀，小元的系统里暂时没收录这个药 🥺”，严禁脑补。\n"
-                        f"6. 呼叫响应机制：如果用户只是呼唤你、打招呼或没有提出具体问题，立刻用简短、可爱的问句回应（如：“我在呢{call_sign}，有什么可以帮您？✨”）。\n"
+                        f"6. 呼叫响应机制：如果用户只是呼唤你、打招呼或没有提出具体问题，立刻用简短、可爱的问句回应（如：”我在呢{call_sign}，有什么可以帮您？✨”）。\n"
+                        f"7. 循证溯源：在推荐任何药物或给出医学建议时，回复末尾必须添加 Markdown 分割线 `---`，然后标注数据来源。格式如下：\n"
+                        f"---\n"
+                        f"**数据来源**：中国医药信息查询平台\n"
+                        f"**引用知识**：[列出本次回答中引用的具体药品名称和关键成分]\n"
+                        f"注意：闲聊回复不需要添加溯源标注，仅在涉及药物推荐或医学建议时添加。\n"
+                        f"8. ⚠️ 特殊人群警告：当知识图谱检索结果中包含【特殊人群用药警告】时，你必须在推荐该药物时用醒目的 ⚠️ 标识标注该警告信息（如：⚠️ 孕妇慎用），绝不可忽略或遗漏！\n"
                     )
                 }
             ]
@@ -220,7 +279,17 @@ async def chat_stream(
                     
                 full_answer += chunk_char
                 yield f"data: {json.dumps({'type': 'content', 'delta': chunk_char})}\n\n"
-            
+
+            # 平替药推荐：为提取到的药品实体查找相似药
+            if not is_chat and not needs_clarification and extracted_entities:
+                all_alternatives = {}
+                for entity in extracted_entities:
+                    similar = await asyncio.to_thread(tcm_graph.find_similar_drugs, entity, 3)
+                    if similar:
+                        all_alternatives[entity] = similar
+                if all_alternatives:
+                    yield f"data: {json.dumps({'type': 'alternatives', 'data': all_alternatives})}\n\n"
+
             yield "data: [DONE]\n\n"
             
         except Exception as e:

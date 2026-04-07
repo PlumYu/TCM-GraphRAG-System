@@ -16,7 +16,11 @@ class DrugOut(DrugBase):
     character: Optional[str] = None
     adverse_reactions: Optional[str] = None
     precautions: Optional[str] = None
-    
+    pregnancy_warning: bool = False
+    children_warning: bool = False
+    elderly_warning: bool = False
+    lactation_warning: bool = False
+
     class Config:
         # 允许从 ORM 对象 (SQLAlchemy) 直接读取数据
         from_attributes = True

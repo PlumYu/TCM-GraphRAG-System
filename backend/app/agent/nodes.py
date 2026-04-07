@@ -155,27 +155,51 @@ def retrieve_from_neo4j(state: GraphState) -> dict:
     """
     
     context_list = []
+    # 标签映射字典 (如果图谱里新加了其他 Label，可以直接往这里补充)
+    label_map = {"Drug": "药品", "Ingredient": "成分", "Symptom": "主治/症状", "Syndrome": "证候"}
+    # 关系映射字典
+    rel_map = {"CONTAINS": "包含成分", "TREATS": "可以治疗", "CONFLICTS_WITH": "配伍禁忌", "INDICATES": "指向证候", "TREATS_SYNDROME": "对证治疗"}
+
     # 开启一个数据库会话 (session)
     with driver.session() as session:
         # 真正执行查询，传入实体列表作为参数
         results = session.run(query, entities=entities)
-        
+
         # 遍历查询结果，把 Neo4j 里的英文标签翻译成人类能读懂的中文
         for record in results:
-            # 标签映射字典 (如果图谱里新加了其他 Label，可以直接往这里补充)
-            label_map = {"Drug": "药品", "Ingredient": "成分", "Symptom": "主治/症状"}
-            # 关系映射字典
-            rel_map = {"CONTAINS": "包含成分", "TREATS": "可以治疗", "CONFLICTS_WITH": "配伍禁忌"}
-            
             # 获取翻译后的中文词，如果没有匹配到就用原英文
             n_cn = label_map.get(record["n_label"], record["n_label"])
             m_cn = label_map.get(record["m_label"], record["m_label"])
             rel_cn = rel_map.get(record["rel_type"], record["rel_type"])
-            
+
             # 拼接成一句清晰的中医事实描述，例如：药品【人参】 可以治疗 主治/症状【气虚】
             fact = f"{n_cn}【{record['n_name']}】 {rel_cn} {m_cn}【{record['m_name']}】"
             context_list.append(fact)
-            
+
+        # --- 证候维度检索：为每个实体查询关联的证候信息 ---
+        syndrome_query = """
+        UNWIND $entities AS entity
+        MATCH (syn:Syndrome)
+        WHERE syn.name CONTAINS entity
+        OPTIONAL MATCH (syn)<-[:INDICATES]-(s:Symptom)
+        OPTIONAL MATCH (syn)<-[:TREATS_SYNDROME]-(d:Drug)
+        RETURN syn.name AS syndrome_name,
+               collect(DISTINCT s.name) AS symptoms,
+               collect(DISTINCT d.name) AS drugs
+        """
+        syn_results = session.run(syndrome_query, entities=entities)
+        for record in syn_results:
+            syn_name = record["syndrome_name"]
+            symptoms = [s for s in record["symptoms"] if s]
+            drugs = [d for d in record["drugs"] if d]
+            if symptoms or drugs:
+                fact = f"证候【{syn_name}】"
+                if symptoms:
+                    fact += f"的常见症状包括：{'、'.join(symptoms[:8])}"
+                if drugs:
+                    fact += f"，推荐用药：{'、'.join(drugs[:5])}"
+                context_list.append(fact)
+
     # 利用 set 进行去重，防止图谱中双向关系导致查出重复内容
     unique_context = list(set(context_list))
     

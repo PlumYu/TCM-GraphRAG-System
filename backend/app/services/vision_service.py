@@ -1,0 +1,48 @@
+import os
+from dashscope import MultiModalConversation
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+def analyze_tongue_image(image_path: str) -> dict:
+    """
+    使用 Qwen-VL 分析舌象照片，返回中医舌诊结果。
+    """
+    messages = [
+        {
+            "role": "system",
+            "content": [{"text": (
+                "你是一位资深中医舌诊专家。用户将上传一张舌头照片，请你从以下维度进行专业分析：\n"
+                "1. **舌色**：淡白/淡红/红/绛红/紫暗\n"
+                "2. **苔质**：薄白/白腻/黄腻/灰黑/无苔/剥苔\n"
+                "3. **舌形**：胖大/瘦薄/齿痕/裂纹/芒刺\n"
+                "4. **润燥**：润泽/偏干/水滑\n"
+                "5. **体质判断**：根据以上特征判断最可能的中医体质类型\n"
+                "6. **调理建议**：给出 2-3 条饮食或生活调理建议\n\n"
+                "请以结构化的 Markdown 格式输出分析结果。如果照片不是舌头图片或不清晰，请友善告知用户重新拍摄。"
+            )}]
+        },
+        {
+            "role": "user",
+            "content": [
+                {"image": f"file://{image_path}"},
+                {"text": "请帮我分析这张舌象照片。"}
+            ]
+        }
+    ]
+
+    response = MultiModalConversation.call(
+        model="qwen-vl-max",
+        messages=messages,
+        api_key=os.getenv("DASHSCOPE_API_KEY"),
+    )
+
+    if response.status_code == 200:
+        result_text = response.output.choices[0].message.content[0]["text"]
+        return {"success": True, "analysis": result_text}
+    else:
+        return {
+            "success": False,
+            "analysis": f"舌象分析失败：{response.message}"
+        }

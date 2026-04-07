@@ -64,4 +64,21 @@ const renderedHtml = computed(() => {
   border: 1px solid var(--border-color);
   border-radius: 8px;
 }
+
+/* 循证溯源标注区块样式 */
+.markdown-body hr + p,
+.markdown-body hr + p + p {
+  background: #f0f9ff;
+  border-left: 3px solid #3b82f6;
+  padding: 8px 14px;
+  border-radius: 0 8px 8px 0;
+  font-size: 13px;
+  color: #475569;
+  margin-top: 4px;
+  margin-bottom: 4px;
+}
+
+.markdown-body hr + p:first-of-type {
+  margin-top: 8px;
+}
 </style>

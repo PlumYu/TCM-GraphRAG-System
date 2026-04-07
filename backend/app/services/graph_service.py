@@ -1,6 +1,6 @@
 import logging
 
-from neo4j import GraphDatabase
+from neo4j import AsyncGraphDatabase
 from neo4j.exceptions import ServiceUnavailable, SessionExpired
 from tenacity import (
     before_sleep_log,
@@ -31,14 +31,18 @@ class TCMGraphService:
         self.uri = settings.NEO4J_URI
         self.user = settings.NEO4J_USER
         self.password = settings.NEO4J_PASSWORD
-        self.driver = GraphDatabase.driver(self.uri, auth=(self.user, self.password))
+        self.driver = AsyncGraphDatabase.driver(
+            self.uri, auth=(self.user, self.password)
+        )
 
-    def close(self):
+    async def close(self) -> None:
         """关闭连接"""
-        self.driver.close()
+        await self.driver.close()
 
     @_neo4j_retry
-    def find_drugs_by_symptom(self, symptom_name: str) -> list[dict[str, str | int]]:
+    async def find_drugs_by_symptom(
+        self, symptom_name: str
+    ) -> list[dict[str, str | int]]:
         """
         绝招一：对症下药
         顺着 [:TREATS] (主治) 的连线，找出能治这个病的所有药
@@ -50,14 +54,14 @@ class TCMGraphService:
         LIMIT 10
         """
         try:
-            with self.driver.session() as session:
-                result = session.run(query, symptom=symptom_name)
+            async with self.driver.session() as session:
+                result = await session.run(query, symptom=symptom_name)
                 return [
                     {
                         "drug_name": record["drug_name"],
                         "neo4j_id": record["neo4j_id"],
                     }
-                    for record in result
+                    async for record in result
                 ]
         except (ServiceUnavailable, SessionExpired, ConnectionError, OSError):
             raise  # Let tenacity handle transient errors
@@ -68,7 +72,7 @@ class TCMGraphService:
             return []
 
     @_neo4j_retry
-    def get_drug_details(self, drug_name: str) -> dict:
+    async def get_drug_details(self, drug_name: str) -> dict:
         """
         绝招二：刨根问底
         顺着 [:CONTAINS] (包含) 和 [:TREATS] (主治) 的连线，扒出这个药的祖宗十八代
@@ -85,14 +89,15 @@ class TCMGraphService:
         LIMIT 1
         """
         try:
-            with self.driver.session() as session:
-                result = session.run(query, drug_name=drug_name).single()
-                if result and result["drug"]:
+            async with self.driver.session() as session:
+                result = await session.run(query, drug_name=drug_name)
+                record = await result.single()
+                if record and record["drug"]:
                     return {
-                        "drug": result["drug"],
-                        "neo4j_id": result["neo4j_id"],
-                        "ingredients": result["ingredients"],
-                        "symptoms": result["symptoms"],
+                        "drug": record["drug"],
+                        "neo4j_id": record["neo4j_id"],
+                        "ingredients": record["ingredients"],
+                        "symptoms": record["symptoms"],
                     }
                 return None
         except (ServiceUnavailable, SessionExpired, ConnectionError, OSError):
@@ -102,7 +107,7 @@ class TCMGraphService:
             return None
 
     @_neo4j_retry
-    def get_visual_graph(self, keyword: str) -> dict:
+    async def get_visual_graph(self, keyword: str) -> dict:
         """
         绝招三：可视化图谱提取
         根据关键词，把周围相关的节点和连线全部打包成前端绘图需要的格式
@@ -111,17 +116,17 @@ class TCMGraphService:
         query = """
             MATCH (n)-[r]-(m)
             WHERE n.name CONTAINS $keyword OR m.name CONTAINS $keyword
-            RETURN n.name AS source, labels(n)[0] AS source_label, 
-                type(r) AS rel_type, 
+            RETURN n.name AS source, labels(n)[0] AS source_label,
+                type(r) AS rel_type,
                 m.name AS target, labels(m)[0] AS target_label
             LIMIT 50
             """
         nodes_dict = {}
         links = []
         try:
-            with self.driver.session() as session:
-                result = session.run(query, keyword=keyword)
-                for record in result:
+            async with self.driver.session() as session:
+                result = await session.run(query, keyword=keyword)
+                async for record in result:
                     s_name = record["source"]
                     s_label = record["source_label"]
                     t_name = record["target"]
@@ -165,9 +170,9 @@ class TCMGraphService:
             return {"nodes": [], "links": []}
 
     @_neo4j_retry
-    def detect_conflicts_in_text(self, user_text: str) -> list:
+    async def detect_conflicts_in_text(self, user_text: str) -> list:
         """
-        🚀 风控雷达：直接用 Neo4j 扫描用户输入的纯文本，寻找冲突组合！
+        风控雷达：直接用 Neo4j 扫描用户输入的纯文本，寻找冲突组合。
         """
         if not user_text:
             return []
@@ -182,9 +187,9 @@ class TCMGraphService:
 
         conflicts = []
         try:
-            with self.driver.session() as session:
-                result = session.run(query, text=user_text)
-                for record in result:
+            async with self.driver.session() as session:
+                result = await session.run(query, text=user_text)
+                async for record in result:
                     # 使用 set 去重（防止 d1->d2 和 d2->d1 被算作两次）
                     conflict_pair = tuple(sorted([record["drug1"], record["drug2"]]))
                     conflict_info = {
@@ -203,7 +208,7 @@ class TCMGraphService:
             return []
 
     @_neo4j_retry
-    def get_reasoning_path(self, symptom: str) -> list[dict]:
+    async def get_reasoning_path(self, symptom: str) -> list[dict]:
         """Query 5-hop reasoning path: Symptom->SyndromeType->TreatmentMethod->Formula->Drug.
 
         Per D-09: Fixed 5-hop chain Cypher query for deterministic, performant traversal.
@@ -222,8 +227,8 @@ class TCMGraphService:
         LIMIT 10
         """
         try:
-            with self.driver.session() as session:
-                result = session.run(query, symptom=symptom)
+            async with self.driver.session() as session:
+                result = await session.run(query, symptom=symptom)
                 return [
                     {
                         "symptom": record["symptom"],
@@ -232,7 +237,7 @@ class TCMGraphService:
                         "formula": record["formula"],
                         "drugs": record["drugs"],
                     }
-                    for record in result
+                    async for record in result
                 ]
         except (ServiceUnavailable, SessionExpired, ConnectionError, OSError):
             raise
@@ -244,7 +249,7 @@ class TCMGraphService:
             return []
 
     @_neo4j_retry
-    def find_formulas_by_symptoms(
+    async def find_formulas_by_symptoms(
         self,
         symptoms: list[str],
         constitution: str | None = None,
@@ -292,8 +297,8 @@ class TCMGraphService:
             params: dict = {"symptoms": symptoms}
             if constitution:
                 params["constitution"] = constitution
-            with self.driver.session() as session:
-                result = session.run(base_query, **params)
+            async with self.driver.session() as session:
+                result = await session.run(base_query, **params)
                 return [
                     {
                         "formula": record["formula"],
@@ -301,7 +306,7 @@ class TCMGraphService:
                         "syndrome_type": record["syndrome_type"],
                         "drugs": record["drugs"],
                     }
-                    for record in result
+                    async for record in result
                 ]
         except (ServiceUnavailable, SessionExpired, ConnectionError, OSError):
             raise
@@ -313,7 +318,7 @@ class TCMGraphService:
             return []
 
     @_neo4j_retry
-    def get_contraindicated_drugs_for_constitution(
+    async def get_contraindicated_drugs_for_constitution(
         self,
         constitution: str,
     ) -> set[str]:
@@ -326,9 +331,9 @@ class TCMGraphService:
         RETURN DISTINCT d.name AS drug_name
         """
         try:
-            with self.driver.session() as session:
-                result = session.run(query, constitution=constitution)
-                return {record["drug_name"] for record in result}
+            async with self.driver.session() as session:
+                result = await session.run(query, constitution=constitution)
+                return {record["drug_name"] async for record in result}
         except (
             ServiceUnavailable,
             SessionExpired,

@@ -63,8 +63,8 @@ class DrugManagementService:
         # 第二步：Neo4j -- MERGE 药物节点 + 关系
         neo4j_id = -1
         try:
-            with self.graph_service.driver.session() as session:
-                result = session.run(
+            async with self.graph_service.driver.session() as session:
+                result = await session.run(
                     "MERGE (d:Drug {name: $name}) "
                     "SET d.ingredients = $ingredients, "
                     "d.functions = $functions "
@@ -73,12 +73,12 @@ class DrugManagementService:
                     ingredients=drug.ingredients,
                     functions=drug.functions,
                 )
-                record = result.single()
+                record = await result.single()
                 neo4j_id = record["neo4j_id"] if record else -1
 
                 # 创建症状关系
                 for symptom in data.symptoms:
-                    session.run(
+                    await session.run(
                         "MATCH (d:Drug {name: $drug_name}) "
                         "MERGE (s:Symptom {name: $symptom_name}) "
                         "MERGE (d)-[:TREATS]->(s)",
@@ -87,7 +87,7 @@ class DrugManagementService:
                     )
                 # 创建成分关系
                 for ing in data.ingredient_names:
-                    session.run(
+                    await session.run(
                         "MATCH (d:Drug {name: $drug_name}) "
                         "MERGE (i:Ingredient {name: $ing_name}) "
                         "MERGE (d)-[:CONTAINS]->(i)",
@@ -161,8 +161,8 @@ class DrugManagementService:
 
         # 第二步：Neo4j -- 按名称 MERGE 并更新属性
         try:
-            with self.graph_service.driver.session() as session:
-                session.run(
+            async with self.graph_service.driver.session() as session:
+                await session.run(
                     "MERGE (d:Drug {name: $name}) "
                     "SET d.ingredients = $ingredients, "
                     "d.functions = $functions",
@@ -173,12 +173,12 @@ class DrugManagementService:
                 # 更新症状关系（如提供）
                 if data.symptoms is not None:
                     # 删除旧的 TREATS 关系
-                    session.run(
+                    await session.run(
                         "MATCH (d:Drug {name: $name})-[r:TREATS]->() DELETE r",
                         name=drug.name,
                     )
                     for symptom in data.symptoms:
-                        session.run(
+                        await session.run(
                             "MATCH (d:Drug {name: $drug_name}) "
                             "MERGE (s:Symptom {name: $symptom_name}) "
                             "MERGE (d)-[:TREATS]->(s)",
@@ -187,12 +187,12 @@ class DrugManagementService:
                         )
                 # 更新成分关系（如提供）
                 if data.ingredient_names is not None:
-                    session.run(
+                    await session.run(
                         "MATCH (d:Drug {name: $name})-[r:CONTAINS]->() DELETE r",
                         name=drug.name,
                     )
                     for ing in data.ingredient_names:
-                        session.run(
+                        await session.run(
                             "MATCH (d:Drug {name: $drug_name}) "
                             "MERGE (i:Ingredient {name: $ing_name}) "
                             "MERGE (d)-[:CONTAINS]->(i)",
@@ -261,8 +261,8 @@ class DrugManagementService:
 
         # 第二步：删除 Neo4j 节点（DETACH DELETE 同时删除所有边）
         try:
-            with self.graph_service.driver.session() as session:
-                session.run(
+            async with self.graph_service.driver.session() as session:
+                await session.run(
                     "MATCH (d:Drug {name: $name}) DETACH DELETE d",
                     name=drug.name,
                 )

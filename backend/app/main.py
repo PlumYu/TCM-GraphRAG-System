@@ -168,7 +168,7 @@ async def lifespan(app: FastAPI):
     # Cleanup: close connections
     if app.state.redis is not None:
         await app.state.redis.close()
-    app.state.graph_service.close()
+    await app.state.graph_service.close()
     await Tortoise.close_connections()
     logger.info("连接关闭", extra={"phase": "lifespan_end"})
 

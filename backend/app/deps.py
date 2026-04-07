@@ -1,8 +1,8 @@
 """FastAPI 依赖注入：认证、授权和服务访问。"""
 
+import jwt
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError, jwt
 
 from app.core.config import settings
 from app.core.security import ALGORITHM
@@ -34,7 +34,7 @@ async def get_current_user(
         username: str = payload.get("sub")
         if username is None:
             raise credentials_exception
-    except JWTError:
+    except InvalidTokenError:
         raise credentials_exception
 
     # 使用 Tortoise ORM 查询用户

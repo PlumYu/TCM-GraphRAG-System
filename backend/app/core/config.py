@@ -14,10 +14,16 @@ class Settings(BaseSettings):
     # 项目密钥
     SECRET_KEY: str
 
+    # CORS 白名单（SEC-01）
+    CORS_ORIGINS: str = "http://localhost:5173"
+
+    # JWT 配置
+    ACCESS_TOKEN_EXPIRE_HOURS: int = 24
+
     # Neo4j configuration
     NEO4J_URI: str = "neo4j://localhost:7687"
     NEO4J_USER: str = "neo4j"
-    NEO4J_PASSWORD: str = "tcm_password_123"
+    NEO4J_PASSWORD: str
 
     # LLM configuration
     LLM_PROVIDER: str = "qwen"  # qwen | glm | deepseek
@@ -97,6 +103,13 @@ class Settings(BaseSettings):
     def LLM_API_KEY_RESOLVED(self) -> str:
         """解析 API 密钥，优先使用 LLM_API_KEY，兼容旧版 DASHSCOPE_API_KEY。"""
         return self.LLM_API_KEY or self.DASHSCOPE_API_KEY or ""
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        """解析 CORS_ORIGINS 逗号分隔字符串为列表。"""
+        return [
+            origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()
+        ]
 
     model_config = SettingsConfigDict(
         env_file=".env",

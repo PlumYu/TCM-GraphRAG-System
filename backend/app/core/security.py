@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Union
 
 import bcrypt
-from jose import jwt
+import jwt
 
 from app.core.config import settings
 
@@ -31,8 +31,9 @@ def create_access_token(
     if expires_delta:
         expire = datetime.now(_UTC) + expires_delta
     else:
-        # Default: 24 hours expiration
-        expire = datetime.now(_UTC) + timedelta(hours=24)
+        expire = datetime.now(_UTC) + timedelta(
+            hours=settings.ACCESS_TOKEN_EXPIRE_HOURS
+        )
 
     to_encode = {"exp": expire, "sub": str(subject)}
     encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=ALGORITHM)

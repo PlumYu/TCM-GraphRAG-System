@@ -4,11 +4,13 @@
 - INDICATES 关系：Symptom -> Syndrome（症状指向证候）
 - TREATS_SYNDROME 关系：Drug -> Syndrome（药品对证治疗，自动推导）
 """
+import os
 from neo4j import GraphDatabase
 
-NEO4J_URI = "bolt://localhost:7687"
-NEO4J_USER = "neo4j"
-NEO4J_PASSWORD = "tcm_password_123"
+# Neo4j 配置（优先读取环境变量）
+NEO4J_URI = os.getenv("NEO4J_URI", "bolt://localhost:7687")
+NEO4J_USER = os.getenv("NEO4J_USER", "neo4j")
+NEO4J_PASSWORD = os.getenv("NEO4J_PASSWORD", "tcm_password_123")
 
 # 常见中医证候及其典型症状
 SYNDROME_DATA = [

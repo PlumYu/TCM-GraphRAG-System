@@ -1,11 +1,11 @@
 from neo4j import GraphDatabase
+from app.core.config import settings
 
 class TCMGraphService:
     def __init__(self):
-        # 初始化连接（和之前一样）
-        self.uri = "neo4j://localhost:7687"
-        self.user = "neo4j"
-        self.password = "tcm_password_123"
+        self.uri = settings.NEO4J_URI
+        self.user = settings.NEO4J_USER
+        self.password = settings.NEO4J_PASSWORD
         self.driver = GraphDatabase.driver(self.uri, auth=(self.user, self.password))
 
     def close(self):

@@ -31,6 +31,56 @@
 
 ## 🚀 快速启动手册 (Quick Start)
 
+### 方式一：Docker 一键部署（推荐）
+
+只需 3 步即可运行完整系统，无需手动安装 MySQL、Python、Node.js。
+
+#### Step 1: 准备环境变量
+```bash
+cp .env.example .env
+# 编辑 .env，将 DASHSCOPE_API_KEY 替换为你的阿里云通义千问 API Key
+```
+
+#### Step 2: 一键启动
+```bash
+docker-compose up -d --build
+```
+
+首次启动时，后端容器会自动执行以下初始化操作（约需 2-3 分钟）：
+1. 等待 MySQL 和 Neo4j 就绪
+2. 创建数据库表结构
+3. 导入中药说明书数据
+4. 解析注意事项字段
+5. 注入十八反/十九畏配伍禁忌
+6. 同步 MySQL 数据到 Neo4j 图谱
+7. 导入中医证候数据
+
+#### Step 3: 访问系统
+| 服务 | 地址 | 说明 |
+|------|------|------|
+| 前端界面 | http://localhost | Vue 3 应用 |
+| 后端 API | http://localhost:8000/docs | FastAPI Swagger 文档 |
+| Neo4j 图谱 | http://localhost:7474 | 账号 neo4j / tcm_password_123 |
+
+#### 常用命令
+```bash
+# 查看所有服务状态
+docker-compose ps
+
+# 查看后端日志（含初始化进度）
+docker-compose logs -f backend
+
+# 停止所有服务
+docker-compose down
+
+# 停止并清除所有数据（重新初始化）
+docker-compose down -v
+```
+
+---
+
+### 方式二：本地开发模式
+
 本项目采用 **Docker (Neo4j)** + **本地原生服务 (MySQL/Python/Node)** 的混合部署模式。请严格按照以下步骤初始化环境。
 
 ### Step 1: 环境与配置准备
@@ -95,7 +145,11 @@ npm run dev
 📂 目录结构 (Directory Structure)
 ```Plaintext
 TCM-GraphRAG-System/
+├── docker-compose.yml     # 🐳 Docker 全服务编排（MySQL/Neo4j/Backend/Frontend）
+├── .env.example           # 环境变量模板
 ├── backend/               # FastAPI 后端服务端
+│   ├── Dockerfile         # 后端容器构建文件
+│   ├── docker-entrypoint.sh # 容器启动入口（自动初始化）
 │   ├── app/
 │   │   ├── api/           # API 路由层 (chat.py, data.py)
 │   │   ├── core/          # 核心安全与配置
@@ -105,12 +159,14 @@ TCM-GraphRAG-System/
 │   ├── scripts/           # ⚠️ 初始化脚本存放目录
 │   └── .env               # 环境变量配置
 ├── frontend/              # Vue 3 前端客户端
+│   ├── Dockerfile         # 前端容器构建文件（多阶段构建）
+│   ├── nginx.conf         # Nginx 反向代理配置
 │   ├── src/
 │   │   ├── api/           # 请求封装层 (chat.js, user.js)
 │   │   ├── components/    # 独立封装组件
 │   │   └── views/         # 页面视图 (ChatView, DataView)
 │   └── package.json
-└── docker-compose.yml     # Neo4j 容器编排文件
+└── README.md
 ```
 
 项目截图：

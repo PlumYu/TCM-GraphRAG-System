@@ -1,16 +1,77 @@
 version: '3.8'
 
 services:
+  # ── MySQL 关系型数据库 ──
+  mysql:
+    image: mysql:8.0
+    container_name: tcm_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root}
+      MYSQL_DATABASE: ${DB_NAME:-tcm_rag}
+      MYSQL_CHARSET: utf8mb4
+      MYSQL_COLLATION: utf8mb4_unicode_ci
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Neo4j 图数据库 ──
   neo4j:
     image: neo4j:5.15.0
     container_name: tcm_neo4j
     restart: unless-stopped
     ports:
-      - "7474:7474"      # 这是供你在浏览器里看可视化图谱的端口
-      - "7687:7687"      # 这是供 Python 后端代码连接图谱的端口
+      - "7474:7474"
+      - "7687:7687"
     environment:
-      - NEO4J_AUTH=neo4j/tcm_password_123  # 默认账号: neo4j, 密码: tcm_password_123
-      - NEO4J_PLUGINS=["apoc"]             # 自动安装图谱计算插件，后期极其有用
+      - NEO4J_AUTH=${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:-tcm_password_123}
+      - NEO4J_PLUGINS=["apoc"]
     volumes:
-      - ./neo4j_data/data:/data            # 把图谱数据存到本地，防止重启后数据丢失
-      - ./neo4j_data/logs:/logs
+      - neo4j_data:/data
+      - neo4j_logs:/logs
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:7474 || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  # ── FastAPI 后端 ──
+  backend:
+    build: ./backend
+    container_name: tcm_backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - DB_HOST=mysql
+      - NEO4J_URI=neo4j://neo4j:7687
+    depends_on:
+      mysql:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+
+  # ── Vue 3 前端 (Nginx) ──
+  frontend:
+    build: ./frontend
+    container_name: tcm_frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+
+volumes:
+  mysql_data:
+  neo4j_data:
+  neo4j_logs:

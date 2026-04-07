@@ -1,0 +1,7 @@
+__pycache__
+*.pyc
+.env
+.git
+.gitignore
+neo4j_data
+.initialized

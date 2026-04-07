@@ -1,9 +1,10 @@
+import os
 from neo4j import GraphDatabase
 
-# ⚠️ 注意：这里的密码换成你自己的 Neo4j 密码
-NEO4J_URI = "bolt://localhost:7687"
-NEO4J_USER = "neo4j"
-NEO4J_PASSWORD = "tcm_password_123" 
+# Neo4j 配置（优先读取环境变量）
+NEO4J_URI = os.getenv("NEO4J_URI", "bolt://localhost:7687")
+NEO4J_USER = os.getenv("NEO4J_USER", "neo4j")
+NEO4J_PASSWORD = os.getenv("NEO4J_PASSWORD", "tcm_password_123")
 
 class TCMKnowledgeInjector:
     def __init__(self, uri, user, password):

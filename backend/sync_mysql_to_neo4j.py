@@ -3,15 +3,16 @@ from neo4j import GraphDatabase
 import re
 
 # ================= 1. 配置区 =================
-# Neo4j 配置
-NEO4J_URI = "neo4j://localhost:7687"
-NEO4J_AUTH = ("neo4j", "tcm_password_123")
+import os
+# Neo4j 配置（优先读取环境变量）
+NEO4J_URI = os.getenv("NEO4J_URI", "neo4j://localhost:7687")
+NEO4J_AUTH = (os.getenv("NEO4J_USER", "neo4j"), os.getenv("NEO4J_PASSWORD", "tcm_password_123"))
 
-# MySQL 配置 (请修改为你真实的本地 MySQL 账号密码和库名)
-MYSQL_HOST = "localhost"
-MYSQL_USER = "root"
-MYSQL_PASSWORD = "root"  # 👈 这里改成你的 MySQL 密码
-MYSQL_DB = "tcm_rag"                    # 👈 这里改成你存中药数据的数据库名
+# MySQL 配置（优先读取环境变量）
+MYSQL_HOST = os.getenv("DB_HOST", "localhost")
+MYSQL_USER = os.getenv("DB_USER", "root")
+MYSQL_PASSWORD = os.getenv("DB_PASSWORD", "root")
+MYSQL_DB = os.getenv("DB_NAME", "tcm_rag")
 # =============================================
 
 def clean_text(text):

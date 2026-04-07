@@ -3,23 +3,15 @@ from typing import List
 from pydantic import BaseModel, Field
 from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate
-from dotenv import load_dotenv
 from neo4j import GraphDatabase
 from .state import GraphState
-
-# 加载 .env 文件中的环境变量
-load_dotenv()
+from app.core.config import settings
 
 # ==========================================
 # 1. 数据库配置与初始化
 # ==========================================
-# 获取 Neo4j 数据库的连接信息，如果没有环境变量则使用默认值
-NEO4J_URI = os.getenv("NEO4J_URI", "neo4j://localhost:7687")
-NEO4J_USER = os.getenv("NEO4J_USER", "neo4j")
-NEO4J_PASSWORD = os.getenv("NEO4J_PASSWORD", "tcm_password_123")
-
 # 创建 Neo4j 的驱动实例，这个 driver 会在整个应用的生命周期中复用，负责和图数据库通信
-driver = GraphDatabase.driver(NEO4J_URI, auth=(NEO4J_USER, NEO4J_PASSWORD))
+driver = GraphDatabase.driver(settings.NEO4J_URI, auth=(settings.NEO4J_USER, settings.NEO4J_PASSWORD))
 
 # ==========================================
 # 2. 大模型配置 (Qwen)

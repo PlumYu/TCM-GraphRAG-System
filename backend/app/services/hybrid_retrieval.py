@@ -87,7 +87,7 @@ class HybridRetrievalService:
 
         # Step 2: Graph search (timed)
         t0 = time.perf_counter()
-        graph_results_raw = self.graph_service.find_drugs_by_symptom(query)
+        graph_results_raw = await self.graph_service.find_drugs_by_symptom(query)
         latency["graph_ms"] = (time.perf_counter() - t0) * 1000
         # Convert to result format with real neo4j_id from Cypher query
         graph_results = [

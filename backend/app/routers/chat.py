@@ -17,7 +17,6 @@ from app.api.sse_events import SSEEventType, error_code, sse_event
 from app.deps import get_current_user
 from app.models.history import ChatHistory
 from app.models.user import User
-from app.services.graph_service import tcm_graph
 from app.services.llm import call_qwen_multi_turn
 
 logger = logging.getLogger(__name__)
@@ -181,18 +180,20 @@ async def chat_with_tcm(
     if not keywords:
         keywords = [question]
 
+    graph_service = get_service("graph_service")
     graph_context = ""
     found_any_data = False
 
     for word in keywords:
-        drugs = tcm_graph.find_drugs_by_symptom(word)
+        drugs = await graph_service.find_drugs_by_symptom(word)
         if drugs:
             found_any_data = True
+            drug_names = ", ".join(d["drug_name"] for d in drugs)
             graph_context += (
-                f"- 知识图谱显示，能治疗【{word}】的药物有：{', '.join(drugs)}。\n"
+                f"- 知识图谱显示，能治疗【{word}】的药物有：{drug_names}。\n"
             )
 
-        details = tcm_graph.get_drug_details(word)
+        details = await graph_service.get_drug_details(word)
         if details:
             found_any_data = True
             graph_context += f"- 知识图谱显示，【{details['drug']}】的成分包含: {', '.join(details['ingredients'])}；主要治疗: {', '.join(details['symptoms'])}。\n"
@@ -207,7 +208,7 @@ async def chat_with_tcm(
         )
 
     # Risk control
-    conflicts = tcm_graph.detect_conflicts_in_text(question)
+    conflicts = await graph_service.detect_conflicts_in_text(question)
     warning_prompt = ""
     if conflicts:
         logger.warning(

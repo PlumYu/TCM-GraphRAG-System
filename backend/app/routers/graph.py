@@ -1,6 +1,3 @@
-import asyncio
-from functools import partial
-
 from fastapi import APIRouter, Depends, Query
 
 from app.deps import get_current_user, get_graph_service
@@ -17,9 +14,5 @@ async def get_graph_visualization(
     graph_service: TCMGraphService = Depends(get_graph_service),
 ):
     """前端专门用来画图谱的接口"""
-    # 在线程池中运行同步 Neo4j 调用，避免阻塞事件循环
-    loop = asyncio.get_running_loop()
-    data = await loop.run_in_executor(
-        None, partial(graph_service.get_visual_graph, keyword)
-    )
+    data = await graph_service.get_visual_graph(keyword)
     return {"code": 200, "data": data, "message": "success"}

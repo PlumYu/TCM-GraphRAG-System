@@ -76,7 +76,7 @@ async def identify_herb_image(image_base64: str) -> str:
 
         # 高置信度：查询知识图谱获取药材属性
         graph_service = get_service("graph_service")
-        drug_detail = graph_service.get_drug_details(herb_name)
+        drug_detail = await graph_service.get_drug_details(herb_name)
 
         properties = HerbProperty()
         neo4j_id = -1

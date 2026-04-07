@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 
 @tool
-def search_drug_by_name(drug_name: str) -> DrugDetailResponse:
+async def search_drug_by_name(drug_name: str) -> DrugDetailResponse:
     """Search for a TCM drug by its Chinese name. Returns structured details including ingredients and symptoms.
 
     Args:
@@ -30,7 +30,7 @@ def search_drug_by_name(drug_name: str) -> DrugDetailResponse:
         Per D-03, never returns None.
     """
     graph_service = get_service("graph_service")
-    result = graph_service.get_drug_details(drug_name)
+    result = await graph_service.get_drug_details(drug_name)
     if not result:
         # D-03: Return empty model, not None
         logger.warning("Drug not found", extra={"drug_name": drug_name})
@@ -56,7 +56,7 @@ def search_drug_by_name(drug_name: str) -> DrugDetailResponse:
 
 
 @tool
-def search_drugs_by_symptom(
+async def search_drugs_by_symptom(
     symptom: str,
     user_constitutions: list[str] | None = None,
 ) -> DrugsListResponse:
@@ -72,14 +72,16 @@ def search_drugs_by_symptom(
         Constitution filtering via CONTRAINDICATED_FOR (D-11).
     """
     graph_service = get_service("graph_service")
-    drug_results = graph_service.find_drugs_by_symptom(symptom)
+    drug_results = await graph_service.find_drugs_by_symptom(symptom)
 
     # D-11: Real constitution filtering via CONTRAINDICATED_FOR
     contraindicated: set[str] = set()
     if user_constitutions:
         for constitution in user_constitutions:
-            contraindicated |= graph_service.get_contraindicated_drugs_for_constitution(
-                constitution
+            contraindicated |= (
+                await graph_service.get_contraindicated_drugs_for_constitution(
+                    constitution
+                )
             )
 
     drugs = []
@@ -113,7 +115,7 @@ def search_drugs_by_symptom(
 
 
 @tool
-def check_drug_conflicts(drug_names: list[str]) -> ConflictCheckResponse:
+async def check_drug_conflicts(drug_names: list[str]) -> ConflictCheckResponse:
     """Check for TCM compatibility conflicts (十八反/十九畏) among a list of drugs.
 
     Args:
@@ -126,7 +128,7 @@ def check_drug_conflicts(drug_names: list[str]) -> ConflictCheckResponse:
     graph_service = get_service("graph_service")
     # Join names for text-based conflict detection
     text = " ".join(drug_names)
-    conflicts_raw = graph_service.detect_conflicts_in_text(text)
+    conflicts_raw = await graph_service.detect_conflicts_in_text(text)
 
     conflicts = []
     citations = []

@@ -86,7 +86,7 @@ async def get_reasoning_path(symptom: str) -> ReasoningPathResponse:
         ReasoningPathResponse 包含所有匹配的推理路径。
     """
     graph_service = get_service("graph_service")
-    raw_paths = graph_service.get_reasoning_path(symptom)
+    raw_paths = await graph_service.get_reasoning_path(symptom)
 
     paths = [
         ReasoningPathEntry(
@@ -138,7 +138,7 @@ async def find_formulas(
         FormulaRecommendationResponse 包含推荐方剂及其组成。
     """
     graph_service = get_service("graph_service")
-    raw_formulas = graph_service.find_formulas_by_symptoms(symptoms, constitution)
+    raw_formulas = await graph_service.find_formulas_by_symptoms(symptoms, constitution)
 
     formulas = [
         FormulaEntry(

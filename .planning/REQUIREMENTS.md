@@ -25,14 +25,14 @@
 ### 安全加固
 
 - [ ] **SEC-01**: CORS `allow_origins` 从 `*` 改为环境变量配置的白名单
-- [ ] **SEC-02**: 注册接口添加密码强度校验（最少 8 位）
-- [ ] **SEC-03**: Docker Compose 数据库端口绑定 `127.0.0.1`
+- [x] **SEC-02**: 注册接口添加密码强度校验（最少 8 位）
+- [x] **SEC-03**: Docker Compose 数据库端口绑定 `127.0.0.1`
 - [ ] **SEC-04**: `python-jose` 替换为 `PyJWT`
 - [ ] **SEC-05**: 移除 config.py 中硬编码的默认密码，缺失时 pydantic-settings 抛 ValidationError
 
 ### 依赖升级
 
-- [ ] **DEP-01**: Docker Compose MySQL 镜像从 5.7 升级到 8.4
+- [x] **DEP-01**: Docker Compose MySQL 镜像从 5.7 升级到 8.4
 
 ### 性能优化
 
@@ -80,11 +80,11 @@
 | CLEAN-02 | Phase 5 | Complete |
 | CLEAN-03 | Phase 5 | Complete |
 | SEC-01 | Phase 6 | Pending |
-| SEC-02 | Phase 6 | Pending |
-| SEC-03 | Phase 6 | Pending |
+| SEC-02 | Phase 6 | Complete |
+| SEC-03 | Phase 6 | Complete |
 | SEC-04 | Phase 6 | Pending |
 | SEC-05 | Phase 6 | Pending |
-| DEP-01 | Phase 6 | Pending |
+| DEP-01 | Phase 6 | Complete |
 | PERF-01 | Phase 7 | Pending |
 | PERF-02 | Phase 7 | Pending |
 | PERF-03 | Phase 7 | Pending |

@@ -1,10 +1,24 @@
-"""ReAct Agent 集成测试 (AGNT-01 ~ AGNT-04)。"""
+"""ReAct Agent 集成测试 (AGNT-01 ~ AGNT-04, TEST-01)。"""
 
+import json
 from unittest.mock import MagicMock, patch
 
 import pytest
 
+from app.agent.nodes import (
+    conflict_guard_node,
+    should_continue,
+    update_state_after_tools,
+)
 from app.agent.state import AgentState
+from app.api.event_mapper import build_conflict_warning, map_astream_event
+from app.api.sse_events import SSEEventType, sse_event
+from tests.fixtures.mock_agent import (
+    MOCK_CHECK_CONFLICTS_WITH_CONFLICTS,
+    MOCK_CONTENT_EVENT,
+    MOCK_TOOL_CALL_EVENT,
+    MOCK_TOOL_RESULT_NO_CONFLICT,
+)
 
 
 class MockMessage:
@@ -16,6 +30,25 @@ class MockMessage:
         self.content = content
         self.tool_calls = tool_calls or []
         self.name = name
+
+
+def make_agent_state(**overrides) -> AgentState:
+    """Create AgentState with all 11 required fields."""
+    defaults: AgentState = {
+        "messages": [],
+        "question": "test",
+        "iterations": 0,
+        "max_iterations": 5,
+        "tool_call_history": [],
+        "conflicts_checked": False,
+        "is_chat": False,
+        "entities": [],
+        "user_id": 1,
+        "metrics": {"token_usage": [], "latency_ms": {}},
+        "model_tier": "heavy",
+    }
+    defaults.update(overrides)
+    return defaults
 
 
 # ==========================================
@@ -80,7 +113,6 @@ async def test_state_guard_blocks_without_conflict_check():
     AGNT-02: 未执行配伍检查时药物回答被阻止。
     验证 conflicts_checked=False 会阻止药物回答到达 END。
     """
-    from app.agent.nodes import should_continue
 
     # Simulate: drug names present, not checked, no tool calls
     state: AgentState = {
@@ -109,7 +141,6 @@ async def test_state_guard_blocks_without_conflict_check():
 @pytest.mark.asyncio
 async def test_state_guard_allows_after_check():
     """AGNT-02: 配伍检查完成后，药物回答被放行。"""
-    from app.agent.nodes import should_continue
 
     state: AgentState = {
         "messages": [
@@ -133,7 +164,7 @@ async def test_state_guard_allows_after_check():
 
 
 # ==========================================
-# AGNT-03: Graph→Vector fallback tests
+# AGNT-03: Graph->Vector fallback tests
 # ==========================================
 
 
@@ -182,7 +213,6 @@ async def test_max_steps_graceful_degradation():
     """
     AGNT-04: 达到最大步数时优雅降级。
     """
-    from app.agent.nodes import should_continue
 
     # Simulate: reached max iterations
     state: AgentState = {
@@ -208,7 +238,6 @@ async def test_max_steps_graceful_degradation():
 @pytest.mark.asyncio
 async def test_duplicate_tool_call_detection():
     """D-05: 重复的工具调用被检测并跳过。"""
-    from app.agent.nodes import should_continue
 
     # Simulate: tool call already in history
     state: AgentState = {
@@ -280,3 +309,196 @@ def test_agent_state_structure():
 
     for field in required_fields:
         assert field in annotations, f"Missing field: {field}"
+
+
+# ==========================================
+# TEST-01/D-03: Conflict Guard trigger path
+# ==========================================
+
+
+def _parse_sse_type(sse_str: str) -> str:
+    """Parse event type from SSE formatted string."""
+    data_json = sse_str.replace("data: ", "").strip()
+    payload = json.loads(data_json)
+    return payload["type"]
+
+
+@pytest.mark.integration
+def test_conflict_guard_trigger_path_routing():
+    """D-03: 含药物名称 + conflicts_checked=False -> route to conflict_guard."""
+    state = make_agent_state(
+        messages=[MockMessage(content="人参和附子可以一起用吗", tool_calls=[])],
+        conflicts_checked=False,
+    )
+
+    route = should_continue(state)
+
+    assert route == "conflict_guard"
+
+
+@pytest.mark.integration
+def test_conflict_guard_trigger_path_injects_tool_call():
+    """D-03: conflict_guard_node injects check_drug_conflicts with Chinese drug names."""
+    state = make_agent_state(
+        messages=[MockMessage(content="人参和附子可以一起用吗")],
+        conflicts_checked=False,
+    )
+
+    result = conflict_guard_node(state)
+
+    assert "messages" in result
+    assert len(result["messages"]) > 0
+    tool_call = result["messages"][0].tool_calls[0]
+    assert tool_call["name"] == "check_drug_conflicts"
+    assert "人参" in tool_call["args"]["drug_names"]
+    assert "附子" in tool_call["args"]["drug_names"]
+
+
+@pytest.mark.integration
+def test_conflict_guard_marks_checked_after_tool():
+    """update_state_after_tools marks conflicts_checked=True after check_drug_conflicts."""
+    state = make_agent_state(
+        messages=[MockMessage(content="{}", name="check_drug_conflicts")],
+        conflicts_checked=False,
+    )
+
+    result = update_state_after_tools(state)
+
+    assert result["conflicts_checked"] is True
+
+
+@pytest.mark.integration
+def test_conflict_guard_full_cycle():
+    """Full cycle: route -> inject tool -> update state -> route to end."""
+    # Step 1: should_continue routes to conflict_guard
+    state_step1 = make_agent_state(
+        messages=[MockMessage(content="人参和附子可以一起用吗", tool_calls=[])],
+        conflicts_checked=False,
+    )
+    route1 = should_continue(state_step1)
+    assert route1 == "conflict_guard"
+
+    # Step 2: conflict_guard_node injects check_drug_conflicts tool call
+    result_step2 = conflict_guard_node(state_step1)
+    assert result_step2["messages"][0].tool_calls[0]["name"] == "check_drug_conflicts"
+
+    # Step 3: update_state_after_tools marks conflicts_checked=True
+    state_step3 = make_agent_state(
+        messages=[MockMessage(content="{}", name="check_drug_conflicts")],
+        conflicts_checked=False,
+    )
+    result_step3 = update_state_after_tools(state_step3)
+    assert result_step3["conflicts_checked"] is True
+
+    # Step 4: should_continue routes to end after check
+    state_step4 = make_agent_state(
+        messages=[MockMessage(content="人参和附子可以一起用吗", tool_calls=[])],
+        conflicts_checked=True,
+    )
+    route4 = should_continue(state_step4)
+    assert route4 == "end"
+
+
+# ==========================================
+# TEST-01/D-04: SSE event sequence validation
+# ==========================================
+
+
+@pytest.mark.integration
+def test_sse_event_sequence_complete_flow():
+    """D-04: SSE event sequence: agent_start -> tool_call -> tool_result -> content -> done."""
+    events: list[str] = []
+
+    # 1. agent_start
+    evt1 = sse_event(SSEEventType.AGENT_START, {"session_id": "test-session"})
+    events.append(_parse_sse_type(evt1))
+
+    # 2. tool_call via map_astream_event
+    evt2 = map_astream_event(MOCK_TOOL_CALL_EVENT)
+    assert evt2 is not None
+    events.append(_parse_sse_type(evt2))
+
+    # 3. tool_result via map_astream_event
+    evt3 = map_astream_event(MOCK_TOOL_RESULT_NO_CONFLICT)
+    assert evt3 is not None
+    events.append(_parse_sse_type(evt3))
+
+    # 4. content via map_astream_event
+    evt4 = map_astream_event(MOCK_CONTENT_EVENT)
+    assert evt4 is not None
+    events.append(_parse_sse_type(evt4))
+
+    # 5. done
+    evt5 = sse_event(
+        SSEEventType.DONE,
+        {"session_id": "test-session", "max_steps_reached": False},
+    )
+    events.append(_parse_sse_type(evt5))
+
+    assert events == ["agent_start", "tool_call", "tool_result", "content", "done"]
+
+
+@pytest.mark.integration
+def test_sse_event_sequence_with_conflict_warning():
+    """SSE event sequence includes conflict_warning between tool_result and content."""
+    events: list[str] = []
+
+    # 1. agent_start
+    evt1 = sse_event(SSEEventType.AGENT_START, {"session_id": "test-session"})
+    events.append(_parse_sse_type(evt1))
+
+    # 2. tool_call (check_drug_conflicts)
+    tool_call_event = {
+        "type": "tasks",
+        "data": {
+            "id": "call_456",
+            "name": "check_drug_conflicts",
+            "input": {"drug_names": ["人参", "藜芦"]},
+            "triggers": [],
+        },
+    }
+    evt2 = map_astream_event(tool_call_event)
+    assert evt2 is not None
+    events.append(_parse_sse_type(evt2))
+
+    # 3. tool_result (check_drug_conflicts with conflicts)
+    evt3 = map_astream_event(MOCK_CHECK_CONFLICTS_WITH_CONFLICTS)
+    assert evt3 is not None
+    events.append(_parse_sse_type(evt3))
+
+    # 4. conflict_warning via build_conflict_warning
+    evt4 = build_conflict_warning(MOCK_CHECK_CONFLICTS_WITH_CONFLICTS)
+    assert evt4 is not None
+    events.append(_parse_sse_type(evt4))
+
+    # 5. content
+    evt5 = map_astream_event(MOCK_CONTENT_EVENT)
+    assert evt5 is not None
+    events.append(_parse_sse_type(evt5))
+
+    # 6. done
+    evt6 = sse_event(
+        SSEEventType.DONE,
+        {"session_id": "test-session", "max_steps_reached": False},
+    )
+    events.append(_parse_sse_type(evt6))
+
+    assert events == [
+        "agent_start",
+        "tool_call",
+        "tool_result",
+        "conflict_warning",
+        "content",
+        "done",
+    ]
+    # Verify conflict_warning is between tool_result and content
+    cw_idx = events.index("conflict_warning")
+    assert events[cw_idx - 1] == "tool_result"
+    assert events[cw_idx + 1] == "content"
+
+
+@pytest.mark.integration
+def test_map_astream_event_returns_none_for_unknown_type():
+    """map_astream_event returns None for unknown event types."""
+    result = map_astream_event({"type": "unknown", "data": {}})
+    assert result is None

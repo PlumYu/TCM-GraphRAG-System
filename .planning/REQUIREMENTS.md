@@ -37,14 +37,22 @@
 ### 性能优化
 
 - [x] **PERF-01**: Neo4j 同步驱动迁移为 `neo4j.AsyncGraphDatabase` 异步驱动
-- [ ] **PERF-02**: `get_chat_sessions` N+1 查询优化为单条 SQL（窗口函数或子查询）
-- [ ] **PERF-03**: 生产环境关闭 SentenceTransformer `show_progress_bar`
+- [x] **PERF-02**: `get_chat_sessions` N+1 查询优化为单条 SQL（窗口函数或子查询）
+- [x] **PERF-03**: 生产环境关闭 SentenceTransformer `show_progress_bar`
 
 ### 测试补充
 
 - [x] **TEST-01**: ReAct Agent 完整集成测试（mock 工具调用 + conflict guard 触发 + SSE 事件序列验证）
 - [x] **TEST-02**: 体质评分逻辑单元测试（60 题专业模式 + 9 题简版，覆盖所有 9 种体质类型）
 - [x] **TEST-03**: 会话端点测试（列表/重命名/删除 + 用户间权限隔离）
+
+### Gap Closure（审计发现的预存问题）
+
+- [ ] **GAP-01**: `initial_state` 补充 `user_id`/`metrics`/`model_tier` 字段，与 AgentState 定义一致
+- [ ] **GAP-02**: 移除非流式端点 `/api/chat`（含 `call_qwen_multi_turn` 死导入、`current_round_prompt` 未使用变量、`build_system_prompt(memories=None)` 调用）
+- [ ] **GAP-03**: `ChatHistory.session_id` 移除 `default="default"` ORM 默认值
+- [ ] **GAP-04**: 移除 `test_session_endpoints.py` 的 pre-import patch hack（GAP-02 修复后不再需要）
+- [ ] **GAP-05**: 修复 2 个预存测试英文药名问题（`test_multi_entity_query_resolves_via_react`、`test_state_guard_blocks_without_conflict_check`）
 
 ## Future Requirements
 
@@ -86,17 +94,22 @@
 | SEC-05 | Phase 6 | Complete |
 | DEP-01 | Phase 6 | Complete |
 | PERF-01 | Phase 7 | Complete |
-| PERF-02 | Phase 7 | Pending |
-| PERF-03 | Phase 7 | Pending |
+| PERF-02 | Phase 7 | Complete |
+| PERF-03 | Phase 7 | Complete |
 | TEST-01 | Phase 8 | Complete |
 | TEST-02 | Phase 8 | Complete |
 | TEST-03 | Phase 8 | Complete |
+| GAP-01 | Phase 9 | Pending |
+| GAP-02 | Phase 9 | Pending |
+| GAP-03 | Phase 9 | Pending |
+| GAP-04 | Phase 9 | Pending |
+| GAP-05 | Phase 10 | Pending |
 
 **Coverage:**
-- v2.1 requirements: 21 total
-- Mapped to phases: 21
+- v2.1 requirements: 26 total
+- Mapped to phases: 26
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-04-06*
-*Last updated: 2026-04-07 after phase 7 plan 01 completion*
+*Last updated: 2026-04-08 after gap closure phases creation*

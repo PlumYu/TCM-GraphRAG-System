@@ -3,7 +3,7 @@
 ## Milestones
 
 - ✅ **v2.0 Production Quality** — Phases 1-4 (shipped 2026-04-06)
-- 🚧 **v2.1 技术债清理与生产加固** — Phases 5-8 (in progress)
+- 🚧 **v2.1 技术债清理与生产加固** — Phases 5-10 (in progress)
 
 ## Phases
 
@@ -23,10 +23,12 @@ Full details: [milestones/v2.0-ROADMAP.md](milestones/v2.0-ROADMAP.md)
 
 **Milestone Goal:** 清理 v2.0 积累的技术债、修复已知 bug、加固安全性、提升测试覆盖率，为 v3.0 功能迭代和生产上线扫清障碍。
 
-- [ ] **Phase 5: Bug 修复与死代码清理** - 修复 6 个已知 bug，移除 Legacy graph 等死代码，建立稳定基线
-- [ ] **Phase 6: 安全加固与依赖升级** - CORS/密码/端口/JWT 安全修复，MySQL 5.7 → 8.4 升级
-- [ ] **Phase 7: 性能优化** - Neo4j 异步驱动、N+1 查询修复、嵌入模型加载优化
+- [x] **Phase 5: Bug 修复与死代码清理** - 修复 6 个已知 bug，移除 Legacy graph 等死代码，建立稳定基线
+- [x] **Phase 6: 安全加固与依赖升级** - CORS/密码/端口/JWT 安全修复，MySQL 5.7 → 8.4 升级
+- [x] **Phase 7: 性能优化** - Neo4j 异步驱动、N+1 查询修复、嵌入模型加载优化
 - [x] **Phase 8: 测试补充** - Agent 集成测试、体质评分测试、会话端点测试 (completed 2026-04-08)
+- [ ] **Phase 9: chat.py 集成修复与非流式端点清理** - AgentState 字段补全、非流式端点移除、ORM 默认值清理
+- [ ] **Phase 10: 预存测试修复** - 修复英文药名导致的测试失败
 
 ## Phase Details
 
@@ -90,10 +92,34 @@ Plans:
 - [x] 08-01-PLAN.md — 体质评分纯函数抽取 + 边界值单元测试（TEST-02）
 - [x] 08-02-PLAN.md — ReAct Agent 集成测试扩展 + 会话端点测试（TEST-01, TEST-03）
 
+### Phase 9: chat.py 集成修复与非流式端点清理
+**Goal**: 修复 chat.py 中审计发现的预存集成问题，移除已废弃的非流式端点，清理 ORM 默认值残留
+**Depends on**: Phase 8
+**Requirements**: GAP-01, GAP-02, GAP-03, GAP-04
+**Gap Closure**: Closes INT-01, INT-02, INT-03 from v2.1 audit
+**Success Criteria** (what must be TRUE):
+  1. `initial_state` 包含 `user_id`/`metrics`/`model_tier`，与 AgentState 定义完全一致
+  2. 非流式端点 `POST /api/chat` 已移除，`call_qwen_multi_turn` 导入不存在
+  3. `ChatHistory.session_id` 字段无 `default="default"` 默认值
+  4. `test_session_endpoints.py` 无 pre-import patch hack
+  5. `ruff check` 无 F841 未使用变量警告
+**Plans:** 0/0 (pending)
+
+### Phase 10: 预存测试修复
+**Goal**: 修复审计发现的 2 个预存测试失败，确保所有测试通过
+**Depends on**: Phase 9
+**Requirements**: GAP-05
+**Gap Closure**: Closes tech debt from v2.1 audit
+**Success Criteria** (what must be TRUE):
+  1. `test_multi_entity_query_resolves_via_react` 使用中文药名并通过
+  2. `test_state_guard_blocks_without_conflict_check` 使用中文药名并通过
+  3. `pytest tests/` 全部通过（无预存失败）
+**Plans:** 0/0 (pending)
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 5 → 6 → 7 → 8
+Phases execute in numeric order: 5 → 6 → 7 → 8 → 9 → 10
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
@@ -103,5 +129,7 @@ Phases execute in numeric order: 5 → 6 → 7 → 8
 | 4. Multi-Model LLM & Multimodal | v2.0 | 6/6 | Complete | 2026-04-06 |
 | 5. Bug 修复与死代码清理 | v2.1 | 2/2 | Complete | 2026-04-06 |
 | 6. 安全加固与依赖升级 | v2.1 | 2/2 | Complete | 2026-04-07 |
-| 7. 性能优化 | v2.1 | 1/2 | Executing | - |
-| 8. 测试补充 | v2.1 | 2/2 | Complete   | 2026-04-08 |
+| 7. 性能优化 | v2.1 | 2/2 | Complete | 2026-04-08 |
+| 8. 测试补充 | v2.1 | 2/2 | Complete | 2026-04-08 |
+| 9. chat.py 集成修复与非流式端点清理 | v2.1 | 0/0 | Pending | - |
+| 10. 预存测试修复 | v2.1 | 0/0 | Pending | - |

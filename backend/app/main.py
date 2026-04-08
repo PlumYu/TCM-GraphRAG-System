@@ -62,6 +62,12 @@ app.include_router(comparison.router, prefix="/api", tags=["方剂对比"])
 app.include_router(medication.router, prefix="/api", tags=["联合用药"])
 app.include_router(tips.router, prefix="/api", tags=["科普推送"])
 
+
+@app.get("/api/health")
+async def health_check():
+    """Docker healthcheck 端点"""
+    return {"status": "ok"}
+
 # 这一段是为了方便直接用 python 运行 (Debug 模式)
 if __name__ == "__main__":
     uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)

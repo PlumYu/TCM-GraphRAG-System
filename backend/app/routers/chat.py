@@ -8,6 +8,7 @@ import jieba
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
+from tortoise.functions import Max
 
 from app.agent.graph import build_react_agent_graph
 from app.agent.prompts import build_system_prompt
@@ -18,6 +19,7 @@ from app.deps import get_current_user
 from app.models.history import ChatHistory
 from app.models.user import User
 from app.services.llm import call_qwen_multi_turn
+from app.tools.registry import get_service
 
 logger = logging.getLogger(__name__)
 react_agent = build_react_agent_graph()
@@ -307,23 +309,64 @@ async def get_chat_history(
 
 @router.get("/chat/sessions")
 async def get_chat_sessions(current_user: User = Depends(get_current_user)):
-    """Get all session IDs for the user with first message as title."""
-    all_user_msgs = (
+    """Get all session IDs for the user with session_title or first message as title."""
+    # D-05: Single aggregation query instead of N+1
+    sessions_raw = (
         await ChatHistory.filter(user_id=current_user.id, role="user")
-        .order_by("-created_at")
-        .all()
+        .annotate(latest=Max("created_at"))
+        .group_by("session_id", "session_title")
+        .order_by("-latest")
+        .values("session_id", "session_title", "latest")
     )
 
-    sessions = []
-    seen_ids = set()
-    for msg in all_user_msgs:
-        if msg.session_id not in seen_ids:
-            seen_ids.add(msg.session_id)
-            # Truncate to 15 characters as title
-            title = msg.content[:15] + "..." if len(msg.content) > 15 else msg.content
+    # D-06: session_title first, fallback to first message truncated to 15 chars
+    sessions: list[dict] = []
+    needs_title_ids: list[str] = []
+
+    for s in sessions_raw:
+        if s["session_title"]:
             sessions.append(
-                {"id": msg.session_id, "title": title, "updated_at": msg.created_at}
+                {
+                    "id": s["session_id"],
+                    "title": s["session_title"],
+                    "updated_at": s["latest"],
+                }
             )
+        else:
+            needs_title_ids.append(s["session_id"])
+            sessions.append(
+                {
+                    "id": s["session_id"],
+                    "title": None,  # Placeholder, filled below
+                    "updated_at": s["latest"],
+                }
+            )
+
+    # Batch fetch first messages for sessions without explicit titles
+    if needs_title_ids:
+        first_msgs = (
+            await ChatHistory.filter(
+                user_id=current_user.id,
+                session_id__in=needs_title_ids,
+                role="user",
+            )
+            .order_by("created_at")
+            .values("session_id", "content")
+        )
+        # Build title map: first message per session
+        title_map: dict[str, str] = {}
+        for msg in first_msgs:
+            sid = msg["session_id"]
+            if sid not in title_map:
+                content = msg["content"]
+                title_map[sid] = (
+                    (content[:15] + "...") if len(content) > 15 else content
+                )
+
+        # Fill in placeholder titles
+        for session in sessions:
+            if session["title"] is None:
+                session["title"] = title_map.get(session["id"], "未命名会话")
 
     return sessions
 

@@ -103,7 +103,11 @@ Plans:
   3. `ChatHistory.session_id` 字段无 `default="default"` 默认值
   4. `test_session_endpoints.py` 无 pre-import patch hack
   5. `ruff check` 无 F841 未使用变量警告
-**Plans:** 0/0 (pending)
+**Plans:** 2 plans
+
+Plans:
+- [ ] 09-01-PLAN.md — initial_state 补齐 + 非流式端点移除 + 测试 hack 清理 + F841 修复（GAP-01, GAP-02, GAP-04）
+- [ ] 09-02-PLAN.md — ORM 默认值移除 + Aerich 迁移配置（GAP-03）
 
 ### Phase 10: 预存测试修复
 **Goal**: 修复审计发现的 2 个预存测试失败，确保所有测试通过
@@ -131,5 +135,5 @@ Phases execute in numeric order: 5 → 6 → 7 → 8 → 9 → 10
 | 6. 安全加固与依赖升级 | v2.1 | 2/2 | Complete | 2026-04-07 |
 | 7. 性能优化 | v2.1 | 2/2 | Complete | 2026-04-08 |
 | 8. 测试补充 | v2.1 | 2/2 | Complete | 2026-04-08 |
-| 9. chat.py 集成修复与非流式端点清理 | v2.1 | 0/0 | Pending | - |
+| 9. chat.py 集成修复与非流式端点清理 | v2.1 | 0/2 | Planned | - |
 | 10. 预存测试修复 | v2.1 | 0/0 | Pending | - |

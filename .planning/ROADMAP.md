@@ -87,8 +87,8 @@ Plans:
 **Plans:** 2 plans
 
 Plans:
-- [ ] 08-01-PLAN.md — 体质评分纯函数抽取 + 边界值单元测试（TEST-02）
-- [ ] 08-02-PLAN.md — ReAct Agent 集成测试扩展 + 会话端点测试（TEST-01, TEST-03）
+- [x] 08-01-PLAN.md — 体质评分纯函数抽取 + 边界值单元测试（TEST-02）
+- [x] 08-02-PLAN.md — ReAct Agent 集成测试扩展 + 会话端点测试（TEST-01, TEST-03）
 
 ## Progress
 

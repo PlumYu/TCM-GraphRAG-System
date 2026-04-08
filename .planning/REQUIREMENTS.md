@@ -43,7 +43,7 @@
 ### 测试补充
 
 - [ ] **TEST-01**: ReAct Agent 完整集成测试（mock 工具调用 + conflict guard 触发 + SSE 事件序列验证）
-- [ ] **TEST-02**: 体质评分逻辑单元测试（60 题专业模式 + 9 题简版，覆盖所有 9 种体质类型）
+- [x] **TEST-02**: 体质评分逻辑单元测试（60 题专业模式 + 9 题简版，覆盖所有 9 种体质类型）
 - [ ] **TEST-03**: 会话端点测试（列表/重命名/删除 + 用户间权限隔离）
 
 ## Future Requirements
@@ -89,7 +89,7 @@
 | PERF-02 | Phase 7 | Pending |
 | PERF-03 | Phase 7 | Pending |
 | TEST-01 | Phase 8 | Pending |
-| TEST-02 | Phase 8 | Pending |
+| TEST-02 | Phase 8 | Complete |
 | TEST-03 | Phase 8 | Pending |
 
 **Coverage:**

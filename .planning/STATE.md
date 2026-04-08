@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: 技术债清理与生产加固
-status: completed
-stopped_at: Phase 8 context gathered
-last_updated: "2026-04-08T02:39:47.437Z"
+status: verifying
+stopped_at: Completed 08-02-PLAN.md
+last_updated: "2026-04-08T03:16:19.732Z"
 last_activity: 2026-04-08
 progress:
   total_phases: 4
-  completed_phases: 3
-  total_plans: 6
-  completed_plans: 6
+  completed_phases: 4
+  total_plans: 8
+  completed_plans: 8
   percent: 83
 ---
 
@@ -21,13 +21,13 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-06)
 
 **Core value:** 用户提出中医药相关问题时，系统必须基于知识图谱和向量检索返回有据可查的回答 — 可解释性和准确性是一切功能的基础。
-**Current focus:** Phase 07 — performance
+**Current focus:** Phase 08 — testing
 
 ## Current Position
 
-Phase: 8
-Plan: Not started
-Status: Plan 01 complete, Plan 02 pending
+Phase: 08 (testing) — EXECUTING
+Plan: 2 of 2
+Status: Phase complete — ready for verification
 Last activity: 2026-04-08
 
 Progress: [========--] 83%
@@ -53,6 +53,10 @@ All prior decisions archived in PROJECT.md Key Decisions table.
 - [Phase 07]: In-place TCMGraphService migration to async (tenacity natively supports async coroutines)
 - [Phase 07]: AsyncGraphDatabase.driver() is synchronous, no await in __init__
 - [Phase 07]: Dead tcm_graph import replaced with get_service DI in chat.py
+- [Phase 08]: Extracted constitution scoring as pure functions with frozen dataclass result
+- [Phase 08]: Used frozen dataclass (not Pydantic) for ConstitutionResult -- no validation overhead
+- [Phase 08]: Used sync tests for conflict guard (all target functions sync)
+- [Phase 08]: Pre-import module patch for legacy call_qwen_multi_turn broken import
 
 ### Pending Todos
 
@@ -64,6 +68,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-04-08T02:39:47.434Z
-Stopped at: Phase 8 context gathered
-Resume file: .planning/phases/08-testing/08-CONTEXT.md
+Last session: 2026-04-08T03:16:19.730Z
+Stopped at: Completed 08-02-PLAN.md
+Resume file: None

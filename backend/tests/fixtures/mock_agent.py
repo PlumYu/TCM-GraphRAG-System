@@ -53,20 +53,22 @@ MOCK_CHECK_CONFLICTS_NO_CONFLICTS = {
     },
 }
 
-# Mock messages stream part
+# Mock messages stream part (messages mode yields (message, metadata) tuple)
 MOCK_CONTENT_EVENT = {
     "type": "messages",
-    "data": [
+    "data": (
         MagicMock(content="这是回复内容"),
-    ],
+        {"langgraph_node": "agent"},
+    ),
 }
 
 # Mock empty content event
 MOCK_EMPTY_CONTENT_EVENT = {
     "type": "messages",
-    "data": [
+    "data": (
         MagicMock(content=""),
-    ],
+        {"langgraph_node": "agent"},
+    ),
 }
 
 # Mock unknown type event

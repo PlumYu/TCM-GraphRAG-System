@@ -46,11 +46,23 @@ def map_astream_event(part: dict) -> str | None:
                 },
             )
     elif part.get("type") == "messages":
-        data = part.get("data", [])
-        if data and len(data) >= 1:
-            message = data[0]
+        data = part.get("data")
+        if data is not None:
+            # stream_mode="messages" yields (message_chunk, metadata) tuple
+            if isinstance(data, (list, tuple)) and len(data) >= 2:
+                message, metadata = data[0], data[1]
+                # Only emit content from the agent node (skip triage, conflict_guard, etc.)
+                node_name = (
+                    metadata.get("langgraph_node", "")
+                    if isinstance(metadata, dict)
+                    else ""
+                )
+                if node_name != "agent":
+                    return None
+            else:
+                message = data
             content = getattr(message, "content", "")
-            if content:
+            if content and isinstance(content, str):
                 return sse_event(SSEEventType.CONTENT, {"text": content})
     return None
 

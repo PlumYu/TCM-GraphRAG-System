@@ -78,13 +78,17 @@ async def chat_stream(
             }
 
             # Stream from ReAct agent using astream(v2)
-            async for part in react_agent.astream(
-                initial_state, version="v2", stream_mode=["messages", "tasks"]
+            # stream_mode as list -> yields (mode, data) tuples
+            async for mode, data in react_agent.astream(
+                initial_state, stream_mode=["messages", "tasks"]
             ):
                 # Check for client disconnect
                 if await request.is_disconnected():
                     logger.info("Client disconnected", extra={"session_id": session_id})
                     break
+
+                # Reconstruct dict expected by map_astream_event
+                part = {"type": mode, "data": data}
 
                 # Map event to SSE
                 mapped = map_astream_event(part)
@@ -92,10 +96,11 @@ async def chat_stream(
                     yield mapped
                     full_answer += extract_content_from_event(mapped)
 
-                    # Emit conflict warning if check_drug_conflicts returned with conflicts
-                    conflict_warning = build_conflict_warning(part)
-                    if conflict_warning:
-                        yield conflict_warning
+                    # Emit conflict warning only for task results
+                    if mode == "tasks":
+                        conflict_warning = build_conflict_warning(part)
+                        if conflict_warning:
+                            yield conflict_warning
 
         except Exception as e:
             logger.error(

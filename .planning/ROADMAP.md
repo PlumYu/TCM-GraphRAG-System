@@ -74,7 +74,7 @@ Plans:
 
 Plans:
 - [x] 07-01-PLAN.md — Neo4j AsyncGraphDatabase 异步迁移 + 全部下游调用方适配 + 测试迁移（PERF-01）
-- [ ] 07-02-PLAN.md — N+1 会话查询优化 (group_by) + 嵌入进度条配置化（PERF-02, PERF-03）
+- [x] 07-02-PLAN.md — N+1 会话查询优化 (group_by) + 嵌入进度条配置化（PERF-02, PERF-03）
 
 ### Phase 8: 测试补充
 **Goal**: 补充关键路径的测试覆盖，确保清理和优化后的代码行为可验证

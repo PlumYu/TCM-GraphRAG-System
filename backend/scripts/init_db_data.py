@@ -23,7 +23,7 @@ DATA_PATH = Path(__file__).resolve().parent.parent / "data" / "tcm_mock_data.csv
 
 async def import_data() -> None:
     print("正在连接数据库...")
-    await Tortoise.init(config=TORTOISE_ORM, _enable_global_fallback=True)
+    await Tortoise.init(config=TORTOISE_ORM)
     await Tortoise.generate_schemas(safe=True)
 
     # Tortoise 初始化后才能导入模型

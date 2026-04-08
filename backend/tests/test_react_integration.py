@@ -1,7 +1,7 @@
 """ReAct Agent 集成测试 (AGNT-01 ~ AGNT-04, TEST-01)。"""
 
 import json
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch  # noqa: F401
 
 import pytest
 
@@ -65,40 +65,36 @@ async def test_multi_entity_query_resolves_via_react():
     """
     from app.agent.nodes import agent_node
 
-    # Mock LLM returning tool call
-    with patch("app.services.llm.llm_service.get_llm") as mock_get_llm:
+    # Mock LLM returning tool call via service registry
+    with patch("app.tools.get_service") as mock_get_service:
+        mock_llm_service = MagicMock()
         mock_llm = MagicMock()
         mock_response = MagicMock()
         mock_response.tool_calls = [
             {
                 "name": "check_drug_conflicts",
-                "args": {"drug_names": ["Ren shen", "Fu zi"]},
+                "args": {"drug_names": ["人参", "附子"]},
                 "id": "tc_1",
             }
         ]
         mock_response.content = ""
-        mock_llm.bind_tools.return_value.invoke.return_value = mock_response
-        mock_get_llm.return_value = mock_llm
+        mock_response.usage_metadata = None
+        mock_llm.bind_tools.return_value.ainvoke = AsyncMock(return_value=mock_response)
+        mock_llm_service.get_llm.return_value = mock_llm
+        mock_get_service.return_value = mock_llm_service
 
         # Build initial state
-        state: AgentState = {
-            "messages": [
-                MockMessage(content="Can Ren shen and Fu zi be used together?")
-            ],
-            "question": "Can Ren shen and Fu zi be used together?",
-            "iterations": 0,
-            "max_iterations": 5,
-            "tool_call_history": [],
-            "conflicts_checked": False,
-            "is_chat": False,
-            "entities": [],
-        }
+        state = make_agent_state(
+            messages=[MockMessage(content="人参和附子能一起用吗？")],
+            question="人参和附子能一起用吗？",
+        )
 
-        result = agent_node(state)
+        result = await agent_node(state)
 
-        # Verify tool call history recorded
-        assert len(result.get("tool_call_history", [])) > 0
+        # Verify agent node returned response with tool calls and incremented iteration
         assert result["iterations"] == 1
+        assert len(result["messages"]) == 1
+        assert result["messages"][0].tool_calls[0]["name"] == "check_drug_conflicts"
 
 
 # ==========================================
@@ -115,21 +111,16 @@ async def test_state_guard_blocks_without_conflict_check():
     """
 
     # Simulate: drug names present, not checked, no tool calls
-    state: AgentState = {
-        "messages": [
+    state = make_agent_state(
+        messages=[
             MockMessage(
-                content="Ren shen and Huang qi are good for qi deficiency",
+                content="人参和黄芪补气效果好",
                 tool_calls=[],
             )
         ],
-        "question": "test",
-        "iterations": 1,
-        "max_iterations": 5,
-        "tool_call_history": [],
-        "conflicts_checked": False,
-        "is_chat": False,
-        "entities": ["Ren shen", "Huang qi"],
-    }
+        entities=["人参", "黄芪"],
+        iterations=1,
+    )
 
     result = should_continue(state)
 
@@ -142,20 +133,11 @@ async def test_state_guard_blocks_without_conflict_check():
 async def test_state_guard_allows_after_check():
     """AGNT-02: 配伍检查完成后，药物回答被放行。"""
 
-    state: AgentState = {
-        "messages": [
-            MockMessage(
-                content="Ren shen and Huang qi can be used together", tool_calls=[]
-            )
-        ],
-        "question": "test",
-        "iterations": 1,
-        "max_iterations": 5,
-        "tool_call_history": [],
-        "conflicts_checked": True,
-        "is_chat": False,
-        "entities": [],
-    }
+    state = make_agent_state(
+        messages=[MockMessage(content="人参和黄芪可以一起用", tool_calls=[])],
+        conflicts_checked=True,
+        iterations=1,
+    )
 
     result = should_continue(state)
 
@@ -180,11 +162,11 @@ async def test_fallback_to_vector_when_graph_empty():
     with patch.object(HybridRetrievalService, "__init__", return_value=None):
         with patch.object(HybridRetrievalService, "hybrid_retrieve") as mock_retrieve:
             mock_retrieve.return_value = MagicMock(
-                query="Bu qi",
+                query="补气",
                 results=[
                     MagicMock(
                         neo4j_id=1,
-                        name="Ren shen",
+                        name="人参",
                         source="vector",
                         rrf_score=0.5,
                     )
@@ -195,7 +177,7 @@ async def test_fallback_to_vector_when_graph_empty():
             )
 
             service = HybridRetrievalService.__new__(HybridRetrievalService)
-            result = await service.hybrid_retrieve("Bu qi")
+            result = await service.hybrid_retrieve("补气")
 
             # Verify vector results returned
             assert result.merged_count == 1
@@ -215,18 +197,11 @@ async def test_max_steps_graceful_degradation():
     """
 
     # Simulate: reached max iterations
-    state: AgentState = {
-        "messages": [
-            MockMessage(content="", tool_calls=[{"name": "search", "args": {}}])
-        ],
-        "question": "test",
-        "iterations": 5,
-        "max_iterations": 5,
-        "tool_call_history": [],
-        "conflicts_checked": True,
-        "is_chat": False,
-        "entities": [],
-    }
+    state = make_agent_state(
+        messages=[MockMessage(content="", tool_calls=[{"name": "search", "args": {}}])],
+        iterations=5,
+        conflicts_checked=True,
+    )
 
     result = should_continue(state)
 
@@ -240,25 +215,17 @@ async def test_duplicate_tool_call_detection():
     """D-05: 重复的工具调用被检测并跳过。"""
 
     # Simulate: tool call already in history
-    state: AgentState = {
-        "messages": [
+    state = make_agent_state(
+        messages=[
             MockMessage(
                 content="",
-                tool_calls=[
-                    {"name": "search_drug_by_name", "args": {"name": "Ren shen"}}
-                ],
+                tool_calls=[{"name": "search_drug_by_name", "args": {"name": "人参"}}],
             )
         ],
-        "question": "test",
-        "iterations": 1,
-        "max_iterations": 5,
-        "tool_call_history": [
-            {"name": "search_drug_by_name", "args": "{'name': 'Ren shen'}"}
-        ],
-        "conflicts_checked": True,
-        "is_chat": False,
-        "entities": [],
-    }
+        tool_call_history=[{"name": "search_drug_by_name", "args": "{'name': '人参'}"}],
+        conflicts_checked=True,
+        iterations=1,
+    )
 
     result = should_continue(state)
 

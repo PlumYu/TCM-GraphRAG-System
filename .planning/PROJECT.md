@@ -67,15 +67,20 @@
 - ✓ MySQL 5.7 → 8.4 升级 — v2.1 Phase 06
 - ✓ NEO4J_PASSWORD 硬编码默认值移除 — v2.1 Phase 06
 
+<!-- v2.1 Phase 07 性能优化 -->
+
+- ✓ Neo4j 同步驱动 → 异步驱动 — v2.1 Phase 07
+- ✓ N+1 会话查询修复 — v2.1 Phase 07
+
+<!-- v2.1 Phase 08 测试补充 -->
+
+- ✓ 补充 ReAct Agent 集成测试（conflict guard 触发路径 + SSE 事件序列验证） — v2.1 Phase 08
+- ✓ 补充体质评分逻辑测试（9 类体质边界值 + 纯函数提取） — v2.1 Phase 08
+- ✓ 补充会话端点测试（list/rename/delete + 权限隔离） — v2.1 Phase 08
+
 ### Active
 
-<!-- v2.1 技术债清理与生产加固 -->
-
-- [ ] Neo4j 同步驱动 → 异步驱动
-- [ ] N+1 会话查询修复
-- [ ] 补充 ReAct Agent 集成测试
-- [ ] 补充体质评分逻辑测试
-- [ ] 补充会话端点测试
+<!-- 无活跃需求 — v2.1 里程碑所有阶段已完成 -->
 
 ## Current Milestone: v2.1 技术债清理与生产加固
 
@@ -102,7 +107,7 @@
 
 ## Context
 
-**当前状态：** v2.1 Phase 7 完成 — 性能优化。Neo4j 驱动异步化（AsyncGraphDatabase，全部 7 个方法 + 13 个下游调用方迁移），会话列表 N+1 查询优化为 GROUP BY 聚合，嵌入进度条配置化。Phase 6 安全加固（CORS 白名单、PyJWT 迁移、密码强度校验、Docker 端口绑定、MySQL 8.4 升级）也已完成。
+**当前状态：** v2.1 全部 8 个阶段已完成。Phase 08 测试补充：体质评分逻辑提取为纯函数 + 28 项边界值测试，ReAct Agent 集成测试扩展（conflict guard 触发路径 + SSE 事件序列），会话端点测试（list/rename/delete + 权限隔离 + 标题截断边界）。v2.1 里程碑目标（技术债清理与生产加固）全部达成。
 
 **代码规模：** 13,002 LOC Python + 6,693 LOC TypeScript/Vue
 
@@ -159,4 +164,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-04-08 after v2.1 Phase 7 completion*
+*Last updated: 2026-04-08 after v2.1 Phase 8 completion — milestone complete*

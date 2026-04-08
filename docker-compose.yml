@@ -64,6 +64,8 @@ services:
       timeout: 5s
       retries: 30
       start_period: 60s
+    volumes:
+      - uploads_data:/app/uploads
 
   # ── Vue 3 前端 (Nginx) ──
   frontend:
@@ -80,3 +82,4 @@ volumes:
   mysql_data:
   neo4j_data:
   neo4j_logs:
+  uploads_data:

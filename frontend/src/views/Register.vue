@@ -104,6 +104,7 @@ const handleRegister = async () => {
     const res = await userApi.register(form);
     localStorage.setItem("token", res.access_token);
     localStorage.setItem("username", res.username);
+    localStorage.setItem("is_superuser", res.is_superuser ? "1" : "0");
     Message.success("注册成功！正在为您自动登录 🎉");
     setTimeout(() => {
       router.push("/");

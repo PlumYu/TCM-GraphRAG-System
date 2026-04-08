@@ -88,7 +88,7 @@ async def search_drugs(
         
     return drugs
 
-@router.get("/{drug_id}", response_model=DrugOut)
+@router.get("/drugs/{drug_id}", response_model=DrugOut)
 async def get_drug_detail(
     drug_id: int, 
     db: AsyncSession = Depends(get_db)

@@ -1,0 +1,381 @@
+<template>
+  <div class="article-editor">
+    <div class="page-header">
+      <h2>{{ isEdit ? '编辑文章' : '新建文章' }}</h2>
+      <div class="header-actions">
+        <button class="btn-outline" @click="handleSaveDraft" :disabled="saving">保存草稿</button>
+        <button class="btn-primary" @click="handlePublish" :disabled="saving">发布文章</button>
+      </div>
+    </div>
+
+    <div class="editor-form">
+      <!-- 标题 -->
+      <div class="form-group">
+        <label>文章标题</label>
+        <input v-model="form.title" placeholder="请输入文章标题" class="form-input" />
+      </div>
+
+      <!-- 摘要 -->
+      <div class="form-group">
+        <label>文章摘要</label>
+        <textarea v-model="form.summary" placeholder="简要描述文章内容（可选）" class="form-textarea" rows="2"></textarea>
+      </div>
+
+      <!-- 封面图 -->
+      <div class="form-group">
+        <label>封面图</label>
+        <div class="cover-upload">
+          <div v-if="form.cover_image" class="cover-preview">
+            <img :src="form.cover_image" />
+            <button class="remove-cover" @click="form.cover_image = ''">x</button>
+          </div>
+          <label v-else class="upload-trigger">
+            <span>+ 上传封面图</span>
+            <input type="file" accept="image/*" @change="handleCoverUpload" hidden />
+          </label>
+        </div>
+      </div>
+
+      <!-- 富文本编辑器 -->
+      <div class="form-group editor-group">
+        <label>正文内容</label>
+        <div class="editor-container">
+          <Toolbar :editor="editorRef" :defaultConfig="toolbarConfig" class="editor-toolbar" />
+          <Editor
+            v-model="form.content"
+            :defaultConfig="editorConfig"
+            class="editor-body"
+            @onCreated="handleCreated"
+          />
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, reactive, shallowRef, onMounted, onBeforeUnmount } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
+import '@wangeditor/editor/dist/css/style.css'
+import { articlesApi } from '../../api/articles'
+import { Message } from '../../utils/message'
+
+const route = useRoute()
+const router = useRouter()
+
+const isEdit = !!route.params.id
+const saving = ref(false)
+const editorRef = shallowRef()
+
+const form = reactive({
+  title: '',
+  summary: '',
+  content: '',
+  cover_image: '',
+})
+
+const toolbarConfig = {}
+
+const editorConfig = {
+  placeholder: '请输入正文内容...',
+  MENU_CONF: {
+    uploadImage: {
+      async customUpload(file, insertFn) {
+        try {
+          const res = await articlesApi.upload(file)
+          insertFn(res.data.url, file.name, '')
+        } catch (e) {
+          Message.error('图片上传失败')
+        }
+      },
+    },
+    uploadVideo: {
+      async customUpload(file, insertFn) {
+        try {
+          const res = await articlesApi.upload(file)
+          insertFn(res.data.url)
+        } catch (e) {
+          Message.error('视频上传失败')
+        }
+      },
+    },
+  },
+}
+
+const handleCreated = (editor) => {
+  editorRef.value = editor
+}
+
+// 封面图上传
+const handleCoverUpload = async (e) => {
+  const file = e.target.files[0]
+  if (!file) return
+  try {
+    const res = await articlesApi.upload(file)
+    form.cover_image = res.data.url
+    Message.success('封面上传成功')
+  } catch (err) {
+    Message.error('封面上传失败')
+  }
+}
+
+// 保存草稿
+const handleSaveDraft = async () => {
+  if (!form.title.trim()) return Message.warning('请输入文章标题')
+  saving.value = true
+  try {
+    const data = { ...form, status: 'draft' }
+    if (isEdit) {
+      await articlesApi.update(route.params.id, data)
+    } else {
+      await articlesApi.create(data)
+    }
+    Message.success('草稿已保存')
+    router.push('/admin/articles')
+  } catch (e) {
+    console.error('Save draft failed:', e)
+  } finally {
+    saving.value = false
+  }
+}
+
+// 发布
+const handlePublish = async () => {
+  if (!form.title.trim()) return Message.warning('请输入文章标题')
+  if (!form.content.trim()) return Message.warning('请输入正文内容')
+  saving.value = true
+  try {
+    const data = { ...form, status: 'published' }
+    if (isEdit) {
+      await articlesApi.update(route.params.id, data)
+    } else {
+      await articlesApi.create(data)
+    }
+    Message.success('文章已发布')
+    router.push('/admin/articles')
+  } catch (e) {
+    console.error('Publish failed:', e)
+  } finally {
+    saving.value = false
+  }
+}
+
+// 编辑模式：加载文章数据
+onMounted(async () => {
+  if (isEdit) {
+    try {
+      const res = await articlesApi.adminList({ page: 1, page_size: 100 })
+      const article = res.data.items.find((a) => a.id === Number(route.params.id))
+      if (article) {
+        form.title = article.title
+        form.summary = article.summary || ''
+        form.content = article.content
+        form.cover_image = article.cover_image || ''
+      }
+    } catch (e) {
+      console.error('Failed to load article:', e)
+    }
+  }
+})
+
+onBeforeUnmount(() => {
+  if (editorRef.value) {
+    editorRef.value.destroy()
+  }
+})
+</script>
+
+<style scoped>
+.article-editor {
+  padding: 40px 50px;
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 32px;
+}
+
+.page-header h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  color: var(--text-main);
+}
+
+.header-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.btn-primary {
+  background: var(--primary-color);
+  color: #fff;
+  border: none;
+  padding: 10px 24px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.btn-primary:hover {
+  background: var(--primary-hover);
+}
+
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-outline {
+  background: #fff;
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
+  padding: 10px 24px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-outline:hover {
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+}
+
+.btn-outline:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.editor-form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-group label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.form-input {
+  padding: 12px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 16px;
+  color: var(--text-main);
+  background: #fff;
+  transition: border-color 0.2s;
+}
+
+.form-input:focus {
+  outline: none;
+  border-color: var(--primary-color);
+}
+
+.form-textarea {
+  padding: 12px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--text-main);
+  background: #fff;
+  resize: vertical;
+  font-family: inherit;
+  transition: border-color 0.2s;
+}
+
+.form-textarea:focus {
+  outline: none;
+  border-color: var(--primary-color);
+}
+
+/* 封面上传 */
+.cover-upload {
+  display: flex;
+}
+
+.cover-preview {
+  position: relative;
+  width: 240px;
+  height: 160px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+}
+
+.cover-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.remove-cover {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.upload-trigger {
+  width: 240px;
+  height: 160px;
+  border: 2px dashed var(--border-color);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--text-light);
+  font-size: 14px;
+  transition: all 0.2s;
+}
+
+.upload-trigger:hover {
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+}
+
+/* 编辑器 */
+.editor-group {
+  flex: 1;
+}
+
+.editor-container {
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.editor-toolbar {
+  border-bottom: 1px solid var(--border-color) !important;
+}
+
+.editor-body {
+  min-height: 400px;
+}
+</style>

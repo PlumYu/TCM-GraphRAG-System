@@ -29,7 +29,10 @@
 
       <div class="user-area">
         <div class="avatar">👤</div>
-        <div class="username">{{ username }}</div>
+        <div class="user-info">
+          <div class="username">{{ username }}</div>
+          <router-link v-if="isSuperuser" to="/admin" class="admin-link">管理后台 →</router-link>
+        </div>
         <button class="logout-btn" @click="handleLogout" title="退出登录">
           ⏻
         </button>
@@ -39,19 +42,32 @@
     <main class="main-container">
       <router-view></router-view>
     </main>
+
+    <!-- 退出确认弹窗 -->
+    <div class="modal-overlay" v-if="showLogoutConfirm" @click.self="showLogoutConfirm = false">
+      <div class="modal-card">
+        <h3>退出确认</h3>
+        <p>确定要退出登录吗？</p>
+        <div class="modal-actions">
+          <button class="btn-cancel" @click="showLogoutConfirm = false">取消</button>
+          <button class="btn-confirm" @click="confirmLogout">确定退出</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
+import { Message } from "../utils/message";
 
 const router = useRouter();
 
-/**
- * ✅ 动态获取用户名
- */
 const username = ref(localStorage.getItem("username") || "PlumYu");
+const isSuperuser = ref(localStorage.getItem("is_superuser") === "1");
+
+const showLogoutConfirm = ref(false);
 
 onMounted(() => {
   const storedName = localStorage.getItem("username");
@@ -61,10 +77,12 @@ onMounted(() => {
 });
 
 const handleLogout = () => {
-  if (confirm("确定要退出登录吗？")) {
-    localStorage.clear();
-    router.push("/login");
-  }
+  showLogoutConfirm.value = true;
+};
+
+const confirmLogout = () => {
+  localStorage.clear();
+  router.push("/login");
 };
 </script>
 
@@ -170,14 +188,31 @@ const handleLogout = () => {
   font-size: 14px;
 }
 
-.username {
+.user-info {
   flex: 1;
+  min-width: 0;
+}
+
+.username {
   font-size: 14px;
   color: rgba(255, 255, 255, 0.85);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.admin-link {
+  display: inline-block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--tcm-accent, #d4a017);
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+.admin-link:hover {
+  color: #fff;
 }
 
 .logout-btn {
@@ -202,4 +237,36 @@ const handleLogout = () => {
   overflow-y: auto;
   background-color: var(--bg-color);
 }
+
+/* 弹窗 */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+.modal-card {
+  background: #fff;
+  border-radius: 16px;
+  padding: 32px;
+  width: 340px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+  text-align: center;
+}
+.modal-card h3 { margin: 0 0 12px; font-size: 18px; color: var(--text-main); }
+.modal-card p { margin: 0 0 24px; font-size: 14px; color: var(--text-secondary); }
+.modal-actions { display: flex; justify-content: center; gap: 12px; }
+.btn-cancel {
+  background: #fff; border: 1px solid var(--border-color); padding: 8px 24px;
+  border-radius: 8px; font-size: 14px; cursor: pointer; color: var(--text-secondary);
+}
+.btn-cancel:hover { border-color: var(--primary-color); color: var(--primary-color); }
+.btn-confirm {
+  background: var(--tcm-red, #c0392b); color: #fff; border: none; padding: 8px 24px;
+  border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.btn-confirm:hover { opacity: 0.9; }
 </style>

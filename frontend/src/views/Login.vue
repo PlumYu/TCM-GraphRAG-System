@@ -43,7 +43,7 @@ const password = ref("");
 const loading = ref(false);
 
 const handleLogin = async () => {
-  if (!username.value || !password.value) return alert("请输入完整信息");
+  if (!username.value || !password.value) return Message.warning("请输入完整信息");
 
   loading.value = true;
   try {
@@ -56,6 +56,7 @@ const handleLogin = async () => {
     // 这里的 res 已经是拦截器处理过的 res.data 了
     localStorage.setItem("token", res.access_token);
     localStorage.setItem("username", res.username);
+    localStorage.setItem("is_superuser", res.is_superuser ? "1" : "0");
 
     // 登录成功，直接起飞
     router.push("/");

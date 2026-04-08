@@ -28,6 +28,7 @@ class Token(BaseModel):
     access_token: str
     token_type: str
     username: str
+    is_superuser: bool = False
 
 # --- 2. 注册接口 ---
 @router.post("/register", response_model=Token)
@@ -62,9 +63,10 @@ async def register(user_data: UserCreate, db: AsyncSession = Depends(get_db)):
     # C. 注册成功后，直接给用户发一个 Token，让他自动登录
     access_token = create_access_token(subject=new_user.username)
     return {
-        "access_token": access_token, 
+        "access_token": access_token,
         "token_type": "bearer",
-        "username": new_user.username
+        "username": new_user.username,
+        "is_superuser": new_user.is_superuser,
     }
 
 # --- 3. 登录接口 ---
@@ -85,7 +87,8 @@ async def login(user_data: UserLogin, db: AsyncSession = Depends(get_db)):
     # C. 生成 Token
     access_token = create_access_token(subject=user.username)
     return {
-        "access_token": access_token, 
+        "access_token": access_token,
         "token_type": "bearer",
-        "username": user.username
+        "username": user.username,
+        "is_superuser": user.is_superuser,
     }

@@ -6,6 +6,7 @@ import Register from "../views/Register.vue";
 import Home from "../views/Home.vue";
 import Chat from "../views/Chat.vue";
 import MainLayout from "../layout/MainLayout.vue";
+import AdminLayout from "../layout/AdminLayout.vue";
 import Graph from "../views/Graph.vue";
 import ConstitutionTest from "../views/ConstitutionTest.vue";
 
@@ -38,6 +39,21 @@ const routes = [
       { path: "drugs/:id", component: () => import("../views/DrugDetail.vue") },
       { path: "compare", component: () => import("../views/DrugCompare.vue") },
       { path: "medication", component: () => import("../views/MedicationManager.vue") },
+      { path: "articles/:id", component: () => import("../views/ArticleDetail.vue") },
+    ],
+  },
+
+  // 4. 管理后台 (独立布局)
+  {
+    path: "/admin",
+    component: AdminLayout,
+    redirect: "/admin/articles",
+    meta: { requiresAdmin: true },
+    children: [
+      { path: "articles", component: () => import("../views/admin/ArticleManager.vue") },
+      { path: "articles/new", component: () => import("../views/admin/ArticleEditor.vue") },
+      { path: "articles/:id/edit", component: () => import("../views/admin/ArticleEditor.vue") },
+      { path: "users", component: () => import("../views/admin/UserManager.vue") },
     ],
   },
 ];
@@ -54,13 +70,12 @@ router.beforeEach((to, from, next) => {
   // 如果要去 登录 或 注册，直接放行
   if (to.path === "/login" || to.path === "/register") {
     next();
+  } else if (!token) {
+    next("/login");
+  } else if (to.matched.some(r => r.meta.requiresAdmin) && localStorage.getItem("is_superuser") !== "1") {
+    next("/home");
   } else {
-    // 否则必须要有 token
-    if (!token) {
-      next("/login"); // 没登录就踢回 /login
-    } else {
-      next();
-    }
+    next();
   }
 });
 

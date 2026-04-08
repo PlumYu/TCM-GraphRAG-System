@@ -46,5 +46,17 @@ async def get_current_user(
 
     if user is None:
         raise credentials_exception
-        
+
+    return user
+
+
+async def get_current_admin_user(
+    user: User = Depends(get_current_user),
+) -> User:
+    """管理员权限依赖：仅 is_superuser=True 的用户可访问"""
+    if not user.is_superuser:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="仅管理员可访问此接口",
+        )
     return user

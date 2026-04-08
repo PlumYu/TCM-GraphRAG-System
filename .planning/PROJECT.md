@@ -102,7 +102,7 @@
 
 ## Context
 
-**当前状态：** v2.1 Phase 5 完成 — Bug 修复与死代码清理。prompts.py 语法修复、graph.py 死函数清理、session_id 强制必传、提示词统一、6 项失败测试修复。
+**当前状态：** v2.1 Phase 7 完成 — 性能优化。Neo4j 驱动异步化（AsyncGraphDatabase，全部 7 个方法 + 13 个下游调用方迁移），会话列表 N+1 查询优化为 GROUP BY 聚合，嵌入进度条配置化。Phase 6 安全加固（CORS 白名单、PyJWT 迁移、密码强度校验、Docker 端口绑定、MySQL 8.4 升级）也已完成。
 
 **代码规模：** 13,002 LOC Python + 6,693 LOC TypeScript/Vue
 
@@ -159,4 +159,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-04-07 after v2.1 Phase 5 completion*
+*Last updated: 2026-04-08 after v2.1 Phase 7 completion*

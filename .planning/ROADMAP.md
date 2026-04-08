@@ -26,7 +26,7 @@ Full details: [milestones/v2.0-ROADMAP.md](milestones/v2.0-ROADMAP.md)
 - [ ] **Phase 5: Bug 修复与死代码清理** - 修复 6 个已知 bug，移除 Legacy graph 等死代码，建立稳定基线
 - [ ] **Phase 6: 安全加固与依赖升级** - CORS/密码/端口/JWT 安全修复，MySQL 5.7 → 8.4 升级
 - [ ] **Phase 7: 性能优化** - Neo4j 异步驱动、N+1 查询修复、嵌入模型加载优化
-- [ ] **Phase 8: 测试补充** - Agent 集成测试、体质评分测试、会话端点测试
+- [x] **Phase 8: 测试补充** - Agent 集成测试、体质评分测试、会话端点测试 (completed 2026-04-08)
 
 ## Phase Details
 
@@ -84,7 +84,7 @@ Plans:
   1. ReAct Agent 集成测试覆盖完整流程：mock 工具调用 → conflict guard 触发 → SSE 事件序列验证
   2. 体质评分测试覆盖 60 题专业模式和 9 题简版，9 种体质类型均有断言
   3. 会话端点测试覆盖列表/重命名/删除操作，且验证用户间权限隔离
-**Plans:** 2 plans
+**Plans:** 2/2 plans complete
 
 Plans:
 - [x] 08-01-PLAN.md — 体质评分纯函数抽取 + 边界值单元测试（TEST-02）
@@ -104,4 +104,4 @@ Phases execute in numeric order: 5 → 6 → 7 → 8
 | 5. Bug 修复与死代码清理 | v2.1 | 2/2 | Complete | 2026-04-06 |
 | 6. 安全加固与依赖升级 | v2.1 | 2/2 | Complete | 2026-04-07 |
 | 7. 性能优化 | v2.1 | 1/2 | Executing | - |
-| 8. 测试补充 | v2.1 | 0/2 | Not started | - |
+| 8. 测试补充 | v2.1 | 2/2 | Complete   | 2026-04-08 |

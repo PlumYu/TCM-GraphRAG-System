@@ -412,8 +412,8 @@ onMounted(async () => {
 }
 .session-sidebar {
   width: 260px;
-  background-color: #f8fafc;
-  border-right: 1px solid #e2e8f0;
+  background-color: var(--bg-color);
+  border-right: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
 }
@@ -423,7 +423,7 @@ onMounted(async () => {
 .new-chat-btn {
   width: 100%;
   padding: 12px;
-  background-color: #3b82f6;
+  background-color: var(--primary-color);
   color: #ffffff;
   border: none;
   border-radius: 8px;
@@ -435,10 +435,10 @@ onMounted(async () => {
   justify-content: center;
   gap: 8px;
   transition: all 0.2s;
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
+  box-shadow: 0 4px 12px rgba(139, 69, 19, 0.2);
 }
 .new-chat-btn:hover {
-  background-color: #2563eb;
+  background-color: var(--primary-hover);
   transform: translateY(-1px);
 }
 .session-list {
@@ -452,7 +452,7 @@ onMounted(async () => {
 .session-item {
   padding: 12px 14px;
   border-radius: 8px;
-  color: #475569;
+  color: var(--text-secondary);
   font-size: 14px;
   cursor: pointer;
   display: flex;
@@ -461,11 +461,11 @@ onMounted(async () => {
   transition: all 0.2s;
 }
 .session-item:hover {
-  background-color: #e2e8f0;
+  background-color: var(--border-color);
 }
 .session-item.active {
   background-color: #e0e7ff;
-  color: #1e40af;
+  color: var(--primary-hover);
   font-weight: 600;
 }
 .chat-icon {
@@ -483,7 +483,7 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   background-color: #ffffff;
-  color: #334155;
+  color: var(--text-main);
   position: relative;
 }
 .header {
@@ -493,16 +493,16 @@ onMounted(async () => {
   justify-content: space-between;
   align-items: center;
   background: rgba(255, 255, 255, 0.9);
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--border-light);
   z-index: 10;
 }
 .title {
   font-weight: 600;
   font-size: 16px;
-  color: #1e293b;
+  color: var(--text-main);
 }
 .username {
-  color: #475569;
+  color: var(--text-secondary);
   font-weight: 500;
   font-size: 14px;
 }
@@ -517,7 +517,7 @@ onMounted(async () => {
 .empty-state {
   margin: auto;
   text-align: center;
-  color: #64748b;
+  color: var(--text-light);
   transform: translateY(-20px);
 }
 .empty-icon {
@@ -525,7 +525,7 @@ onMounted(async () => {
   margin-bottom: 16px;
 }
 .empty-state h2 {
-  color: #1e293b;
+  color: var(--text-main);
   margin-bottom: 12px;
   font-weight: 600;
 }
@@ -561,10 +561,10 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f8fafc;
+  background: var(--bg-color);
   border-radius: 50%;
   flex-shrink: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   overflow: hidden;
 }
 .ai-avatar-img {
@@ -582,7 +582,7 @@ onMounted(async () => {
   line-height: 1.6;
   max-width: 80%;
   word-break: break-word;
-  background: #3b82f6;
+  background: var(--primary-color);
   color: #ffffff;
   border-top-right-radius: 2px;
 }
@@ -591,7 +591,7 @@ onMounted(async () => {
 .ai-content {
   font-size: 15px;
   line-height: 1.7;
-  color: #334155;
+  color: var(--text-main);
   width: 100%;
   overflow-x: auto;
   padding-top: 4px;
@@ -603,22 +603,22 @@ onMounted(async () => {
   margin-bottom: 0 !important;
 }
 :deep(.ai-content p) {
-  color: #334155 !important;
+  color: var(--text-main) !important;
   margin-bottom: 8px;
 }
 
 /* 🚨 Gemini 风格的折叠思维链面板 */
 .gemini-thoughts {
   width: fit-content;
-  background: #f8fafc;
+  background: var(--bg-color);
   border-radius: 12px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   overflow: hidden;
   transition: all 0.3s ease;
 }
 .gemini-thoughts summary {
   font-size: 13px;
-  color: #64748b;
+  color: var(--text-light);
   font-weight: 500;
   padding: 6px 12px;
   cursor: pointer;
@@ -643,12 +643,12 @@ onMounted(async () => {
 }
 .thought-list {
   padding: 8px 12px 12px 12px;
-  border-top: 1px dashed #e2e8f0;
-  background: #f1f5f9;
+  border-top: 1px dashed var(--border-color);
+  background: var(--border-light);
 }
 .thought-item {
   font-size: 12.5px;
-  color: #475569;
+  color: var(--text-secondary);
   font-family: monospace;
   margin-bottom: 6px;
   animation: fadeIn 0.3s ease-in;
@@ -671,7 +671,7 @@ onMounted(async () => {
 /* 光标动画 */
 .typing-cursor {
   font-size: 14px;
-  color: #94a3b8;
+  color: var(--text-light);
   font-style: italic;
   animation: pulse 1.5s infinite;
   padding-top: 4px;
@@ -707,9 +707,9 @@ onMounted(async () => {
 input {
   flex: 1;
   background: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   padding: 16px 20px;
-  color: #1e293b;
+  color: var(--text-main);
   border-radius: 16px;
   outline: none;
   font-size: 15px;
@@ -717,29 +717,29 @@ input {
   transition: all 0.3s;
 }
 input:focus {
-  border-color: #3b82f6;
-  box-shadow: 0 4px 20px rgba(59, 130, 246, 0.15);
+  border-color: var(--primary-color);
+  box-shadow: 0 4px 20px rgba(139, 69, 19, 0.15);
 }
 .send-btn {
   padding: 0 28px;
-  background: #3b82f6;
+  background: var(--primary-color);
   color: white;
   border-radius: 16px;
   border: none;
   cursor: pointer;
   font-weight: bold;
   font-size: 15px;
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
+  box-shadow: 0 4px 12px rgba(139, 69, 19, 0.2);
 }
 .send-btn:disabled {
-  background: #94a3b8;
+  background: var(--text-light);
   cursor: not-allowed;
   box-shadow: none;
 }
 .icon-btn {
   width: 44px;
   height: 44px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   background: #fff;
   cursor: pointer;
@@ -751,8 +751,8 @@ input:focus {
   flex-shrink: 0;
 }
 .icon-btn:hover {
-  background: #f1f5f9;
-  border-color: #3b82f6;
+  background: var(--border-light);
+  border-color: var(--primary-color);
 }
 .icon-btn.recording {
   background: #fef2f2;
@@ -770,8 +770,8 @@ input:focus {
   gap: 8px;
   padding: 6px 16px;
   font-size: 12px;
-  color: #3b82f6;
-  background: #eff6ff;
+  color: var(--primary-color);
+  background: var(--primary-light);
   border-radius: 8px;
   margin: 0 auto 8px auto;
   max-width: 800px;
@@ -780,26 +780,26 @@ input:focus {
 .tongue-clear-btn {
   background: none;
   border: none;
-  color: #94a3b8;
+  color: var(--text-light);
   cursor: pointer;
   font-size: 14px;
 }
 .alternatives-card {
   margin-top: 12px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   overflow: hidden;
-  background: #f8fafc;
+  background: var(--bg-color);
 }
 .alt-header {
   padding: 10px 14px;
   font-size: 13px;
   font-weight: 600;
-  color: #475569;
-  border-bottom: 1px solid #e2e8f0;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-color);
 }
 .alt-group { padding: 8px 14px; }
-.alt-entity { font-size: 12px; color: #64748b; margin-bottom: 6px; }
+.alt-entity { font-size: 12px; color: var(--text-light); margin-bottom: 6px; }
 .alt-item {
   display: flex;
   justify-content: space-between;
@@ -810,7 +810,7 @@ input:focus {
   cursor: pointer;
   transition: background 0.2s;
 }
-.alt-item:hover { background: #e2e8f0; }
-.alt-name { font-size: 13px; color: #1e293b; font-weight: 500; }
-.alt-sim { font-size: 12px; color: #3b82f6; }
+.alt-item:hover { background: var(--border-color); }
+.alt-name { font-size: 13px; color: var(--text-main); font-weight: 500; }
+.alt-sim { font-size: 12px; color: var(--primary-color); }
 </style>

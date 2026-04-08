@@ -24,7 +24,17 @@ openai==2.29.0
 orjson==3.11.7
 ormsgpack==1.12.2
 pandas==3.0.1
+pydantic
+pydantic-settings
+PyJWT
+python-dotenv
+python-jose[cryptography]
+passlib[bcrypt]
+bcrypt==4.0.1
+dashscope
+email-validator
 PyMySQL==1.1.2
+cryptography
 python-dateutil==2.9.0.post0
 python-docx==1.2.0
 python-multipart==0.0.20

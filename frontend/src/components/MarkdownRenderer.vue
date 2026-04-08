@@ -69,11 +69,11 @@ const renderedHtml = computed(() => {
 .markdown-body hr + p,
 .markdown-body hr + p + p {
   background: #f0f9ff;
-  border-left: 3px solid #3b82f6;
+  border-left: 3px solid var(--primary-color);
   padding: 8px 14px;
   border-radius: 0 8px 8px 0;
   font-size: 13px;
-  color: #475569;
+  color: var(--text-secondary);
   margin-top: 4px;
   margin-bottom: 4px;
 }

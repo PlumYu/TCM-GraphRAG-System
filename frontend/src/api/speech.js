@@ -1,4 +1,4 @@
-import request from "./request";
+import request from "../utils/request";
 
 export const speechApi = {
   recognize(blob) {

@@ -1,27 +1,44 @@
-/* frontend/src/style.css */
+/* frontend/src/style.css — 本草·循证 中医药风格主题 */
 :root {
-  /* 核心主色调：类似 ChatGPT 的绿色，或者中药的深绿 */
-  --primary-color: #10a37f; 
-  --primary-hover: #0d8a6a;
-  
-  /* 辅助色 */
-  --error-color: #ef4444;
-  --bg-color: #f4f6f8;      /* 页面背景灰 */
-  --card-bg: #ffffff;       /* 卡片背景白 */
-  
+  /* 🌿 中医药主色调 */
+  --primary-color: #8B4513;       /* 檀木棕 — 主按钮、激活态 */
+  --primary-hover: #6d3410;       /* 深檀棕 — 悬停态 */
+  --primary-light: #f5ebe0;       /* 浅檀 — 轻背景 */
+  --tcm-accent: #B8860B;          /* 金色 — 强调、标签 */
+  --tcm-accent-light: #fdf6e3;   /* 浅金 — 强调背景 */
+  --tcm-green: #2D5F2D;           /* 草药绿 — 侧边栏 */
+  --tcm-green-light: #e8f0e8;    /* 浅草绿 — 轻背景 */
+  --tcm-red: #c0392b;             /* 朱砂红 — 警告 */
+
+  /* 背景与卡片 */
+  --bg-color: #FFFEF5;            /* 宣纸色 — 页面背景 */
+  --card-bg: #ffffff;             /* 卡片背景 */
+  --sidebar-bg: linear-gradient(180deg, #2D5F2D 0%, #1a3c1a 100%);
+
   /* 文字颜色 */
-  --text-main: #2c3e50;
-  --text-light: #6b7280;
-  
+  --text-main: #3b2f2f;           /* 墨色 — 主文字 */
+  --text-secondary: #6b5b4f;      /* 赭色 — 副文字 */
+  --text-light: #8c7b6b;          /* 淡赭 — 辅助文字 */
+  --text-on-primary: #ffffff;     /* 主色上文字 */
+
   /* 边框和圆角 */
-  --border-color: #e5e7eb;
-  --radius: 8px;            /* 全局圆角控制 */
-  --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  --border-color: #e0d5c5;        /* 暖灰边框 */
+  --border-light: #f0e8dc;        /* 浅暖边框 */
+  --radius: 8px;
+  --radius-lg: 16px;
+  --shadow: 0 4px 6px -1px rgba(60, 40, 20, 0.08), 0 2px 4px -1px rgba(60, 40, 20, 0.04);
+  --shadow-lg: 0 10px 25px -5px rgba(60, 40, 20, 0.1), 0 4px 10px -5px rgba(60, 40, 20, 0.04);
+
+  /* 功能色 — 保留清晰的语义色 */
+  --success-color: #2D5F2D;
+  --warning-color: #B8860B;
+  --error-color: #c0392b;
+  --info-color: #5b7fa5;
 }
 
 body {
   margin: 0;
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: 'Noto Serif SC', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', serif;
   background-color: var(--bg-color);
   color: var(--text-main);
   -webkit-font-smoothing: antialiased;
@@ -30,3 +47,8 @@ body {
 /* 简单的重置 */
 * { box-sizing: border-box; }
 a { text-decoration: none; color: inherit; }
+
+/* 标题统一使用衬线体 */
+h1, h2, h3, h4 {
+  font-family: 'Noto Serif SC', 'STSong', 'SimSun', serif;
+}

@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { useRouter } from 'vue-router'
+import { Message } from './message'
 
 // 创建 axios 实例
 const service = axios.create({
@@ -46,9 +46,9 @@ service.interceptors.response.use(
       
       // 其他错误处理（如 500, 403, 404）
       const message = error.response.data?.detail || '服务器异常'
-      alert(`Error ${status}: ${message}`)
+      Message.error(`Error ${status}: ${message}`)
     } else {
-      alert('网络异常，请检查后端服务是否启动')
+      Message.error('网络异常，请检查后端服务是否启动')
     }
     
     return Promise.reject(error)

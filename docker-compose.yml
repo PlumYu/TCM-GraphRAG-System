@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # ── MySQL 关系型数据库 ──
   mysql:
@@ -12,7 +10,7 @@ services:
       MYSQL_CHARSET: utf8mb4
       MYSQL_COLLATION: utf8mb4_unicode_ci
     ports:
-      - "3306:3306"
+      - "3307:3306"
     volumes:
       - mysql_data:/var/lib/mysql
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci

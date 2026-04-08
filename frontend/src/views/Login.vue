@@ -32,7 +32,8 @@
 <script setup>
 import { ref } from "vue";
 import { useRouter } from "vue-router";
-import { userApi } from "../api/user"; // ✅ 引入用户 API
+import { userApi } from "../api/user";
+import { Message } from "../utils/message";
 import Input from "../components/Input.vue";
 import Button from "../components/Button.vue";
 

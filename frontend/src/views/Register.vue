@@ -187,17 +187,17 @@ const handleRegister = async () => {
 .gender-btn {
   padding: 6px 16px; /* 🌟 压缩：按钮内边距减小 */
   border-radius: 8px;
-  border: 1px solid #e2e8f0;
-  color: #64748b;
+  border: 1px solid var(--border-color);
+  color: var(--text-light);
   font-size: 13px; /* 🌟 微调：字体稍小一点点 */
   cursor: pointer;
-  background: #f8fafc;
+  background: var(--bg-color);
   transition: all 0.2s;
 }
 .gender-btn.active {
-  background: #eff6ff;
-  border-color: #3b82f6;
-  color: #1d4ed8;
+  background: var(--primary-light);
+  border-color: var(--primary-color);
+  color: var(--primary-hover);
   font-weight: 600;
 }
 

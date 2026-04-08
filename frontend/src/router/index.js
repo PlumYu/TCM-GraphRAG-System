@@ -36,6 +36,8 @@ const routes = [
       { path: "graph", component: Graph },
       { path: "drugs", component: () => import("../views/DrugDatabase.vue") },
       { path: "drugs/:id", component: () => import("../views/DrugDetail.vue") },
+      { path: "compare", component: () => import("../views/DrugCompare.vue") },
+      { path: "medication", component: () => import("../views/MedicationManager.vue") },
     ],
   },
 ];

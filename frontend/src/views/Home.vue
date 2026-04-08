@@ -33,11 +33,46 @@
         <span class="link">立即查看 &rarr;</span>
       </div>
     </div>
+
+    <!-- 今日养生科普区块 -->
+    <div class="tips-section" v-if="tipsData && tipsData.tips && tipsData.tips.length">
+      <div class="tips-header">
+        <h2 class="tips-title">🍃 今日养生</h2>
+        <div class="tips-meta">
+          <span class="season-tag">{{ tipsData.season }}</span>
+          <span v-for="c in tipsData.constitutions" :key="c" class="constitution-tag">{{ c }}</span>
+        </div>
+      </div>
+      <div class="tips-carousel">
+        <div
+          v-for="(tip, idx) in tipsData.tips"
+          :key="idx"
+          class="tip-card"
+          :class="{ active: currentTip === idx }"
+          @click="currentTip = idx"
+        >
+          <div class="tip-tag" v-if="tip.tag">{{ tip.tag }}</div>
+          <h4 class="tip-title">{{ tip.title }}</h4>
+          <p class="tip-content">{{ tip.content }}</p>
+          <span class="tip-constitution" v-if="tip.constitution">{{ tip.constitution }}</span>
+        </div>
+      </div>
+      <div class="tips-dots" v-if="tipsData.tips.length > 1">
+        <span
+          v-for="(_, idx) in tipsData.tips"
+          :key="idx"
+          class="dot"
+          :class="{ active: currentTip === idx }"
+          @click="currentTip = idx"
+        ></span>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { tipsApi } from '../api/tips'
 
 const username = ref(localStorage.getItem('username') || 'PlumYu')
 
@@ -48,6 +83,29 @@ const greeting = computed(() => {
   if (hour >= 14 && hour < 18) return '☕ 下午好'
   if (hour >= 18 && hour < 22) return '🌙 晚上好'
   return '🌃 夜深了'
+})
+
+const tipsData = ref(null)
+const currentTip = ref(0)
+let tipTimer = null
+
+onMounted(async () => {
+  try {
+    const res = await tipsApi.getPersonalized()
+    tipsData.value = res.data
+    // Auto-rotate tips every 5 seconds
+    if (res.data && res.data.tips && res.data.tips.length > 1) {
+      tipTimer = setInterval(() => {
+        currentTip.value = (currentTip.value + 1) % res.data.tips.length
+      }, 5000)
+    }
+  } catch (e) {
+    console.error('Failed to load tips:', e)
+  }
+})
+
+onUnmounted(() => {
+  if (tipTimer) clearInterval(tipTimer)
 })
 </script>
 
@@ -68,14 +126,14 @@ const greeting = computed(() => {
 /* 标题改成深蓝色，副标题改成板岩灰 */
 h1 { 
   margin: 0 0 12px 0; 
-  color: #1e293b; 
+  color: var(--text-main); 
   font-size: 2.5rem;
   font-weight: 700;
   letter-spacing: -0.5px;
 }
 
 .welcome-section p { 
-  color: #64748b; 
+  color: var(--text-light); 
   font-size: 1.15rem;
 }
 
@@ -93,7 +151,7 @@ h1 {
   background: #ffffff; 
   padding: 35px; 
   border-radius: 24px;
-  border: 1px solid #e2e8f0; 
+  border: 1px solid var(--border-color); 
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative; 
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
@@ -103,7 +161,7 @@ h1 {
 .card.interactive:hover {
   transform: translateY(-6px);
   box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-  border-color: #3b82f6;
+  border-color: var(--primary-color);
   cursor: pointer;
 }
 
@@ -114,19 +172,19 @@ h1 {
   justify-content: center;
   width: 64px;
   height: 64px;
-  background: #eff6ff; /* 极浅的蓝色底座 */
+  background: var(--primary-light); /* 极浅的蓝色底座 */
   border-radius: 16px;
   margin-bottom: 24px;
 }
 .icon-wrapper.disabled-icon {
-  background: #f1f5f9; /* 置灰卡片的图标底座 */
+  background: var(--border-light); /* 置灰卡片的图标底座 */
 }
 .icon { font-size: 32px; }
 
 h3 { 
   margin: 0 0 12px 0; 
   font-size: 22px; 
-  color: #0f172a; 
+  color: var(--text-main); 
   display: flex; 
   align-items: center; 
   gap: 12px;
@@ -136,16 +194,16 @@ h3 {
 /* “开发中”标签样式：适应浅色主题 */
 .badge { 
   font-size: 12px; 
-  background: #f1f5f9; 
-  color: #64748b; 
+  background: var(--border-light); 
+  color: var(--text-light); 
   padding: 4px 10px; 
   border-radius: 6px; 
   font-weight: 500;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
 }
 
 .card p { 
-  color: #475569; 
+  color: var(--text-secondary); 
   line-height: 1.6;
   font-size: 15px;
   margin: 0;
@@ -155,14 +213,140 @@ h3 {
 .link { 
   display: inline-block; 
   margin-top: 24px; 
-  color: #3b82f6; 
+  color: var(--primary-color); 
   font-weight: 600; 
   font-size: 15px; 
   transition: color 0.2s;
 }
 
 .card.interactive:hover .link {
-  color: #2563eb;
+  color: var(--primary-hover);
   /* 去掉下划线，直接靠颜色加深提供反馈 */
+}
+
+/* ==========================================
+   🍃 今日养生科普区块
+========================================== */
+.tips-section {
+  margin-top: 48px;
+}
+
+.tips-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.tips-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-main);
+  margin: 0;
+}
+
+.tips-meta {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.season-tag {
+  font-size: 13px;
+  padding: 4px 12px;
+  background: #ecfdf5;
+  color: #059669;
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+.constitution-tag {
+  font-size: 13px;
+  padding: 4px 12px;
+  background: var(--primary-light);
+  color: var(--primary-color);
+  border-radius: 6px;
+  font-weight: 500;
+}
+
+.tips-carousel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.tip-card {
+  background: #ffffff;
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 24px;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+}
+
+.tip-card:hover,
+.tip-card.active {
+  border-color: #86efac;
+  box-shadow: 0 8px 20px rgba(5, 150, 105, 0.08);
+  transform: translateY(-2px);
+}
+
+.tip-tag {
+  display: inline-block;
+  font-size: 12px;
+  padding: 3px 10px;
+  background: #f0fdf4;
+  color: #16a34a;
+  border-radius: 4px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+.tip-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-main);
+  margin: 0 0 8px 0;
+}
+
+.tip-content {
+  font-size: 14px;
+  color: var(--text-secondary);
+  line-height: 1.7;
+  margin: 0;
+}
+
+.tip-constitution {
+  display: inline-block;
+  margin-top: 12px;
+  font-size: 12px;
+  padding: 2px 8px;
+  background: #fef3c7;
+  color: #b45309;
+  border-radius: 4px;
+  font-weight: 500;
+}
+
+.tips-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border-color);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.dot.active {
+  background: #059669;
+  width: 24px;
+  border-radius: 4px;
 }
 </style>

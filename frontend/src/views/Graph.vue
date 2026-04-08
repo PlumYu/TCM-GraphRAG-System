@@ -30,7 +30,7 @@ const chartRef = ref(null)
 const chartInstance = shallowRef(null)
 
 const categories = [
-  { name: '中药', itemStyle: { color: '#3b82f6' } },
+  { name: '中药', itemStyle: { color: 'var(--primary-color)' } },
   { name: '成分', itemStyle: { color: '#10b981' } },
   { name: '症状', itemStyle: { color: '#f59e0b' } },
   { name: '证候', itemStyle: { color: '#8b5cf6' } }
@@ -41,8 +41,8 @@ const fetchGraphData = async () => {
   if (!searchKeyword.value) return
   try {
     chartInstance.value?.showLoading({ 
-      color: '#3b82f6', 
-      textColor: '#64748b', 
+      color: 'var(--primary-color)', 
+      textColor: 'var(--text-light)', 
       maskColor: 'rgba(255, 255, 255, 0.6)' 
     })
     
@@ -70,7 +70,7 @@ const renderGraph = (nodes, links) => {
       label: { 
         show: true, 
         position: 'bottom', 
-        color: '#475569', 
+        color: 'var(--text-secondary)', 
         fontSize: 12,
         distance: 8 
       },
@@ -87,23 +87,23 @@ const renderGraph = (nodes, links) => {
     tooltip: {
       trigger: 'item',
       backgroundColor: 'rgba(255, 255, 255, 0.95)',
-      borderColor: '#e2e8f0',
+      borderColor: 'var(--border-color)',
       borderWidth: 1,
       padding: [10, 15],
-      textStyle: { color: '#1e293b', fontSize: 13 },
+      textStyle: { color: 'var(--text-main)', fontSize: 13 },
       extraCssText: 'box-shadow: 0 4px 12px rgba(0,0,0,0.1);',
       formatter: (p) => {
         if (p.dataType === 'edge') {
-          return `<div style="color:#64748b; font-size:12px">关系：</div><b>${p.data.source}</b> <span style="color:#3b82f6;margin:0 4px;">${p.data.value}</span> <b>${p.data.target}</b>`;
+          return `<div style="color:var(--text-light); font-size:12px">关系：</div><b>${p.data.source}</b> <span style="color:var(--primary-color);margin:0 4px;">${p.data.value}</span> <b>${p.data.target}</b>`;
         }
-        return `<div style="color:#64748b; font-size:12px">节点类型：${categories[p.data.category].name}</div><b>${p.name}</b>`;
+        return `<div style="color:var(--text-light); font-size:12px">节点类型：${categories[p.data.category].name}</div><b>${p.name}</b>`;
       }
     },
     legend: {
       show: true,
       data: categories.map(c => c.name),
       bottom: 20,
-      textStyle: { color: '#64748b' }
+      textStyle: { color: 'var(--text-light)' }
     },
     series: [{
       type: 'graph',
@@ -115,7 +115,7 @@ const renderGraph = (nodes, links) => {
       draggable: true,
       force: { repulsion: 2000, edgeLength: 150, friction: 0.4, containProp: true },
       emphasis: { focus: 'adjacency', lineStyle: { width: 4 } },
-      lineStyle: { color: '#cbd5e1', curveness: 0.1, opacity: 0.6, width: 1.5 }
+      lineStyle: { color: 'var(--border-color)', curveness: 0.1, opacity: 0.6, width: 1.5 }
     }]
   }
   chartInstance.value.setOption(option)
@@ -137,12 +137,12 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   padding: 25px;
-  background-color: #f8fafc; /* 统一底色 */
+  background-color: var(--bg-color); /* 统一底色 */
   box-sizing: border-box;
 }
 
 .header-area h2 { 
-  color: #1e293b; 
+  color: var(--text-main); 
   text-align: center; 
   font-weight: 600; 
   letter-spacing: 0.5px; 
@@ -161,8 +161,8 @@ onMounted(() => {
   width: 350px; 
   padding: 12px 24px; 
   background: #ffffff; 
-  border: 1px solid #cbd5e1; 
-  color: #1e293b; 
+  border: 1px solid var(--border-color); 
+  color: var(--text-main); 
   border-radius: 25px; 
   outline: none; 
   box-shadow: 0 2px 4px rgba(0,0,0,0.02);
@@ -170,13 +170,13 @@ onMounted(() => {
 }
 
 .custom-input:focus {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 4px rgba(139, 69, 19, 0.1);
 }
 
 .custom-button { 
   padding: 10px 30px; 
-  background: #3b82f6; 
+  background: var(--primary-color); 
   color: white; 
   border-radius: 25px; 
   border: none; 
@@ -186,9 +186,9 @@ onMounted(() => {
 }
 
 .custom-button:hover { 
-  background: #2563eb; 
+  background: var(--primary-hover); 
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
+  box-shadow: 0 4px 12px rgba(139, 69, 19, 0.2);
 }
 
 /* ==========================================
@@ -198,7 +198,7 @@ onMounted(() => {
   flex: 1;
   background: #ffffff;
   border-radius: 24px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05);
   overflow: hidden;
   display: flex;

@@ -25,7 +25,7 @@ const expanded = ref(false)
 let chartInstance = null
 
 const categoryColors = {
-  Drug: '#3b82f6',
+  Drug: 'var(--primary-color)',
   Ingredient: '#22c55e',
   Symptom: '#f97316',
   Syndrome: '#8b5cf6'
@@ -50,7 +50,7 @@ const categories = computed(() => {
       seen.add(node.category)
       cats.push({
         name: categoryNames[node.category] || node.category,
-        itemStyle: { color: categoryColors[node.category] || '#94a3b8' }
+        itemStyle: { color: categoryColors[node.category] || 'var(--text-light)' }
       })
     }
   }
@@ -94,7 +94,7 @@ const renderChart = () => {
       show: true,
       formatter: relMap[l.value] || l.value,
       fontSize: 9,
-      color: '#94a3b8'
+      color: 'var(--text-light)'
     },
     lineStyle: { width: 1.5, curveness: 0.1 }
   }))
@@ -113,7 +113,7 @@ const renderChart = () => {
     legend: {
       data: categories.value.map(c => c.name),
       bottom: 0,
-      textStyle: { fontSize: 11, color: '#64748b' }
+      textStyle: { fontSize: 11, color: 'var(--text-light)' }
     },
     series: [{
       type: 'graph',
@@ -164,10 +164,10 @@ onUnmounted(() => {
 <style scoped>
 .inline-graph-wrapper {
   margin-top: 12px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   overflow: hidden;
-  background: #f8fafc;
+  background: var(--bg-color);
 }
 
 .graph-header {
@@ -178,12 +178,12 @@ onUnmounted(() => {
   cursor: pointer;
   user-select: none;
   font-size: 13px;
-  color: #475569;
+  color: var(--text-secondary);
   transition: background 0.2s;
 }
 
 .graph-header:hover {
-  background: #f1f5f9;
+  background: var(--border-light);
 }
 
 .graph-icon {
@@ -197,12 +197,12 @@ onUnmounted(() => {
 
 .graph-toggle {
   font-size: 12px;
-  color: #94a3b8;
+  color: var(--text-light);
 }
 
 .graph-container {
   width: 100%;
   height: 300px;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--border-color);
 }
 </style>

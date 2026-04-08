@@ -278,7 +278,7 @@ onMounted(async () => {
 /* 保持原有 test-wrapper 相关样式 */
 .test-wrapper {
   min-height: 100vh;
-  background: radial-gradient(circle at top right, #f0fdf4, #f8fafc);
+  background: radial-gradient(circle at top right, #f0fdf4, var(--bg-color));
   display: flex;
   justify-content: center;
   align-items: center;
@@ -300,11 +300,11 @@ onMounted(async () => {
 }
 .selector-header h1 {
   font-size: 32px;
-  color: #1e293b;
+  color: var(--text-main);
   margin: 0;
 }
 .selector-header p {
-  color: #64748b;
+  color: var(--text-light);
   margin-top: 8px;
 }
 .mode-cards {
@@ -320,7 +320,7 @@ onMounted(async () => {
   position: relative;
   transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.03);
-  border: 1px solid #f1f5f9;
+  border: 1px solid var(--border-light);
 }
 .mode-card:hover {
   transform: translateY(-10px);
@@ -344,7 +344,7 @@ onMounted(async () => {
 .card-content h3 {
   font-size: 20px;
   margin-bottom: 8px;
-  color: #1e293b;
+  color: var(--text-main);
 }
 .duration {
   color: #10b981;
@@ -353,7 +353,7 @@ onMounted(async () => {
   margin-bottom: 8px;
 }
 .desc {
-  color: #94a3b8;
+  color: var(--text-light);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -381,11 +381,11 @@ onMounted(async () => {
   justify-content: space-between;
   margin-bottom: 10px;
   font-size: 14px;
-  color: #64748b;
+  color: var(--text-light);
 }
 .progress-bar {
   height: 6px;
-  background: #e2e8f0;
+  background: var(--border-color);
   border-radius: 3px;
   overflow: hidden;
 }
@@ -414,7 +414,7 @@ onMounted(async () => {
 }
 .q-text {
   font-size: 24px;
-  color: #1e293b;
+  color: var(--text-main);
   line-height: 1.4;
   margin: 20px 0 40px;
 }
@@ -423,8 +423,8 @@ onMounted(async () => {
   justify-content: space-between;
   align-items: center;
   padding: 20px 24px;
-  background: #f8fafc;
-  border: 1px solid #f1f5f9;
+  background: var(--bg-color);
+  border: 1px solid var(--border-light);
   border-radius: 20px;
   margin-bottom: 14px;
   cursor: pointer;
@@ -440,7 +440,7 @@ onMounted(async () => {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #cbd5e1;
+  background: var(--border-color);
   margin-right: 12px;
   display: inline-block;
 }
@@ -460,7 +460,7 @@ onMounted(async () => {
 .btn-exit {
   background: none;
   border: none;
-  color: #94a3b8;
+  color: var(--text-light);
   font-size: 14px;
   cursor: pointer;
   transition: color 0.2s;
@@ -494,7 +494,7 @@ onMounted(async () => {
   animation: pulse 2s infinite;
 }
 .summary-box {
-  background: #f8fafc;
+  background: var(--bg-color);
   padding: 16px;
   border-radius: 16px;
   margin: 24px 0;
@@ -502,7 +502,7 @@ onMounted(async () => {
   flex-direction: column;
   gap: 8px;
   font-size: 14px;
-  color: #64748b;
+  color: var(--text-light);
 }
 .submit-btn,
 .go-chat-btn {
@@ -539,12 +539,12 @@ onMounted(async () => {
   margin: 30px 0;
   text-align: left;
   padding: 24px;
-  background: #f8fafc;
+  background: var(--bg-color);
   border-radius: 20px;
 }
 .analysis-text {
   font-size: 16px;
-  color: #334155;
+  color: var(--text-main);
   margin-bottom: 20px;
   line-height: 1.6;
 }
@@ -556,7 +556,7 @@ onMounted(async () => {
 .advice-box ul {
   list-style: none;
   padding: 0;
-  color: #475569;
+  color: var(--text-secondary);
   font-size: 14px;
   line-height: 1.8;
 }
@@ -570,7 +570,7 @@ onMounted(async () => {
 .retest-link {
   background: none;
   border: none;
-  color: #94a3b8;
+  color: var(--text-light);
   cursor: pointer;
   text-decoration: underline;
   font-size: 14px;

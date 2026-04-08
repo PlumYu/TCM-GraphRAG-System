@@ -35,6 +35,25 @@
 
 只需 3 步即可运行完整系统，无需手动安装 MySQL、Python、Node.js。
 
+#### 前置要求：配置 Docker 镜像加速（国内网络必做）
+
+国内直接拉取 Docker Hub 镜像可能超时，需先配置镜像加速器：
+
+1. 打开 **Docker Desktop** → **Settings** → **Docker Engine**
+2. 在 JSON 配置中添加 `registry-mirrors` 字段：
+
+```json
+{
+  "registry-mirrors": [
+    "https://docker.m.daocloud.io",
+    "https://mirror.ccs.tencentyun.com",
+    "https://hub-mirror.c.163.com"
+  ]
+}
+```
+
+3. 点击 **Apply & Restart**，等待 Docker 重启完成后再进行后续步骤。
+
 #### Step 1: 准备环境变量
 ```bash
 cp .env.example .env

@@ -199,6 +199,20 @@ async def chat_stream(
                 if drug_warnings:
                     context_str += "\n\n" + drug_warnings
 
+                # 🚨 联合用药交叉检测：与用户当前用药列表交叉检查
+                user_meds = current_user.current_medications or []
+                if user_meds and extracted_entities:
+                    from app.services.medication_check import check_medication_safety
+                    med_check = await check_medication_safety(extracted_entities, user_meds, db)
+                    if not med_check["safe"]:
+                        med_warning = "\n\n【⚠️ 联合用药安全警告】\n"
+                        med_warning += f"检测到用户当前正在服用：{'、'.join(user_meds)}\n"
+                        for c in med_check.get("conflicts", []):
+                            med_warning += f"- {c['drug1']} 与 {c['drug2']} 存在【{c['type']}】禁忌：{c['reason']}\n"
+                        for d in med_check.get("duplicate_ingredients", []):
+                            med_warning += f"- {d['drug1']} 与 {d['drug2']} 共享 {d['shared_count']} 种成分（相似度 {d['similarity']}%），注意重复用药风险\n"
+                        context_str += med_warning
+
                 # 🚨 播报状态 3：风控雷达
                 conflicts = tcm_graph.detect_conflicts_in_text(question)
                 if conflicts:

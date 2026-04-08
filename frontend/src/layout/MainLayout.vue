@@ -22,6 +22,9 @@
         <router-link to="/drugs" class="nav-item" active-class="active">
           💊 中成药库
         </router-link>
+        <router-link to="/medication" class="nav-item" active-class="active">
+          💉 用药管理
+        </router-link>
       </nav>
 
       <div class="user-area">
@@ -67,44 +70,47 @@ const handleLogout = () => {
 
 <style scoped>
 /* ==========================================
-   🌿 全局布局：柔和浅色背景
+   🌿 全局布局：宣纸色背景
 ========================================== */
 .app-layout {
   display: flex;
   height: 100vh;
   width: 100vw;
   overflow: hidden;
-  background-color: #f8fafc; /* 与聊天界面的底色完美融合 */
+  background-color: var(--bg-color);
 }
 
 /* ==========================================
-   侧边栏：纯白底色 + 浅灰边框
+   侧边栏：草药绿渐变 + 古典气质
 ========================================== */
 .sidebar {
   width: 240px;
-  background-color: #ffffff;
-  color: #1e293b;
+  background: var(--sidebar-bg);
+  color: #e8f0e8;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid #e2e8f0;
-  box-shadow: 1px 0 5px rgba(0, 0, 0, 0.02); /* 微微的立体感 */
+  box-shadow: 2px 0 12px rgba(45, 95, 45, 0.15);
 }
 
 .brand {
-  height: 65px; /* 与右侧 Header 高度对齐 */
+  height: 65px;
   display: flex;
   align-items: center;
   padding: 0 20px;
-  font-size: 18px;
-  font-weight: 600;
-  border-bottom: 1px solid #e2e8f0;
+  font-size: 20px;
+  font-weight: 700;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-family: 'Noto Serif SC', serif;
+  letter-spacing: 2px;
 }
 .brand .logo {
   margin-right: 10px;
+  font-size: 24px;
 }
 
 /* ==========================================
-   导航菜单：舒适的悬浮态与激活态
+   导航菜单：暗底亮字 + 金色激活态
 ========================================== */
 .nav-menu {
   flex: 1;
@@ -116,7 +122,7 @@ const handleLogout = () => {
   padding: 12px 16px;
   margin-bottom: 4px;
   border-radius: 8px;
-  color: #64748b; /* 默认使用低调的灰蓝色 */
+  color: rgba(255, 255, 255, 0.65);
   text-decoration: none;
   font-size: 14px;
   font-weight: 500;
@@ -124,14 +130,15 @@ const handleLogout = () => {
 }
 
 .nav-item:hover:not(.disabled) {
-  background-color: #f1f5f9;
-  color: #0f172a;
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
 }
 
 .nav-item.active {
-  background-color: #3b82f6;
-  color: white;
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.25);
+  background: linear-gradient(135deg, var(--tcm-accent), #d4a017);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(184, 134, 11, 0.35);
+  font-weight: 600;
 }
 
 .nav-item.disabled {
@@ -140,33 +147,33 @@ const handleLogout = () => {
 }
 
 /* ==========================================
-   用户区域：清爽的头像与文字
+   用户区域：深绿底 + 暖色文字
 ========================================== */
 .user-area {
   padding: 15px;
-  background: #ffffff;
+  background: rgba(0, 0, 0, 0.15);
   display: flex;
   align-items: center;
   gap: 12px;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .avatar {
   width: 32px;
   height: 32px;
-  background: #f8fafc;
+  background: rgba(255, 255, 255, 0.15);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.2);
   font-size: 14px;
 }
 
 .username {
   flex: 1;
   font-size: 14px;
-  color: #334155;
+  color: rgba(255, 255, 255, 0.85);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -176,7 +183,7 @@ const handleLogout = () => {
 .logout-btn {
   background: none;
   border: none;
-  color: #ef4444;
+  color: #f0a0a0;
   cursor: pointer;
   font-size: 18px;
   transition: transform 0.2s;
@@ -184,6 +191,7 @@ const handleLogout = () => {
 
 .logout-btn:hover {
   transform: scale(1.1);
+  color: #ff6b6b;
 }
 
 /* ==========================================
@@ -192,6 +200,6 @@ const handleLogout = () => {
 .main-container {
   flex: 1;
   overflow-y: auto;
-  background-color: #f8fafc;
+  background-color: var(--bg-color);
 }
 </style>

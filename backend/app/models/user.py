@@ -26,6 +26,8 @@ class User(Base, TimestampMixin, SoftDeleteMixin):
     gender: Mapped[str] = mapped_column(String(10), nullable=False, comment="性别: 男/女")
     # 🌟 新增：用户的中医体质标签列表（存 JSON 数组）
     constitutions = Column(JSON, nullable=True, default=["未知"], comment="中医九种体质标签列表")
+    # 🌟 新增：用户当前用药列表（存 JSON 数组）
+    current_medications = Column(JSON, nullable=True, default=[], comment="当前用药列表")
 
     def __repr__(self):
         return f"<User(id={self.id}, username={self.username})>"

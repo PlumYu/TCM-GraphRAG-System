@@ -49,6 +49,7 @@
     <div class="action-bar">
       <button class="action-btn primary" @click="goToGraph">查看知识图谱</button>
       <button class="action-btn secondary" @click="goToChat">AI 问诊</button>
+      <button class="action-btn tertiary" @click="goToCompare">加入对比</button>
     </div>
   </div>
 
@@ -87,6 +88,13 @@ function goToChat() {
   });
 }
 
+function goToCompare() {
+  router.push({
+    path: "/compare",
+    query: { drugId: drug.value.id, drugName: drug.value.name },
+  });
+}
+
 onMounted(async () => {
   try {
     const res = await drugsApi.getDetail(route.params.id);
@@ -115,24 +123,24 @@ onMounted(async () => {
 
 .back-btn {
   padding: 6px 12px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: white;
   cursor: pointer;
   font-size: 14px;
-  color: #475569;
+  color: var(--text-secondary);
   transition: all 0.2s;
 }
 
 .back-btn:hover {
-  border-color: #3b82f6;
-  color: #3b82f6;
+  border-color: var(--primary-color);
+  color: var(--primary-color);
 }
 
 .detail-title {
   font-size: 22px;
   font-weight: 700;
-  color: #1e293b;
+  color: var(--text-main);
 }
 
 .warning-tags {
@@ -151,11 +159,11 @@ onMounted(async () => {
 
 .tag-danger { background: #fef2f2; color: #dc2626; }
 .tag-warning { background: #fffbeb; color: #d97706; }
-.tag-info { background: #f0f9ff; color: #0284c7; }
+.tag-info { background: #f0f9ff; color: var(--info-color); }
 
 .info-card {
   background: white;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   padding: 24px;
 }
@@ -171,13 +179,13 @@ onMounted(async () => {
 .info-label {
   font-size: 14px;
   font-weight: 600;
-  color: #3b82f6;
+  color: var(--primary-color);
   margin-bottom: 6px;
 }
 
 .info-value {
   font-size: 14px;
-  color: #334155;
+  color: var(--text-main);
   line-height: 1.7;
 }
 
@@ -185,10 +193,10 @@ onMounted(async () => {
   margin-top: 16px;
   padding: 10px 16px;
   background: #f0f9ff;
-  border-left: 3px solid #3b82f6;
+  border-left: 3px solid var(--primary-color);
   border-radius: 0 8px 8px 0;
   font-size: 13px;
-  color: #475569;
+  color: var(--text-secondary);
 }
 
 .action-bar {
@@ -207,29 +215,39 @@ onMounted(async () => {
 }
 
 .action-btn.primary {
-  background: #3b82f6;
+  background: var(--primary-color);
   color: white;
 }
 
 .action-btn.primary:hover {
-  background: #2563eb;
+  background: var(--primary-hover);
 }
 
 .action-btn.secondary {
   background: white;
-  color: #3b82f6;
-  border: 1px solid #3b82f6;
+  color: var(--primary-color);
+  border: 1px solid var(--primary-color);
 }
 
 .action-btn.secondary:hover {
-  background: #eff6ff;
+  background: var(--primary-light);
+}
+
+.action-btn.tertiary {
+  background: white;
+  color: #f59e0b;
+  border: 1px solid #f59e0b;
+}
+
+.action-btn.tertiary:hover {
+  background: #fffbeb;
 }
 
 .loading-state,
 .empty-state {
   text-align: center;
   padding: 60px 0;
-  color: #94a3b8;
+  color: var(--text-light);
   font-size: 15px;
 }
 </style>

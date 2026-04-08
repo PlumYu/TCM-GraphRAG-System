@@ -164,7 +164,7 @@ async def test_hybrid_retrieve_caches_on_miss() -> None:
         cache_service=mock_cache,
     )
 
-    result = await svc.hybrid_retrieve("清热", "tcm_drugs")
+    _result = await svc.hybrid_retrieve("清热", "tcm_drugs")
 
     # Should have called vector and graph
     mock_vector.search.assert_called_once()

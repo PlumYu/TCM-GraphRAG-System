@@ -5,12 +5,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from fastapi import HTTPException
 
-# Patch missing call_qwen_multi_turn before chat module import (legacy dead code)
-import app.services.llm as _llm_mod
-
-if not hasattr(_llm_mod, "call_qwen_multi_turn"):
-    _llm_mod.call_qwen_multi_turn = lambda *a, **kw: ""  # type: ignore[attr-defined]
-
 from app.routers.chat import (
     RenameSessionRequest,
     delete_session,

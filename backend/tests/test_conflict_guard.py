@@ -114,8 +114,6 @@ def test_extract_drug_names():
 @pytest.mark.unit
 def test_extract_drug_names_chinese():
     """中文药物名称被正确提取。"""
-    msg = MockMessage(content="Ren shen and Huang qi are good")
-    # Update to use Chinese characters
     msg_cn = MockMessage(content="Ren shen and Huang qi")
     drugs = _extract_drug_names_from_message(msg_cn)
 

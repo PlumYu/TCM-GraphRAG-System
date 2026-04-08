@@ -121,7 +121,7 @@ class VectorService:
         embeddings = self.model.encode(
             texts,
             batch_size=settings.EMBEDDING_BATCH_SIZE,
-            show_progress_bar=True,
+            show_progress_bar=settings.SHOW_EMBEDDING_PROGRESS,
             normalize_embeddings=True,
         )
         return embeddings.tolist()

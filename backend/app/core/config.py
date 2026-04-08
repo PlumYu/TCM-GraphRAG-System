@@ -46,6 +46,7 @@ class Settings(BaseSettings):
     EMBEDDING_MODEL: str = "BAAI/bge-large-zh-v1.5"
     EMBEDDING_DEVICE: str = "cuda"
     EMBEDDING_BATCH_SIZE: int = 16
+    SHOW_EMBEDDING_PROGRESS: bool = False
 
     # Reranker 配置 (D-01)
     RERANKER_MODEL: str = "BAAI/bge-reranker-v2-m3"

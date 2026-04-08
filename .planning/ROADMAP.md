@@ -27,8 +27,8 @@ Full details: [milestones/v2.0-ROADMAP.md](milestones/v2.0-ROADMAP.md)
 - [x] **Phase 6: 安全加固与依赖升级** - CORS/密码/端口/JWT 安全修复，MySQL 5.7 → 8.4 升级
 - [x] **Phase 7: 性能优化** - Neo4j 异步驱动、N+1 查询修复、嵌入模型加载优化
 - [x] **Phase 8: 测试补充** - Agent 集成测试、体质评分测试、会话端点测试 (completed 2026-04-08)
-- [ ] **Phase 9: chat.py 集成修复与非流式端点清理** - AgentState 字段补全、非流式端点移除、ORM 默认值清理
-- [ ] **Phase 10: 预存测试修复** - 修复英文药名导致的测试失败
+- [x] **Phase 9: chat.py 集成修复与非流式端点清理** - AgentState 字段补全、非流式端点移除、ORM 默认值清理
+- [x] **Phase 10: 预存测试修复** - 修复英文药名导致的测试失败 (completed 2026-04-08)
 
 ## Phase Details
 
@@ -118,7 +118,10 @@ Plans:
   1. `test_multi_entity_query_resolves_via_react` 使用中文药名并通过
   2. `test_state_guard_blocks_without_conflict_check` 使用中文药名并通过
   3. `pytest tests/` 全部通过（无预存失败）
-**Plans:** 0/0 (pending)
+**Plans:** 1/1 (complete)
+
+Plans:
+- [x] 10-01-PLAN.md — 修复英文药名 + async mock 模式（GAP-05）
 
 ## Progress
 
@@ -135,5 +138,5 @@ Phases execute in numeric order: 5 → 6 → 7 → 8 → 9 → 10
 | 6. 安全加固与依赖升级 | v2.1 | 2/2 | Complete | 2026-04-07 |
 | 7. 性能优化 | v2.1 | 2/2 | Complete | 2026-04-08 |
 | 8. 测试补充 | v2.1 | 2/2 | Complete | 2026-04-08 |
-| 9. chat.py 集成修复与非流式端点清理 | v2.1 | 0/2 | Planned | - |
-| 10. 预存测试修复 | v2.1 | 0/0 | Pending | - |
+| 9. chat.py 集成修复与非流式端点清理 | v2.1 | 2/2 | Complete | 2026-04-08 |
+| 10. 预存测试修复 | v2.1 | 1/1 | Complete | 2026-04-08 |

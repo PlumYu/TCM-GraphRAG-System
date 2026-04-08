@@ -9,9 +9,7 @@ class ChatHistory(Model):
     """对话历史模型。"""
 
     id = fields.IntField(primary_key=True, autoincrement=True)
-    session_id = fields.CharField(
-        max_length=64, null=False, db_index=True, default="default"
-    )
+    session_id = fields.CharField(max_length=64, null=False, db_index=True)
     session_title = fields.CharField(
         max_length=100, null=True, default=None
     )  # 可选的会话标题（仅在首条消息时设置）

@@ -133,6 +133,7 @@ TORTOISE_ORM = {
                 "app.models.drug",
                 "app.models.history",
                 "app.models.document",
+                "aerich.models",
             ],
             "default_connection": "default",
         }

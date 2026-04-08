@@ -106,7 +106,7 @@ Plans:
 **Plans:** 2 plans
 
 Plans:
-- [ ] 09-01-PLAN.md — initial_state 补齐 + 非流式端点移除 + 测试 hack 清理 + F841 修复（GAP-01, GAP-02, GAP-04）
+- [x] 09-01-PLAN.md — initial_state 补齐 + 非流式端点移除 + 测试 hack 清理 + F841 修复（GAP-01, GAP-02, GAP-04）
 - [ ] 09-02-PLAN.md — ORM 默认值移除 + Aerich 迁移配置（GAP-03）
 
 ### Phase 10: 预存测试修复

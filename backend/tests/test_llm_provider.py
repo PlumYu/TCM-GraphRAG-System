@@ -11,12 +11,12 @@ def test_llm_service_exists():
 
 
 def test_llm_service_provider_configs():
-    """验证 PROVIDER_CONFIGS 包含预期的供应商。"""
-    from app.services.llm import LLMService
+    """验证 LEGACY_PROVIDER_CONFIGS 包含预期的供应商（已从 LLMService 迁移到 model_pool）。"""
+    from app.services.model_pool import LEGACY_PROVIDER_CONFIGS
 
-    assert "qwen" in LLMService.PROVIDER_CONFIGS
-    assert "glm" in LLMService.PROVIDER_CONFIGS
-    assert "deepseek" in LLMService.PROVIDER_CONFIGS
+    assert "qwen" in LEGACY_PROVIDER_CONFIGS
+    assert "glm" in LEGACY_PROVIDER_CONFIGS
+    assert "deepseek" in LEGACY_PROVIDER_CONFIGS
 
 
 def test_llm_service_no_module_level_singleton():

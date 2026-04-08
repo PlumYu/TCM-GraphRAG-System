@@ -14,7 +14,7 @@ from langchain_openai import ChatOpenAI
 from ragas.llms import LangchainLLMWrapper
 
 from app.core.config import settings
-from app.services.llm import LLMService
+from app.services.model_pool import LEGACY_PROVIDER_CONFIGS  # noqa: F401
 
 GOLDEN_SET_PATH = Path(__file__).parent / "golden_set.json"
 REPORTS_DIR = Path(__file__).parent / "reports"
@@ -27,9 +27,7 @@ def get_evaluator_llm() -> LangchainLLMWrapper:
     Temperature=0 for evaluation consistency.
     """
     provider = settings.LLM_PROVIDER.lower()
-    config = LLMService.PROVIDER_CONFIGS.get(
-        provider, LLMService.PROVIDER_CONFIGS["qwen"]
-    )
+    config = LEGACY_PROVIDER_CONFIGS.get(provider, LEGACY_PROVIDER_CONFIGS["qwen"])
 
     llm = ChatOpenAI(
         api_key=settings.LLM_API_KEY_RESOLVED,

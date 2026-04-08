@@ -1,6 +1,6 @@
 """Tests for reasoning path and formula recommendation tools (GRPH-01, GRPH-02)."""
 
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock  # noqa: F401
 
 import pytest
 
@@ -15,7 +15,7 @@ from app.tools.retrieval_tools import find_formulas, get_reasoning_path
 @pytest.fixture
 def mock_graph():
     """Mock TCMGraphService via service registry for isolated testing."""
-    mock = MagicMock()
+    mock = AsyncMock()
     register_services({"graph_service": mock})
     return mock
 

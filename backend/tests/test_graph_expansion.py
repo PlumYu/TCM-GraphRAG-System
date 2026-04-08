@@ -1,15 +1,14 @@
 """Tests for graph expansion: get_reasoning_path and find_formulas_by_symptoms."""
 
 import sys
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
 
 @pytest.fixture
 def graph_service():
-    """Create a TCMGraphService instance with mocked Neo4j driver."""
-    # Mock the config module before graph_service gets imported
+    """Create a TCMGraphService instance with mocked async Neo4j driver."""
     mock_settings = MagicMock()
     mock_settings.NEO4J_URI = "neo4j://localhost:7687"
     mock_settings.NEO4J_USER = "neo4j"
@@ -38,19 +37,36 @@ def graph_service():
             yield service, mock_driver
 
 
+def _setup_async_session(mock_driver, records):
+    """Helper to set up async session mock with records."""
+    mock_session = AsyncMock()
+
+    async def async_iter():
+        for r in records:
+            yield r
+
+    mock_result = MagicMock()
+    mock_result.__aiter__ = lambda self: async_iter()
+    mock_session.run.return_value = mock_result
+
+    # driver.session() returns a sync object that is an async context manager
+    mock_ctx = MagicMock()
+    mock_ctx.__aenter__ = AsyncMock(return_value=mock_session)
+    mock_ctx.__aexit__ = AsyncMock(return_value=False)
+    mock_driver.session.return_value = mock_ctx
+
+    return mock_session
+
+
 class TestGetReasoningPath:
     """Tests for TCMGraphService.get_reasoning_path()."""
 
-    def test_returns_structured_dicts_for_matching_symptom(
+    @pytest.mark.asyncio
+    async def test_returns_structured_dicts_for_matching_symptom(
         self, graph_service: tuple
     ) -> None:
         """get_reasoning_path('气虚') returns list of dicts with required keys."""
         service, mock_driver = graph_service
-        mock_session = MagicMock()
-        mock_driver.session.return_value.__enter__ = MagicMock(
-            return_value=mock_session
-        )
-        mock_driver.session.return_value.__exit__ = MagicMock(return_value=False)
 
         mock_record = MagicMock()
         mock_record.__getitem__ = lambda self, key: {
@@ -60,9 +76,10 @@ class TestGetReasoningPath:
             "formula": "四君子汤",
             "drugs": ["人参", "白术", "茯苓", "甘草"],
         }[key]
-        mock_session.run.return_value = [mock_record]
 
-        result = service.get_reasoning_path("气虚")
+        _setup_async_session(mock_driver, [mock_record])
+
+        result = await service.get_reasoning_path("气虚")
 
         assert len(result) == 1
         assert result[0]["symptom"] == "气短"
@@ -71,20 +88,16 @@ class TestGetReasoningPath:
         assert result[0]["formula"] == "四君子汤"
         assert result[0]["drugs"] == ["人参", "白术", "茯苓", "甘草"]
 
-    def test_returns_empty_list_for_nonexistent_symptom(
+    @pytest.mark.asyncio
+    async def test_returns_empty_list_for_nonexistent_symptom(
         self, graph_service: tuple
     ) -> None:
         """get_reasoning_path('nonexistent') returns empty list."""
         service, mock_driver = graph_service
-        mock_session = MagicMock()
-        mock_driver.session.return_value.__enter__ = MagicMock(
-            return_value=mock_session
-        )
-        mock_driver.session.return_value.__exit__ = MagicMock(return_value=False)
 
-        mock_session.run.return_value = []
+        _setup_async_session(mock_driver, [])
 
-        result = service.get_reasoning_path("nonexistent")
+        result = await service.get_reasoning_path("nonexistent")
 
         assert result == []
 
@@ -92,14 +105,12 @@ class TestGetReasoningPath:
 class TestFindFormulasBySymptoms:
     """Tests for TCMGraphService.find_formulas_by_symptoms()."""
 
-    def test_returns_formulas_matching_symptoms(self, graph_service: tuple) -> None:
+    @pytest.mark.asyncio
+    async def test_returns_formulas_matching_symptoms(
+        self, graph_service: tuple
+    ) -> None:
         """find_formulas_by_symptoms(['气虚', '乏力'], None) returns formula dicts."""
         service, mock_driver = graph_service
-        mock_session = MagicMock()
-        mock_driver.session.return_value.__enter__ = MagicMock(
-            return_value=mock_session
-        )
-        mock_driver.session.return_value.__exit__ = MagicMock(return_value=False)
 
         mock_record = MagicMock()
         mock_record.__getitem__ = lambda self, key: {
@@ -108,9 +119,10 @@ class TestFindFormulasBySymptoms:
             "syndrome_type": "气虚证",
             "drugs": ["人参", "白术", "茯苓", "甘草"],
         }[key]
-        mock_session.run.return_value = [mock_record]
 
-        result = service.find_formulas_by_symptoms(["气虚", "乏力"], None)
+        _setup_async_session(mock_driver, [mock_record])
+
+        result = await service.find_formulas_by_symptoms(["气虚", "乏力"], None)
 
         assert len(result) == 1
         assert result[0]["formula"] == "四君子汤"
@@ -118,36 +130,30 @@ class TestFindFormulasBySymptoms:
         assert result[0]["syndrome_type"] == "气虚证"
         assert result[0]["drugs"] == ["人参", "白术", "茯苓", "甘草"]
 
-    def test_filters_by_constitution(self, graph_service: tuple) -> None:
-        """find_formulas_by_symptoms(['气虚'], '阳虚质') passes constitution param to query."""
+    @pytest.mark.asyncio
+    async def test_filters_by_constitution(self, graph_service: tuple) -> None:
+        """find_formulas_by_symptoms(['气虚'], '阳虚质') passes constitution param."""
         service, mock_driver = graph_service
-        mock_session = MagicMock()
-        mock_driver.session.return_value.__enter__ = MagicMock(
-            return_value=mock_session
-        )
-        mock_driver.session.return_value.__exit__ = MagicMock(return_value=False)
 
-        mock_session.run.return_value = []
+        mock_session = _setup_async_session(mock_driver, [])
 
-        result = service.find_formulas_by_symptoms(["气虚"], "阳虚质")
+        result = await service.find_formulas_by_symptoms(["气虚"], "阳虚质")
 
         assert result == []
-        # Verify constitution param was passed to the query
         call_args = mock_session.run.call_args
         assert call_args.kwargs["constitution"] == "阳虚质"
         assert call_args.kwargs["symptoms"] == ["气虚"]
 
-    def test_returns_empty_list_for_empty_symptoms(self, graph_service: tuple) -> None:
+    @pytest.mark.asyncio
+    async def test_returns_empty_list_for_empty_symptoms(
+        self, graph_service: tuple
+    ) -> None:
         """find_formulas_by_symptoms([], None) returns [] without querying Neo4j."""
         service, mock_driver = graph_service
-        mock_session = MagicMock()
-        mock_driver.session.return_value.__enter__ = MagicMock(
-            return_value=mock_session
-        )
-        mock_driver.session.return_value.__exit__ = MagicMock(return_value=False)
 
-        result = service.find_formulas_by_symptoms([], None)
+        mock_session = _setup_async_session(mock_driver, [])
+
+        result = await service.find_formulas_by_symptoms([], None)
 
         assert result == []
-        # Should NOT have queried Neo4j
         mock_session.run.assert_not_called()

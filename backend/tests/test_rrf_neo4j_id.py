@@ -7,7 +7,7 @@ Validates that:
 4. RRF fusion still skips -1 IDs (backward compat)
 """
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -15,36 +15,41 @@ from app.services.rrf import reciprocal_rank_fusion
 
 
 @pytest.mark.unit
-def test_find_drugs_by_symptom_returns_neo4j_id():
+@pytest.mark.asyncio
+async def test_find_drugs_by_symptom_returns_neo4j_id():
     """graph_service.find_drugs_by_symptom returns dicts with real neo4j_id."""
-    # Mock Neo4j session and result records
     mock_record_1 = {"drug_name": "人参", "neo4j_id": 42}
     mock_record_2 = {"drug_name": "黄芪", "neo4j_id": 99}
 
-    mock_result = MagicMock()
-    mock_result.__iter__ = MagicMock(return_value=iter([mock_record_1, mock_record_2]))
+    async def async_iter():
+        for r in [mock_record_1, mock_record_2]:
+            yield r
 
-    mock_session = MagicMock()
+    mock_result = MagicMock()
+    mock_result.__aiter__ = lambda self: async_iter()
+
+    mock_session = AsyncMock()
     mock_session.run.return_value = mock_result
-    mock_session.__enter__ = MagicMock(return_value=mock_session)
-    mock_session.__exit__ = MagicMock(return_value=False)
+
+    # driver.session() returns a sync object that is an async context manager
+    mock_ctx = MagicMock()
+    mock_ctx.__aenter__ = AsyncMock(return_value=mock_session)
+    mock_ctx.__aexit__ = AsyncMock(return_value=False)
 
     mock_driver = MagicMock()
-    mock_driver.session.return_value = mock_session
+    mock_driver.session.return_value = mock_ctx
 
-    with patch("app.services.graph_service.GraphDatabase") as mock_gdb:
-        mock_gdb.driver.return_value = mock_driver
+    with patch("app.services.graph_service.AsyncGraphDatabase"):
         with patch("app.services.graph_service.settings"):
             from app.services.graph_service import TCMGraphService
 
             service = TCMGraphService.__new__(TCMGraphService)
             service.driver = mock_driver
 
-            result = service.find_drugs_by_symptom("气虚")
+            result = await service.find_drugs_by_symptom("气虚")
 
     assert isinstance(result, list)
     assert len(result) == 2
-    # Each item must be a dict with drug_name and neo4j_id
     for item in result:
         assert isinstance(item, dict)
         assert "drug_name" in item
@@ -59,34 +64,39 @@ def test_find_drugs_by_symptom_returns_neo4j_id():
 
 
 @pytest.mark.unit
-def test_get_drug_details_returns_neo4j_id():
+@pytest.mark.asyncio
+async def test_get_drug_details_returns_neo4j_id():
     """graph_service.get_drug_details returns dict with neo4j_id key."""
     mock_record = MagicMock()
     mock_record.__getitem__ = lambda self, key: {
         "drug": "人参",
+        "neo4j_id": 42,
         "ingredients": ["人参皂苷"],
         "symptoms": ["气虚"],
-        "neo4j_id": 42,
     }[key]
     mock_record.__bool__ = lambda self: True
 
-    mock_session = MagicMock()
-    mock_session.run.return_value.single.return_value = mock_record
-    mock_session.__enter__ = MagicMock(return_value=mock_session)
-    mock_session.__exit__ = MagicMock(return_value=False)
+    mock_result = AsyncMock()
+    mock_result.single.return_value = mock_record
+
+    mock_session = AsyncMock()
+    mock_session.run.return_value = mock_result
+
+    mock_ctx = MagicMock()
+    mock_ctx.__aenter__ = AsyncMock(return_value=mock_session)
+    mock_ctx.__aexit__ = AsyncMock(return_value=False)
 
     mock_driver = MagicMock()
-    mock_driver.session.return_value = mock_session
+    mock_driver.session.return_value = mock_ctx
 
-    with patch("app.services.graph_service.GraphDatabase") as mock_gdb:
-        mock_gdb.driver.return_value = mock_driver
+    with patch("app.services.graph_service.AsyncGraphDatabase"):
         with patch("app.services.graph_service.settings"):
             from app.services.graph_service import TCMGraphService
 
             service = TCMGraphService.__new__(TCMGraphService)
             service.driver = mock_driver
 
-            result = service.get_drug_details("人参")
+            result = await service.get_drug_details("人参")
 
     assert result is not None
     assert "neo4j_id" in result

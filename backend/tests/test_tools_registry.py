@@ -8,14 +8,15 @@ from app.tools.drug_tools import (
     search_drug_by_name,
     search_drugs_by_symptom,
 )
+from app.tools.image_tools import analyze_tongue_image, identify_herb_image
 from app.tools.retrieval_tools import find_formulas, get_reasoning_path, retrieve_hybrid
 from app.tools.user_tools import get_constitution_profile
 
 
 @pytest.mark.unit
 def test_all_tools_registered():
-    """TOOL-06: ALL_TOOLS 包含全部 7 个工具函数。"""
-    assert len(ALL_TOOLS) == 7
+    """TOOL-06: ALL_TOOLS 包含全部 9 个工具函数。"""
+    assert len(ALL_TOOLS) == 9
 
 
 @pytest.mark.unit
@@ -29,6 +30,8 @@ def test_all_tools_contains_expected_tools():
         retrieve_hybrid,
         get_reasoning_path,
         find_formulas,
+        identify_herb_image,
+        analyze_tongue_image,
     ]
 
     for tool in expected_tools:
@@ -57,12 +60,12 @@ def test_registry_import_succeeds():
     from app.tools import ALL_TOOLS as imported_tools
 
     assert imported_tools is not None
-    assert len(imported_tools) == 7
+    assert len(imported_tools) == 9
 
 
 @pytest.mark.unit
 def test_tool_order_matches_requirement_sequence():
-    """工具按 TOOL-01 到 TOOL-05 + GRPH-01/02 排序。"""
+    """工具按 TOOL-01 到 TOOL-05 + GRPH-01/02 + MULT-01/03 排序。"""
     expected_order = [
         search_drug_by_name,  # TOOL-01
         search_drugs_by_symptom,  # TOOL-02
@@ -71,6 +74,8 @@ def test_tool_order_matches_requirement_sequence():
         retrieve_hybrid,  # TOOL-05
         get_reasoning_path,  # GRPH-01
         find_formulas,  # GRPH-02
+        identify_herb_image,  # MULT-01
+        analyze_tongue_image,  # MULT-03
     ]
 
     assert ALL_TOOLS == expected_order

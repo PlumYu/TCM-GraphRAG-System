@@ -156,7 +156,7 @@ async def test_hybrid_retrieve_caches_on_miss() -> None:
     mock_vector.search = MagicMock(return_value=[])
 
     mock_graph = MagicMock()
-    mock_graph.find_drugs_by_symptom = MagicMock(return_value=[])
+    mock_graph.find_drugs_by_symptom = AsyncMock(return_value=[])
 
     svc = HybridRetrievalService(
         vector_service=mock_vector,
@@ -185,7 +185,7 @@ async def test_hybrid_retrieve_works_without_cache() -> None:
     mock_vector.search = MagicMock(return_value=[])
 
     mock_graph = MagicMock()
-    mock_graph.find_drugs_by_symptom = MagicMock(return_value=[])
+    mock_graph.find_drugs_by_symptom = AsyncMock(return_value=[])
 
     svc = HybridRetrievalService(
         vector_service=mock_vector,

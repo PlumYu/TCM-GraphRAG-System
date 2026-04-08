@@ -75,7 +75,7 @@ class TestIdentifyHerbImage:
         mock_vlm.analyze_image = AsyncMock(
             return_value='{"herb_name": "枸杞", "confidence": 0.92}'
         )
-        mock_graph = MagicMock()
+        mock_graph = AsyncMock()
         mock_graph.get_drug_details.return_value = {
             "neo4j_id": 42,
             "name": "枸杞",

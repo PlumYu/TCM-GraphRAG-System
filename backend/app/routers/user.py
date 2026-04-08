@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from app.deps import get_current_user
 from app.models.user import User
+from app.services.constitution import calculate_constitution
 
 router = APIRouter()
 
@@ -30,71 +31,13 @@ async def update_user_constitution(
     """
     mode = payload.mode
     answers = payload.answers
-    result_constitutions = []
 
     if not answers:
         raise HTTPException(status_code=400, detail="未收到有效的答题数据")
 
-    # Case A: Professional mode (60 questions with conversion score formula)
-    if mode == "pro":
-        type_ids = {
-            "气虚质": [1, 2, 3, 4, 5, 6, 7, 8],
-            "阳虚质": [9, 10, 11, 12, 13, 14, 15],
-            "阴虚质": [16, 17, 18, 19, 20, 21, 22, 23],
-            "痰湿质": [24, 25, 26, 27, 28, 29, 30, 31],
-            "湿热质": [32, 33, 34, 35, 36, 37],
-            "血瘀质": [38, 39, 40, 41, 42, 43, 44],
-            "气郁质": [45, 46, 47, 48, 49, 50, 51],
-            "特禀质": [52, 53, 54, 55, 56, 57],
-            "平和质": [58, 59, 60],
-        }
-
-        scores = {}
-        for t_name, ids in type_ids.items():
-            # 原始分数总和，未回答的问题默认为 1
-            raw_sum = sum([answers.get(str(i), 1) for i in ids])
-            n = len(ids)
-            # 转化分数公式：[(raw - n) / (n * 4)] * 100
-            scores[t_name] = (raw_sum - n) / (n * 4) * 100
-
-        # Determine 8 biased constitutions
-        for t_name in list(type_ids.keys())[:-1]:
-            if scores[t_name] >= 40:
-                result_constitutions.append(t_name)
-            elif scores[t_name] >= 30:
-                result_constitutions.append(f"倾向{t_name}")
-
-        # 判定平和质：分数 >= 60 且其他 < 30
-        is_biased = any(scores[t] >= 30 for t in list(type_ids.keys())[:-1])
-        if scores["平和质"] >= 60 and not is_biased:
-            result_constitutions.append("平和质")
-        elif not result_constitutions:
-            result_constitutions.append("基本平和")
-
-    # Case B: Simple mode (9 questions with simple threshold)
-    else:
-        # 映射到简易问卷 ID：101-109
-        simple_map = {
-            "101": "气虚质",
-            "102": "阳虚质",
-            "103": "阴虚质",
-            "104": "痰湿质",
-            "105": "湿热质",
-            "106": "血瘀质",
-            "107": "气郁质",
-            "108": "特禀质",
-        }
-        for q_id, name in simple_map.items():
-            # Score >= 3 (sometimes) indicates constitution tendency
-            if answers.get(q_id, 1) >= 3:
-                result_constitutions.append(name)
-
-        # 判定平和质（ID 109）
-        if not result_constitutions:
-            if answers.get("109", 1) >= 4:
-                result_constitutions = ["平和质"]
-            else:
-                result_constitutions = ["体质特征不明显"]
+    # Delegate scoring to pure function (TEST-02, D-05)
+    result = calculate_constitution(mode, answers)
+    result_constitutions = result.constitutions
 
     # --- 3. Save to database using Tortoise ORM ---
     try:

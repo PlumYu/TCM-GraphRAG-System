@@ -88,7 +88,7 @@
 - Backend reads from `backend/.env` via pydantic-settings `SettingsConfigDict(env_file=".env")`
 - Settings class: `backend/app/core/config.py`
 - Required vars: `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `SECRET_KEY`, `LLM_API_KEY`
-- Optional vars: `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`, `QDRANT_HOST`, `QDRANT_PORT`, `QDRANT_API_KEY`, `EMBEDDING_MODEL`, `EMBEDDING_DEVICE`, `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_MODEL_NAME`, `LOG_FORMAT`
+- Optional vars: `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`, `QDRANT_HOST`, `QDRANT_PORT`, `QDRANT_API_KEY`, `EMBEDDING_MODEL`, `EMBEDDING_DEVICE`, `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_MODEL_NAME`, `LOG_FORMAT`, `REDIS_URL`, `RERANKER_MODEL`, `MODEL_POOL_CONFIG`, `VLM_PROVIDER`, `VLM_API_KEY`, `VLM_MODEL_NAME`, `ASR_ENABLED`, `ASR_MODEL`, `OLLAMA_ENABLED`, `OLLAMA_BASE_URL`, `UPLOAD_DIR`, `MAX_UPLOAD_SIZE`, `DOCUMENT_COLLECTION`, `MEMORY_TTL_CONSTITUTION_DAYS`, `MEMORY_TTL_SYMPTOM_DAYS`
 
 **Database Migrations:**
 - Tool: Aerich (configured in `backend/pyproject.toml` under `[tool.aerich]`)
@@ -107,10 +107,11 @@
 - Python >= 3.11, Node.js (any LTS)
 
 **Production:**
-- Three containerized database services defined in `docker-compose.yml`:
-  - MySQL 5.7 on port 3306
+- Four containerized database services defined in `docker-compose.yml`:
+  - MySQL 8.4 on port 3306
   - Neo4j 5.15.0 on ports 7474 (browser) and 7687 (Bolt)
   - Qdrant v1.17.1 on ports 6333 (REST+dashboard) and 6334 (gRPC)
+  - Redis on port 6379
 - FastAPI served via Uvicorn; no reverse proxy config present in repo
 
 ---

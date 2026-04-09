@@ -8,12 +8,15 @@ from app.routers.admin import create_drug, delete_drug, list_drugs, update_drug
 from app.schemas.admin import DrugAdminOut, DrugCreateRequest, DrugUpdateRequest
 
 
-def _make_mock_user(*, is_superuser: bool = True) -> MagicMock:
+def _make_mock_user(*, is_superuser: bool = True, role: str = "admin") -> MagicMock:
     """构造 mock 用户对象。"""
+    from app.models.user import UserRole
+
     user = MagicMock()
     user.id = 1
     user.username = "admin"
     user.is_superuser = is_superuser
+    user.role = UserRole(role)
     return user
 
 
@@ -37,31 +40,34 @@ def _make_mock_drug(**overrides) -> MagicMock:
     return drug
 
 
-class TestSuperuserGuard:
-    """超级用户权限校验测试。"""
+class TestRoleGuard:
+    """RBAC 角色守卫测试（require_role 替代 get_superuser）。"""
 
     @pytest.mark.asyncio
-    async def test_non_superuser_gets_403(self) -> None:
-        """非超级用户调用 get_superuser 时应返回 403。"""
+    async def test_non_admin_gets_403(self) -> None:
+        """非 admin 角色调用 require_role(ADMIN) 时应返回 403。"""
         from fastapi import HTTPException
 
-        from app.deps import get_superuser
+        from app.deps import require_role
+        from app.models.user import UserRole
 
-        mock_user = _make_mock_user(is_superuser=False)
+        dep = require_role(UserRole.ADMIN)
+        mock_user = _make_mock_user(is_superuser=False, role="patient")
 
         with pytest.raises(HTTPException) as exc_info:
-            await get_superuser(user=mock_user)
+            await dep(user=mock_user)
 
         assert exc_info.value.status_code == 403
-        assert "Admin access required" in exc_info.value.detail
 
     @pytest.mark.asyncio
-    async def test_superuser_passes(self) -> None:
-        """超级用户调用 get_superuser 时应正常返回用户。"""
-        from app.deps import get_superuser
+    async def test_admin_passes(self) -> None:
+        """admin 角色调用 require_role(ADMIN) 时应正常返回用户。"""
+        from app.deps import require_role
+        from app.models.user import UserRole
 
-        mock_user = _make_mock_user(is_superuser=True)
-        result = await get_superuser(user=mock_user)
+        dep = require_role(UserRole.ADMIN)
+        mock_user = _make_mock_user(role="admin")
+        result = await dep(user=mock_user)
         assert result is mock_user
 
 

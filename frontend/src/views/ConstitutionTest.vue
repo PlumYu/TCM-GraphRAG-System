@@ -3,7 +3,7 @@
     <transition name="fade-scale" mode="out-in">
       <div v-if="!testStarted && !isFinished" class="mode-selector">
         <div class="selector-header">
-          <div class="logo-icon">🌿</div>
+          <div class="logo-icon"><Leaf :size="40" /></div>
           <h1>建立您的体质档案</h1>
           <p>请选择适合您的测评深度，以便小元为您提供精准建议</p>
         </div>
@@ -11,23 +11,23 @@
         <div class="mode-cards">
           <div class="mode-card simple" @click="startTest('simple')">
             <div class="card-tag">推荐</div>
-            <div class="card-icon">⚡</div>
+            <div class="card-icon"><Zap :size="40" /></div>
             <div class="card-content">
               <h3>极速测评</h3>
               <p class="duration">约 1 分钟 · 9 题</p>
               <span class="desc">快速扫描体质倾向，适合初次体验</span>
             </div>
-            <div class="card-arrow">开始测试 →</div>
+            <div class="card-arrow">开始测试 <ArrowRight :size="14" /></div>
           </div>
 
           <div class="mode-card pro" @click="startTest('pro')">
-            <div class="card-icon">🎓</div>
+            <div class="card-icon"><GraduationCap :size="40" /></div>
             <div class="card-content">
               <h3>专业测评</h3>
               <p class="duration">约 5 分钟 · 60 题</p>
               <span class="desc">权威中医标准，生成深度健康报告</span>
             </div>
-            <div class="card-arrow">开始测试 →</div>
+            <div class="card-arrow">开始测试 <ArrowRight :size="14" /></div>
           </div>
         </div>
       </div>
@@ -64,7 +64,7 @@
                   <span class="option-dot"></span>
                   <span class="option-label">{{ label }}</span>
                 </div>
-                <span class="option-arrow">→</span>
+                <ArrowRight :size="14" class="option-arrow" />
               </div>
             </div>
 
@@ -74,7 +74,7 @@
                 class="btn-undo"
                 @click="currentIndex--"
               >
-                ← 返回上一题
+                <ChevronLeft :size="14" /> 返回上一题
               </button>
               <button class="btn-exit" @click="testStarted = false">
                 退出测试
@@ -86,7 +86,7 @@
 
       <div v-else class="display-container">
         <div v-if="resultConstitutions.length === 0" class="finish-card">
-          <div class="finish-anim">✨</div>
+          <div class="finish-anim"><Sparkles :size="48" /></div>
           <h2>测评已完成！</h2>
           <p>小元已为您整理好答卷，点击下方按钮生成您的专属中医画像。</p>
           <div class="summary-box">
@@ -100,7 +100,7 @@
 
         <div v-else class="result-card">
           <div class="result-header">
-            <div class="result-icon">📊</div>
+            <div class="result-icon"><BarChart3 :size="48" /></div>
             <h2>测评报告已生成</h2>
             <div class="tag-group">
               <span
@@ -120,14 +120,14 @@
               >。
             </p>
             <div class="advice-box">
-              <h4>💡 小元的初步建议：</h4>
+              <h4><Lightbulb :size="16" /> 小元的初步建议：</h4>
               <ul>
                 <li>
-                  🍵 <strong>饮食调理：</strong
+                  <Coffee :size="14" /> <strong>饮食调理：</strong
                   >{{ getQuickAdvice(resultConstitutions[0]) }}
                 </li>
                 <li>
-                  📅
+                  <CalendarDays :size="14" />
                   <strong>深度咨询：</strong
                   >您可以回到首页直接询问小元有关该体质的详细调理方案。
                 </li>
@@ -154,20 +154,19 @@ import { SimpleQuestions, ProQuestions } from "../utils/tcmQuestions";
 import { userApi } from "../api/user";
 import { Message } from "../utils/message";
 import Button from "../components/Button.vue";
+import { Leaf, Zap, GraduationCap, ArrowRight, ChevronLeft, Sparkles, BarChart3, Lightbulb, Coffee, CalendarDays } from "lucide-vue-next";
 
 const router = useRouter();
 const route = useRoute();
 
-// 状态控制
 const testStarted = ref(false);
 const isFinished = ref(false);
 const submitting = ref(false);
 const mode = ref("simple");
 const currentIndex = ref(0);
 const answers = reactive({});
-const resultConstitutions = ref([]); // 🌟 新增：存储结果数据
+const resultConstitutions = ref([]);
 
-// 计算属性逻辑
 const questions = computed(() =>
   mode.value === "pro" ? ProQuestions : SimpleQuestions,
 );
@@ -187,7 +186,6 @@ const progress = computed(() => {
 
 const scoreMap = { 1: "没有", 2: "很少", 3: "有时", 4: "经常", 5: "总是" };
 
-// 核心行为
 const startTest = (m) => {
   mode.value = m;
   testStarted.value = true;
@@ -216,7 +214,6 @@ const doSubmit = async () => {
       mode: mode.value,
       answers: answers,
     });
-    // 🌟 获取后端返回的体质数组
     resultConstitutions.value = res.data;
     Message.success("体质档案同步成功！");
   } catch (err) {
@@ -232,7 +229,6 @@ const resetTest = () => {
   resultConstitutions.value = [];
 };
 
-// 调理建议快速映射
 const getQuickAdvice = (type) => {
   const advices = {
     气虚质: "宜食益气健脾之物，如大枣、山药。避免过劳。",
@@ -250,23 +246,19 @@ const getQuickAdvice = (type) => {
 };
 
 onMounted(async () => {
-  // 1. 如果 URL 强制带了 mode，直接开始测
   if (route.query.mode) {
     startTest(route.query.mode);
     return;
   }
 
-  // 2. 否则，先去后端拉一下用户现有的体质档案
   try {
     const res = await userApi.getProfile();
-    // 假设后端返回的数据在 res.data.constitutions
     const existing = res.data.constitutions || [];
 
     if (existing.length > 0) {
-      // 🌟 重点：如果已经有体质了，直接展示结果卡片
       resultConstitutions.value = existing;
       isFinished.value = true;
-      testStarted.value = true; // 为了跳过模式选择界面
+      testStarted.value = true;
     }
   } catch (err) {
     console.error("获取档案失败，请手动选择测评模式", err);
@@ -275,17 +267,15 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-/* 保持原有 test-wrapper 相关样式 */
 .test-wrapper {
   min-height: 100vh;
-  background: radial-gradient(circle at top right, #f0fdf4, #f8fafc);
+  background: radial-gradient(circle at top right, var(--brand-bg), var(--bg-page));
   display: flex;
   justify-content: center;
   align-items: center;
   padding: 40px 20px;
 }
 
-/* 模式选择样式保持不变 */
 .mode-selector {
   width: 100%;
   max-width: 700px;
@@ -295,16 +285,16 @@ onMounted(async () => {
   margin-bottom: 40px;
 }
 .logo-icon {
-  font-size: 48px;
+  color: var(--brand);
   margin-bottom: 12px;
 }
 .selector-header h1 {
   font-size: 32px;
-  color: #1e293b;
+  color: var(--text-primary);
   margin: 0;
 }
 .selector-header p {
-  color: #64748b;
+  color: var(--text-muted);
   margin-top: 8px;
 }
 .mode-cards {
@@ -313,62 +303,64 @@ onMounted(async () => {
   gap: 24px;
 }
 .mode-card {
-  background: white;
+  background: var(--bg-card);
   padding: 40px 30px;
-  border-radius: 28px;
+  border-radius: var(--radius-xl);
   cursor: pointer;
   position: relative;
   transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.03);
-  border: 1px solid #f1f5f9;
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--gray-100);
 }
 .mode-card:hover {
   transform: translateY(-10px);
-  box-shadow: 0 25px 40px rgba(0, 0, 0, 0.08);
-  border-color: #10b981;
+  box-shadow: var(--shadow-lg);
+  border-color: var(--brand);
 }
 .card-tag {
   position: absolute;
   top: 16px;
   right: 16px;
-  background: #10b981;
+  background: var(--brand);
   color: white;
   font-size: 11px;
   padding: 2px 8px;
   border-radius: 10px;
 }
 .card-icon {
-  font-size: 48px;
+  color: var(--brand);
   margin-bottom: 24px;
 }
 .card-content h3 {
   font-size: 20px;
   margin-bottom: 8px;
-  color: #1e293b;
+  color: var(--text-primary);
 }
 .duration {
-  color: #10b981;
+  color: var(--brand);
   font-weight: 600;
   font-size: 14px;
   margin-bottom: 8px;
 }
 .desc {
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 13px;
   line-height: 1.5;
 }
 .card-arrow {
   margin-top: 24px;
   font-weight: 600;
-  color: #10b981;
+  color: var(--brand);
   opacity: 0;
-  transition: opacity 0.3s;
+  transition: opacity var(--transition-slow);
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 .mode-card:hover .card-arrow {
   opacity: 1;
 }
 
-/* 答题区域样式保持不变 */
 .test-container {
   width: 100%;
   max-width: 550px;
@@ -381,40 +373,40 @@ onMounted(async () => {
   justify-content: space-between;
   margin-bottom: 10px;
   font-size: 14px;
-  color: #64748b;
+  color: var(--text-muted);
 }
 .progress-bar {
   height: 6px;
-  background: #e2e8f0;
+  background: var(--border);
   border-radius: 3px;
   overflow: hidden;
 }
 .progress-inner {
   height: 100%;
-  background: #10b981;
+  background: var(--brand);
   transition: width 0.4s;
 }
 .question-card {
-  background: white;
+  background: var(--bg-card);
   padding: 48px;
-  border-radius: 32px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.04);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
   position: relative;
 }
 .q-type-badge {
   position: absolute;
   top: 24px;
   left: 48px;
-  background: #f0fdf4;
-  color: #10b981;
+  background: var(--brand-bg);
+  color: var(--brand);
   padding: 4px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius);
   font-size: 12px;
   font-weight: 600;
 }
 .q-text {
   font-size: 24px;
-  color: #1e293b;
+  color: var(--text-primary);
   line-height: 1.4;
   margin: 20px 0 40px;
 }
@@ -423,24 +415,28 @@ onMounted(async () => {
   justify-content: space-between;
   align-items: center;
   padding: 20px 24px;
-  background: #f8fafc;
-  border: 1px solid #f1f5f9;
-  border-radius: 20px;
+  background: var(--gray-50);
+  border: 1px solid var(--gray-100);
+  border-radius: var(--radius-lg);
   margin-bottom: 14px;
   cursor: pointer;
   transition: all 0.2s;
 }
 .option-item:hover {
-  background: #10b981;
-  border-color: #10b981;
+  background: var(--brand);
+  border-color: var(--brand);
   color: white;
   transform: scale(1.02);
+}
+.option-content {
+  display: flex;
+  align-items: center;
 }
 .option-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #cbd5e1;
+  background: var(--gray-300);
   margin-right: 12px;
   display: inline-block;
 }
@@ -451,6 +447,12 @@ onMounted(async () => {
   font-size: 16px;
   font-weight: 500;
 }
+.option-arrow {
+  color: var(--text-muted);
+}
+.option-item:hover .option-arrow {
+  color: white;
+}
 .card-footer {
   display: flex;
   justify-content: space-between;
@@ -460,19 +462,21 @@ onMounted(async () => {
 .btn-exit {
   background: none;
   border: none;
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 14px;
   cursor: pointer;
-  transition: color 0.2s;
+  transition: color var(--transition);
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 .btn-undo:hover {
-  color: #10b981;
+  color: var(--brand);
 }
 .btn-exit:hover {
-  color: #ef4444;
+  color: var(--danger);
 }
 
-/* 🌟 结果展示页面样式 (New) */
 .display-container {
   width: 100%;
   display: flex;
@@ -481,42 +485,42 @@ onMounted(async () => {
 .finish-card,
 .result-card {
   text-align: center;
-  background: white;
+  background: var(--bg-card);
   padding: 50px;
-  border-radius: 32px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.06);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
   max-width: 550px;
   width: 100%;
 }
 .finish-anim {
-  font-size: 64px;
+  color: var(--brand);
   margin-bottom: 24px;
   animation: pulse 2s infinite;
 }
 .summary-box {
-  background: #f8fafc;
+  background: var(--gray-50);
   padding: 16px;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   margin: 24px 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
   font-size: 14px;
-  color: #64748b;
+  color: var(--text-muted);
 }
 .submit-btn,
 .go-chat-btn {
   width: 100%;
   height: 54px;
   font-size: 18px;
-  border-radius: 16px !important;
+  border-radius: var(--radius-lg) !important;
 }
 
 .result-header {
   margin-bottom: 30px;
 }
 .result-icon {
-  font-size: 60px;
+  color: var(--accent);
   margin-bottom: 16px;
 }
 .tag-group {
@@ -527,7 +531,7 @@ onMounted(async () => {
   flex-wrap: wrap;
 }
 .res-tag {
-  background: #10b981;
+  background: var(--brand);
   color: white;
   padding: 6px 16px;
   border-radius: 20px;
@@ -539,26 +543,40 @@ onMounted(async () => {
   margin: 30px 0;
   text-align: left;
   padding: 24px;
-  background: #f8fafc;
-  border-radius: 20px;
+  background: var(--gray-50);
+  border-radius: var(--radius-lg);
 }
 .analysis-text {
   font-size: 16px;
-  color: #334155;
+  color: var(--text-secondary);
   margin-bottom: 20px;
   line-height: 1.6;
 }
 .advice-box h4 {
-  color: #059669;
+  color: var(--brand-hover);
   margin-bottom: 12px;
   font-size: 17px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .advice-box ul {
   list-style: none;
   padding: 0;
-  color: #475569;
+  color: var(--text-secondary);
   font-size: 14px;
   line-height: 1.8;
+}
+.advice-box li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.advice-box li svg {
+  margin-top: 4px;
+  flex-shrink: 0;
+  color: var(--brand);
 }
 
 .result-footer {
@@ -570,13 +588,12 @@ onMounted(async () => {
 .retest-link {
   background: none;
   border: none;
-  color: #94a3b8;
+  color: var(--text-muted);
   cursor: pointer;
   text-decoration: underline;
   font-size: 14px;
 }
 
-/* 动画样式保持不变 */
 @keyframes pulse {
   0% {
     transform: scale(1);

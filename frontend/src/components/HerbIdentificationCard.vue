@@ -6,6 +6,7 @@
  * properties table when identified, and disclaimer when low confidence.
  */
 import { computed } from 'vue'
+import { Leaf, AlertTriangle } from 'lucide-vue-next'
 
 interface HerbProperties {
   nature: string
@@ -47,7 +48,7 @@ const showProperties = computed(() =>
     <!-- Header -->
     <div class="herb-header">
       <div class="herb-title">
-        <span class="herb-emoji">🌿</span>
+        <Leaf :size="16" class="herb-icon" />
         <span class="herb-heading">药材识别结果</span>
       </div>
       <span
@@ -91,7 +92,7 @@ const showProperties = computed(() =>
 
       <!-- Low confidence disclaimer -->
       <div v-else class="herb-disclaimer">
-        <span class="disclaimer-icon">⚠️</span>
+        <AlertTriangle :size="14" class="disclaimer-icon" />
         <span class="disclaimer-text">{{ disclaimer || '无法确认药材品种，请咨询专业药师' }}</span>
       </div>
     </div>
@@ -121,8 +122,8 @@ const showProperties = computed(() =>
   gap: 8px;
 }
 
-.herb-emoji {
-  font-size: 16px;
+.herb-icon {
+  color: var(--brand);
 }
 
 .herb-heading {
@@ -202,7 +203,7 @@ const showProperties = computed(() =>
 }
 
 .disclaimer-icon {
-  font-size: 14px;
+  color: var(--warning);
   flex-shrink: 0;
 }
 

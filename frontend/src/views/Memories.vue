@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { memoryApi } from '../api/memory'
+import { Leaf, AlertTriangle, Lightbulb, FileText, Trash2, Brain, ChevronDown, ChevronRight } from 'lucide-vue-next'
 
 interface MemoryItem {
   id: string
@@ -117,10 +118,10 @@ onMounted(() => {
       <!-- Constitution Category -->
       <div v-if="memories.constitution" class="category-section">
         <div class="category-header" @click="toggleCategory('constitution')">
-          <span class="category-icon">🌿</span>
+          <Leaf :size="18" class="category-icon brand" />
           <span class="category-title">{{ getCategoryLabel('constitution') }}</span>
           <span class="category-count">({{ getCategoryCount('constitution') }} 条)</span>
-          <span class="toggle-icon">{{ expandedCategories.constitution ? '▼' : '▶' }}</span>
+          <component :is="expandedCategories.constitution ? ChevronDown : ChevronRight" :size="16" class="toggle-icon" />
         </div>
         <div v-if="expandedCategories.constitution" class="category-content">
           <div class="memory-item">
@@ -132,10 +133,10 @@ onMounted(() => {
       <!-- Allergies Category -->
       <div v-if="memories.allergies.length > 0" class="category-section">
         <div class="category-header" @click="toggleCategory('allergies')">
-          <span class="category-icon">⚠️</span>
+          <AlertTriangle :size="18" class="category-icon warning" />
           <span class="category-title">{{ getCategoryLabel('allergies') }}</span>
           <span class="category-count">({{ getCategoryCount('allergies') }} 条)</span>
-          <span class="toggle-icon">{{ expandedCategories.allergies ? '▼' : '▶' }}</span>
+          <component :is="expandedCategories.allergies ? ChevronDown : ChevronRight" :size="16" class="toggle-icon" />
         </div>
         <div v-if="expandedCategories.allergies" class="category-content">
           <div v-for="(item, idx) in memories.allergies" :key="idx" class="memory-item">
@@ -147,10 +148,10 @@ onMounted(() => {
       <!-- Preferences Category -->
       <div v-if="memories.preferences.length > 0" class="category-section">
         <div class="category-header" @click="toggleCategory('preferences')">
-          <span class="category-icon">💡</span>
+          <Lightbulb :size="18" class="category-icon accent" />
           <span class="category-title">{{ getCategoryLabel('preferences') }}</span>
           <span class="category-count">({{ getCategoryCount('preferences') }} 条)</span>
-          <span class="toggle-icon">{{ expandedCategories.preferences ? '▼' : '▶' }}</span>
+          <component :is="expandedCategories.preferences ? ChevronDown : ChevronRight" :size="16" class="toggle-icon" />
         </div>
         <div v-if="expandedCategories.preferences" class="category-content">
           <div v-for="(item, idx) in memories.preferences" :key="idx" class="memory-item">
@@ -162,16 +163,16 @@ onMounted(() => {
       <!-- History Category -->
       <div v-if="memories.history.length > 0" class="category-section">
         <div class="category-header" @click="toggleCategory('history')">
-          <span class="category-icon">📝</span>
+          <FileText :size="18" class="category-icon muted" />
           <span class="category-title">{{ getCategoryLabel('history') }}</span>
           <span class="category-count">({{ getCategoryCount('history') }} 条)</span>
-          <span class="toggle-icon">{{ expandedCategories.history ? '▼' : '▶' }}</span>
+          <component :is="expandedCategories.history ? ChevronDown : ChevronRight" :size="16" class="toggle-icon" />
         </div>
         <div v-if="expandedCategories.history" class="category-content">
           <div v-for="item in memories.history" :key="item.id" class="memory-item deletable">
             <span class="memory-content">{{ item.content }}</span>
             <button class="delete-btn" @click="deleteMemory(item.id)" title="删除">
-              🗑️
+              <Trash2 :size="14" />
             </button>
           </div>
         </div>
@@ -182,7 +183,7 @@ onMounted(() => {
         v-if="!memories.constitution && memories.allergies.length === 0 && memories.preferences.length === 0 && memories.history.length === 0"
         class="empty-state"
       >
-        <div class="empty-icon">🧠</div>
+        <div class="empty-icon"><Brain :size="40" /></div>
         <p>小元还没有记住关于您的任何信息</p>
         <p class="hint">开始对话后，小元会记住您的体质、偏好等重要信息</p>
       </div>
@@ -205,19 +206,19 @@ onMounted(() => {
 .page-header h1 {
   font-size: 24px;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--text-primary);
   margin-bottom: 8px;
 }
 
 .subtitle {
-  color: #64748b;
+  color: var(--text-muted);
   font-size: 14px;
 }
 
 .loading-state {
   text-align: center;
   padding: 48px;
-  color: #64748b;
+  color: var(--text-muted);
 }
 
 .categories-container {
@@ -227,9 +228,9 @@ onMounted(() => {
 }
 
 .category-section {
-  background: white;
-  border-radius: 12px;
-  border: 1px solid #e2e8f0;
+  background: var(--bg-card);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
   overflow: hidden;
 }
 
@@ -237,43 +238,46 @@ onMounted(() => {
   display: flex;
   align-items: center;
   padding: 16px 20px;
-  background: #f8fafc;
+  background: var(--gray-50);
   cursor: pointer;
   user-select: none;
-  transition: background 0.2s;
+  transition: background var(--transition);
 }
 
 .category-header:hover {
-  background: #f1f5f9;
+  background: var(--gray-100);
 }
 
 .category-icon {
-  font-size: 18px;
   margin-right: 12px;
+  flex-shrink: 0;
 }
+
+.category-icon.brand { color: var(--brand); }
+.category-icon.warning { color: var(--warning); }
+.category-icon.accent { color: var(--accent); }
+.category-icon.muted { color: var(--text-muted); }
 
 .category-title {
   font-weight: 600;
-  color: #1e293b;
+  color: var(--text-primary);
   font-size: 15px;
 }
 
 .category-count {
-  color: #64748b;
+  color: var(--text-muted);
   font-size: 13px;
   margin-left: 8px;
 }
 
 .toggle-icon {
   margin-left: auto;
-  font-size: 12px;
-  color: #94a3b8;
-  transition: transform 0.2s;
+  color: var(--text-muted);
 }
 
 .category-content {
   padding: 12px 20px;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--border);
 }
 
 .memory-item {
@@ -281,7 +285,7 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   padding: 12px 0;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--gray-100);
 }
 
 .memory-item:last-child {
@@ -289,7 +293,7 @@ onMounted(() => {
 }
 
 .memory-content {
-  color: #334155;
+  color: var(--text-secondary);
   font-size: 14px;
   line-height: 1.5;
   flex: 1;
@@ -301,12 +305,13 @@ onMounted(() => {
 
 .delete-btn {
   opacity: 0;
-  transition: opacity 0.2s;
+  transition: opacity var(--transition);
   border: none;
   background: none;
   cursor: pointer;
-  font-size: 14px;
+  color: var(--text-muted);
   padding: 4px 8px;
+  border-radius: var(--radius-sm);
 }
 
 .memory-item:hover .delete-btn {
@@ -315,23 +320,24 @@ onMounted(() => {
 
 .delete-btn:hover {
   opacity: 1;
+  color: var(--danger);
 }
 
 .empty-state {
   text-align: center;
   padding: 48px 24px;
-  background: white;
-  border-radius: 12px;
-  border: 1px solid #e2e8f0;
+  background: var(--bg-card);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
 }
 
 .empty-icon {
-  font-size: 48px;
+  color: var(--brand);
   margin-bottom: 16px;
 }
 
 .hint {
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 13px;
   margin-top: 8px;
 }

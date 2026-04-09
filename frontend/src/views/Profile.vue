@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useAuthStore } from '../stores/authStore'
+import { Leaf, ArrowRight } from 'lucide-vue-next'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -62,10 +63,10 @@ function goToConstitutionTest() {
 
     <div class="constitution-section">
       <div v-if="constitution.length === 0" class="empty-state">
-        <div class="empty-icon">🌿</div>
+        <div class="empty-icon"><Leaf :size="40" /></div>
         <p>您还没有进行体质测评</p>
         <button class="primary-btn" @click="goToConstitutionTest">
-          开始测评
+          开始测评 <ArrowRight :size="14" />
         </button>
       </div>
 
@@ -118,25 +119,25 @@ function goToConstitutionTest() {
 .page-header h1 {
   font-size: 24px;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--text-primary);
   margin-bottom: 8px;
 }
 
 .subtitle {
-  color: #64748b;
+  color: var(--text-muted);
   font-size: 14px;
 }
 
 .empty-state {
   text-align: center;
   padding: 48px 24px;
-  background: white;
-  border-radius: 12px;
-  border: 1px solid #e2e8f0;
+  background: var(--bg-card);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border);
 }
 
 .empty-icon {
-  font-size: 48px;
+  color: var(--brand);
   margin-bottom: 16px;
 }
 
@@ -146,9 +147,9 @@ function goToConstitutionTest() {
 }
 
 .constitution-card {
-  background: white;
-  border-radius: 12px;
-  border: 1px solid #e2e8f0;
+  background: var(--bg-card);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
   overflow: hidden;
 }
 
@@ -157,22 +158,23 @@ function goToConstitutionTest() {
   align-items: center;
   justify-content: space-between;
   padding: 16px 20px;
-  background: #f8fafc;
-  border-bottom: 1px solid #e2e8f0;
+  background: var(--gray-50);
+  border-bottom: 1px solid var(--border);
 }
 
 .constitution-name {
   font-size: 16px;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--text-primary);
 }
 
 .badge {
   font-size: 12px;
   padding: 2px 8px;
-  background: #dbeafe;
-  color: #1e40af;
+  background: var(--accent-bg);
+  color: var(--accent);
   border-radius: 4px;
+  font-weight: 500;
 }
 
 .card-body {
@@ -189,12 +191,12 @@ function goToConstitutionTest() {
 
 .label {
   font-weight: 500;
-  color: #475569;
+  color: var(--text-secondary);
   font-size: 14px;
 }
 
 .value {
-  color: #64748b;
+  color: var(--text-muted);
   font-size: 14px;
   line-height: 1.6;
 }
@@ -205,34 +207,37 @@ function goToConstitutionTest() {
 }
 
 .primary-btn {
-  background: #3b82f6;
+  background: var(--brand);
   color: white;
   border: none;
   padding: 12px 24px;
-  border-radius: 8px;
+  border-radius: var(--radius);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background var(--transition);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .primary-btn:hover {
-  background: #2563eb;
+  background: var(--brand-hover);
 }
 
 .secondary-btn {
-  background: white;
-  color: #3b82f6;
-  border: 1px solid #3b82f6;
+  background: var(--bg-card);
+  color: var(--brand);
+  border: 1px solid var(--brand);
   padding: 12px 24px;
-  border-radius: 8px;
+  border-radius: var(--radius);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all var(--transition);
 }
 
 .secondary-btn:hover {
-  background: #eff6ff;
+  background: var(--brand-bg);
 }
 </style>

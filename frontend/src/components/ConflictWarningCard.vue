@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { AlertCircle, AlertTriangle, Info } from 'lucide-vue-next'
 
 interface Props {
   severity: 'CRITICAL' | 'WARNING' | 'INFO'
@@ -22,27 +23,40 @@ const severityClasses = computed(() => {
   }
 })
 
-const severityIcon = computed(() => {
+const severityIconComponent = computed(() => {
   switch (props.severity) {
     case 'CRITICAL':
-      return '🔴'
+      return AlertCircle
     case 'WARNING':
-      return '⚠️'
+      return AlertTriangle
     case 'INFO':
-      return 'ℹ️'
+      return Info
     default:
-      return '⚠️'
+      return AlertTriangle
+  }
+})
+
+const iconClass = computed(() => {
+  switch (props.severity) {
+    case 'CRITICAL':
+      return 'text-red-500'
+    case 'WARNING':
+      return 'text-yellow-500'
+    case 'INFO':
+      return 'text-blue-500'
+    default:
+      return 'text-slate-500'
   }
 })
 </script>
 
 <template>
-  <div 
+  <div
     class="warning-card border-l-4 rounded-lg p-4 mb-3"
     :class="severityClasses"
   >
     <div class="font-semibold flex items-center gap-2 mb-2">
-      <span>{{ severityIcon }}</span>
+      <component :is="severityIconComponent" :size="16" :class="iconClass" />
       <span>配伍禁忌提醒</span>
     </div>
     <div class="text-sm">

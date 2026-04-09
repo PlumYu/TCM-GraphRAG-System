@@ -39,7 +39,7 @@ label { font-size: 14px; font-weight: 600; margin-bottom: 8px; color: var(--text
   padding: 0 12px;
 }
 
-/* ✅ 重点修改这里：聚焦时的样式 */
+/* 聚焦时的样式 */
 .input-box:focus-within {
   border-color: var(--primary-color); /* 边框变成主题绿 */
   /* 加一个淡淡的绿色光晕阴影，显得高级 */

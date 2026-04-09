@@ -1,19 +1,21 @@
 <template>
   <div class="graph-container">
     <div class="header-area">
-      <h2>🕸️ 本草·循证 - 知识图谱探索</h2>
+      <h2><Network :size="20" class="header-icon" /> 本草·循证 - 知识图谱探索</h2>
       <div class="search-box">
-        <input 
-          type="text" 
-          v-model="searchKeyword" 
-          placeholder="搜索中药、成分或症状（如：山药）" 
+        <input
+          type="text"
+          v-model="searchKeyword"
+          placeholder="搜索中药、成分或症状（如：山药）"
           @keyup.enter="fetchGraphData"
           class="custom-input"
         />
-        <button @click="fetchGraphData" class="custom-button">探索图谱</button>
+        <button @click="fetchGraphData" class="custom-button">
+          <Search :size="14" /> 探索图谱
+        </button>
       </div>
     </div>
-    
+
     <div class="chart-wrapper">
       <div ref="chartRef" class="echarts-canvas"></div>
     </div>
@@ -23,33 +25,30 @@
 <script setup>
 import { ref, onMounted, shallowRef } from 'vue'
 import * as echarts from 'echarts'
-import { graphApi } from '../api/graph' // ✅ 引入封装好的 API
+import { graphApi } from '../api/graph'
+import { Network, Search } from 'lucide-vue-next'
 
 const searchKeyword = ref('六味地黄丸')
 const chartRef = ref(null)
 const chartInstance = shallowRef(null)
 
 const categories = [
-  { name: '中药', itemStyle: { color: '#3b82f6' } }, 
-  { name: '成分', itemStyle: { color: '#10b981' } }, 
-  { name: '症状', itemStyle: { color: '#f59e0b' } }  
+  { name: '中药', itemStyle: { color: '#3b82f6' } },
+  { name: '成分', itemStyle: { color: '#10b981' } },
+  { name: '症状', itemStyle: { color: '#f59e0b' } }
 ]
 
-// ✅ 这里的逻辑变得极其纯粹，只负责调接口和传数据
 const fetchGraphData = async () => {
   if (!searchKeyword.value) return
   try {
-    chartInstance.value?.showLoading({ 
-      color: '#3b82f6', 
-      textColor: '#64748b', 
-      maskColor: 'rgba(255, 255, 255, 0.6)' 
+    chartInstance.value?.showLoading({
+      color: '#3b82f6',
+      textColor: '#64748b',
+      maskColor: 'rgba(255, 255, 255, 0.6)'
     })
-    
-    // ✅ 使用封装好的 API，不再手动传 Token
+
     const res = await graphApi.getVisualizeData(searchKeyword.value)
-    
-    // 注意：拦截器返回的是 response.data，所以这里根据你后端的结构来
-    // 如果后端返回的是 { code: 200, data: {...} }
+
     if (res.code === 200) {
       renderGraph(res.data.nodes, res.data.links)
     }
@@ -66,12 +65,12 @@ const renderGraph = (nodes, links) => {
     return {
       ...node,
       symbolSize: node.category === 'Drug' ? 55 : 30,
-      label: { 
-        show: true, 
-        position: 'bottom', 
-        color: '#475569', 
+      label: {
+        show: true,
+        position: 'bottom',
+        color: '#475569',
         fontSize: 12,
-        distance: 8 
+        distance: 8
       },
       category: categories.findIndex(c => c.name === cat)
     }
@@ -128,82 +127,86 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* ==========================================
-   🌿 柔和浅色背景排版
-========================================== */
 .graph-container {
   height: 100vh;
   display: flex;
   flex-direction: column;
   padding: 25px;
-  background-color: #f8fafc; /* 统一底色 */
+  background-color: var(--bg-page);
   box-sizing: border-box;
 }
 
-.header-area h2 { 
-  color: #1e293b; 
-  text-align: center; 
-  font-weight: 600; 
-  letter-spacing: 0.5px; 
+.header-area h2 {
+  color: var(--text-primary);
+  text-align: center;
+  font-weight: 600;
+  letter-spacing: 0.5px;
   margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 
-.search-box { 
-  display: flex; 
-  justify-content: center; 
-  gap: 12px; 
-  margin: 25px 0; 
+.header-icon {
+  color: var(--accent);
 }
 
-/* 输入框改为 Slate 风格 */
-.custom-input { 
-  width: 350px; 
-  padding: 12px 24px; 
-  background: #ffffff; 
-  border: 1px solid #cbd5e1; 
-  color: #1e293b; 
-  border-radius: 25px; 
-  outline: none; 
-  box-shadow: 0 2px 4px rgba(0,0,0,0.02);
-  transition: all 0.3s;
+.search-box {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin: 25px 0;
+}
+
+.custom-input {
+  width: 350px;
+  padding: 12px 24px;
+  background: var(--bg-card);
+  border: 1px solid var(--gray-300);
+  color: var(--text-primary);
+  border-radius: 25px;
+  outline: none;
+  box-shadow: var(--shadow-sm);
+  transition: all var(--transition-slow);
 }
 
 .custom-input:focus {
-  border-color: #3b82f6;
+  border-color: var(--accent);
   box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
 }
 
-.custom-button { 
-  padding: 10px 30px; 
-  background: #3b82f6; 
-  color: white; 
-  border-radius: 25px; 
-  border: none; 
-  cursor: pointer; 
+.custom-button {
+  padding: 10px 30px;
+  background: var(--accent);
+  color: white;
+  border-radius: 25px;
+  border: none;
+  cursor: pointer;
   font-weight: 600;
-  transition: all 0.3s;
+  transition: all var(--transition-slow);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.custom-button:hover { 
-  background: #2563eb; 
+.custom-button:hover {
+  background: var(--accent-hover);
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
 }
 
-/* ==========================================
-   📉 图谱区域：实体白面板 + 细腻阴影
-========================================== */
 .chart-wrapper {
   flex: 1;
-  background: #ffffff;
-  border-radius: 24px;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05);
+  background: var(--bg-card);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
   overflow: hidden;
   display: flex;
 }
 
-.echarts-canvas { 
-  flex: 1; 
+.echarts-canvas {
+  flex: 1;
 }
 </style>

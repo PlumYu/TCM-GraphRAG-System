@@ -5,6 +5,7 @@
  * Rendered inline in AI message flow. Shows structured features,
  * syndrome tags, and always-visible disclaimer banner.
  */
+import { Eye, AlertTriangle } from 'lucide-vue-next'
 
 interface TongueFeatures {
   tongue_color: string
@@ -28,7 +29,7 @@ defineProps<{
   >
     <!-- Header -->
     <div class="tongue-header">
-      <span class="tongue-emoji">👅</span>
+      <Eye :size="16" class="tongue-icon" />
       <span class="tongue-heading">舌诊分析结果</span>
     </div>
 
@@ -66,7 +67,7 @@ defineProps<{
 
     <!-- Disclaimer banner - ALWAYS visible per D-23, non-dismissable -->
     <div class="disclaimer-banner" role="alert">
-      <span class="disclaimer-icon">⚠️</span>
+      <AlertTriangle :size="14" class="disclaimer-icon" />
       <span class="disclaimer-text">{{ disclaimer || '仅供参考，不作为诊断依据' }}</span>
     </div>
   </div>
@@ -89,8 +90,8 @@ defineProps<{
   margin-bottom: 12px;
 }
 
-.tongue-emoji {
-  font-size: 16px;
+.tongue-icon {
+  color: var(--accent);
 }
 
 .tongue-heading {
@@ -161,7 +162,7 @@ defineProps<{
 }
 
 .disclaimer-icon {
-  font-size: 14px;
+  color: var(--warning);
   flex-shrink: 0;
 }
 

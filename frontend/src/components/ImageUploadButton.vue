@@ -6,6 +6,7 @@
  * Emits selected file to parent for validation via useImageUpload.
  */
 import { ref } from 'vue'
+import { Camera } from 'lucide-vue-next'
 
 defineProps<{
   disabled: boolean
@@ -40,7 +41,7 @@ function onFileChange(event: Event) {
     title="上传图片"
     @click="triggerFileInput"
   >
-    <span class="camera-icon">📷</span>
+    <Camera :size="18" class="camera-icon" />
   </button>
 
   <input
@@ -77,7 +78,7 @@ function onFileChange(event: Event) {
 }
 
 .upload-btn:hover:not(:disabled) .camera-icon {
-  filter: brightness(0) saturate(100%) invert(38%) sepia(93%) saturate(1352%) hue-rotate(196deg) brightness(100%) contrast(95%);
+  color: var(--accent);
 }
 
 .upload-btn:disabled {
@@ -86,9 +87,8 @@ function onFileChange(event: Event) {
 }
 
 .camera-icon {
-  font-size: 18px;
-  line-height: 1;
-  transition: filter 0.2s;
+  color: var(--text-muted);
+  transition: color 0.2s;
 }
 
 .hidden-input {

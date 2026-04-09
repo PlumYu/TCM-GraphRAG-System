@@ -7,6 +7,7 @@
  */
 import { watch } from 'vue'
 import { useVoiceInput } from '../composables/useVoiceInput'
+import { Mic } from 'lucide-vue-next'
 
 defineProps<{
   disabled: boolean
@@ -57,7 +58,7 @@ watch(transcript, (newVal) => {
       @touchstart.prevent="startRecording"
       @touchend.prevent="stopRecording"
     >
-      <span class="mic-icon">🎤</span>
+      <Mic :size="18" class="mic-icon" />
       <!-- Pulsing ring animation during recording -->
       <span v-if="isRecording" class="pulse-ring"></span>
     </button>
@@ -118,9 +119,17 @@ watch(transcript, (newVal) => {
 }
 
 .mic-icon {
-  font-size: 18px;
-  line-height: 1;
+  color: var(--text-muted);
   z-index: 1;
+  transition: color 0.2s;
+}
+
+.voice-btn:hover:not(:disabled) .mic-icon {
+  color: var(--accent);
+}
+
+.voice-btn.recording .mic-icon {
+  color: var(--danger);
 }
 
 .pulse-ring {

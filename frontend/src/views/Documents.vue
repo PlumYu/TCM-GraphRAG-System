@@ -4,6 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { useDocumentStore } from '../stores/documentStore'
 import type { DocumentItem } from '../stores/documentStore'
 import { documentsApi } from '../api/documents'
+import { Search } from 'lucide-vue-next'
 
 const store = useDocumentStore()
 
@@ -205,7 +206,7 @@ watch(() => store.searchQuery, (newVal, oldVal) => {
         @input="onSearchInput"
       >
         <template #prefix>
-          <span class="text-slate-400">&#x1F50D;</span>
+          <Search :size="14" class="text-slate-400" />
         </template>
       </el-input>
 

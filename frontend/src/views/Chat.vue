@@ -3,7 +3,7 @@
     <div class="session-sidebar">
       <div class="new-chat-btn-wrapper">
         <button class="new-chat-btn" @click="createNewSession">
-          <span class="icon">➕</span> 新建对话
+          <Plus :size="14" /> 新建对话
         </button>
       </div>
 
@@ -14,7 +14,7 @@
           :class="['session-item', { active: currentSessionId === session.id }]"
           @click="editingSessionId !== session.id && switchSession(session.id)"
         >
-          <span class="chat-icon">💬</span>
+          <MessageSquare :size="14" class="chat-icon" />
 
           <!-- Inline edit mode -->
           <template v-if="editingSessionId === session.id">
@@ -46,7 +46,7 @@
             @click.stop="handleDeleteSession(session.id)"
             title="删除对话"
           >
-            🗑️
+            <Trash2 :size="14" />
           </button>
         </div>
       </div>
@@ -54,15 +54,15 @@
 
     <div class="chat-main">
       <div class="header">
-        <div class="title">🌿 本草·循证 AI 助手</div>
+        <div class="title"><Leaf :size="16" class="title-icon" /> 本草·循证 AI 助手</div>
         <div class="user-info">
-          <span class="username">👤 {{ username }}</span>
+          <span class="username"><User :size="14" /> {{ username }}</span>
         </div>
       </div>
 
       <div class="messages" ref="messagesRef">
         <div v-if="currentMessages.length === 0" class="empty-state">
-          <div class="empty-icon">✨</div>
+          <div class="empty-icon"><Sparkles :size="40" /></div>
           <h2>有什么我可以帮你的？</h2>
           <p>试试问我："半夏和乌头能一起吃吗？" 或者 "帮我查一下枸杞的功效"，也可以拍照识别中药材</p>
         </div>
@@ -73,7 +73,7 @@
           :class="['message', msg.role]"
         >
           <div class="avatar">
-            <span v-if="msg.role === 'user'" style="font-size: 20px">🙂</span>
+            <span v-if="msg.role === 'user'" class="user-avatar-icon"><User :size="18" /></span>
             <img v-else :src="aiAvatar" alt="小元" class="ai-avatar-img" />
           </div>
 
@@ -83,15 +83,15 @@
               v-if="msg.role === 'ai' && msg.toolCalls && msg.toolCalls.length > 0"
               class="tool-panel gemini-thoughts"
             >
-              <summary>🔍 小元的推理过程 ({{ msg.toolCalls.length }} 步)</summary>
+              <summary><Search :size="13" class="summary-icon" /> 小元的推理过程 ({{ msg.toolCalls.length }} 步)</summary>
               <div class="tool-list">
                 <div
                   v-for="call in msg.toolCalls"
                   :key="call.id"
                   class="tool-item thought-item"
                 >
-                  <span v-if="call.status === 'pending'" class="pending">⏳ 正在查询图谱: {{ call.name }}</span>
-                  <span v-else class="done">✓ 查询完成: {{ call.name }}</span>
+                  <span v-if="call.status === 'pending'" class="pending"><Loader :size="12" class="spin" /> 正在查询图谱: {{ call.name }}</span>
+                  <span v-else class="done"><Check :size="12" /> 查询完成: {{ call.name }}</span>
                 </div>
               </div>
             </details>
@@ -138,7 +138,7 @@
               class="gemini-thoughts"
             >
               <summary>
-                ✨
+                <Sparkles :size="13" class="summary-icon" />
                 {{
                   msg.content
                     ? "小元的思考过程"
@@ -224,7 +224,7 @@
             class="send-btn"
             :disabled="isStreaming || !userInput"
           >
-            发送
+            <Send :size="16" />
           </button>
         </div>
       </div>
@@ -248,6 +248,7 @@ import ImageUploadButton from "../components/ImageUploadButton.vue"
 import ImagePreview from "../components/ImagePreview.vue"
 import HerbIdentificationCard from "../components/HerbIdentificationCard.vue"
 import TongueDiagnosisCard from "../components/TongueDiagnosisCard.vue"
+import { Plus, MessageSquare, Trash2, Leaf, User, Sparkles, Search, Loader, Check, Send } from "lucide-vue-next"
 import aiAvatar from "../assets/xiaoyuan.svg"
 
 const chatStore = useChatStore()
@@ -580,8 +581,12 @@ onMounted(async () => {
 }
 
 .chat-icon {
-  font-size: 13px;
-  opacity: 0.6;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.session-item.active .chat-icon {
+  color: var(--brand);
 }
 
 .session-title {
@@ -645,12 +650,22 @@ onMounted(async () => {
   font-weight: 600;
   font-size: 15px;
   color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.title-icon {
+  color: var(--brand);
 }
 
 .username {
   color: var(--text-muted);
   font-weight: 500;
   font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .messages {
@@ -670,8 +685,28 @@ onMounted(async () => {
 }
 
 .empty-icon {
-  font-size: 48px;
+  color: var(--brand);
   margin-bottom: 16px;
+}
+
+.user-avatar-icon {
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.summary-icon {
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  100% { transform: rotate(360deg); }
 }
 
 .empty-state h2 {
@@ -830,10 +865,16 @@ onMounted(async () => {
 
 .pending {
   color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .done {
   color: var(--brand);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 @keyframes fadeIn {
@@ -895,14 +936,15 @@ input:focus {
 }
 
 .send-btn {
-  padding: 0 20px;
+  padding: 0 16px;
   background: var(--brand);
   color: white;
   border-radius: var(--radius-lg);
   border: none;
   cursor: pointer;
-  font-weight: 600;
-  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   transition: all var(--transition);
 }
 

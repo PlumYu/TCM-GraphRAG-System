@@ -2,63 +2,44 @@
   <div class="register-page">
     <div class="register-card">
       <div class="header">
-        <div class="logo">🌿</div>
+        <div class="logo-icon">
+          <Leaf :size="24" />
+        </div>
         <h2>创建账号</h2>
         <p>加入 本草·循证 知识图谱</p>
       </div>
 
       <div class="form-body">
-        <div class="inputs-group">
-          <Input
-            v-model="form.username"
-            label="用户名"
-            placeholder="设置一个用户名"
-          />
-          <Input
-            v-model="form.email"
-            label="邮箱"
-            placeholder="example@tcm.com"
-          />
-          <Input
-            v-model="form.password"
-            label="密码"
-            type="password"
-            placeholder="设置登录密码"
-          />
-        </div>
+        <Input v-model="form.username" label="用户名" placeholder="设置一个用户名" />
+        <Input v-model="form.email" label="邮箱" placeholder="example@tcm.com" />
+        <Input v-model="form.password" label="密码" type="password" placeholder="至少 8 位密码" />
 
         <div class="gender-selector">
           <span class="label">性别</span>
           <div class="gender-options">
-            <div
-              class="gender-btn"
-              :class="{ active: form.gender === '男' }"
+            <button
+              :class="['gender-btn', { active: form.gender === '男' }]"
               @click="form.gender = '男'"
             >
-              👦 先生
-            </div>
-            <div
-              class="gender-btn"
-              :class="{ active: form.gender === '女' }"
+              <User :size="14" /> 先生
+            </button>
+            <button
+              :class="['gender-btn', { active: form.gender === '女' }]"
               @click="form.gender = '女'"
             >
-              👧 女士
-            </div>
+              <User :size="14" /> 女士
+            </button>
           </div>
         </div>
 
-        <Button :loading="loading" @click="handleRegister">立即注册</Button>
+        <button class="submit-btn" :disabled="loading" @click="handleRegister">
+          <Loader2 v-if="loading" :size="18" class="spin" />
+          <span v-else>立即注册</span>
+        </button>
 
         <div class="footer">
-          <span style="color: #666; font-size: 14px; margin-right: 5px"
-            >已有账号？</span
-          >
-          <Button
-            type="text"
-            style="display: inline; width: auto; padding: 0"
-            @click="$router.push('/login')"
-            >去登录</Button
-          >
+          <span class="footer-text">已有账号？</span>
+          <router-link to="/login" class="footer-link">去登录</router-link>
         </div>
       </div>
     </div>
@@ -71,9 +52,8 @@ import { useRouter } from "vue-router";
 import { userApi } from "../api/user";
 import { Message } from "../utils/message";
 import { useAuthStore } from "../stores/authStore";
-
 import Input from "../components/Input.vue";
-import Button from "../components/Button.vue";
+import { Leaf, Loader2, User } from "lucide-vue-next";
 
 const router = useRouter();
 const loading = ref(false);
@@ -88,27 +68,27 @@ const form = reactive({
 
 const handleRegister = async () => {
   if (!form.username || !form.password || !form.email) {
-    return Message.warning("请将表单填写完整哦~");
+    return Message.warning("请将表单填写完整");
   }
   if (!form.gender) {
-    return Message.warning("请告诉小元您的性别哦，这对中医辨证非常重要！");
+    return Message.warning("请选择性别，这对中医辨证非常重要");
   }
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!emailRegex.test(form.email)) {
-    return Message.error("邮箱格式有误，请检查是否包含 @ 和正确的域名");
+    return Message.error("邮箱格式有误，请检查");
   }
   if (form.password.length < 8) {
-    return Message.warning("为了您的账号安全，密码长度至少需要 8 位");
+    return Message.warning("密码长度至少 8 位");
   }
 
   loading.value = true;
   try {
     const res = await userApi.register(form);
-    authStore.login(res.access_token, res.username, res.role || 'patient');
-    Message.success("注册成功！正在为您自动登录 🎉");
+    authStore.login(res.access_token, res.username, res.role || "patient");
+    Message.success("注册成功！正在自动登录...");
     setTimeout(() => {
       router.push("/");
-    }, 1000);
+    }, 800);
   } catch (error) {
     console.error("注册流程异常", error);
   } finally {
@@ -118,100 +98,158 @@ const handleRegister = async () => {
 </script>
 
 <style scoped>
-/* --- 基础布局：保持 Login 同款纯净感 --- */
 .register-page {
   height: 100vh;
   display: flex;
   justify-content: center;
   align-items: center;
-  background: radial-gradient(circle at bottom left, #e3fdf5, #f4f6f8);
+  background: linear-gradient(135deg, var(--accent-bg) 0%, var(--bg-page) 50%, var(--brand-bg) 100%);
 }
 
 .register-card {
   width: 100%;
   max-width: 400px;
-  background: white;
-  padding: 32px 40px; /* 🌟 压缩：上下 padding 减小，让卡片变短 */
-  border-radius: 16px;
-  box-shadow:
-    0 20px 25px -5px rgba(0, 0, 0, 0.1),
-    0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  background: var(--bg-card);
+  padding: 36px 40px;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--border);
 }
 
 .header {
   text-align: center;
-  margin-bottom: 24px;
-} /* 🌟 压缩：下边距减小 */
-.logo {
-  font-size: 40px;
-  margin-bottom: 4px;
-} /* 🌟 压缩：图标边距减小 */
+  margin-bottom: 28px;
+}
+
+.logo-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 16px;
+  background: linear-gradient(135deg, var(--brand) 0%, var(--brand-hover) 100%);
+  border-radius: var(--radius-lg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+}
+
 .header h2 {
   margin: 0;
-  font-size: 24px;
-  color: #1f2937;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-primary);
 }
+
 .header p {
-  margin: 4px 0 0;
-  color: #6b7280;
+  margin: 6px 0 0;
+  color: var(--text-muted);
   font-size: 14px;
 }
 
-/* --- 表单布局：方案二的核心精髓 --- */
 .form-body {
   display: flex;
   flex-direction: column;
-  gap: 18px; /* 🌟 调整：这是大块（Inputs组、性别、按钮）之间的间距 */
 }
 
-.inputs-group {
-  display: flex;
-  flex-direction: column;
-}
-
-/* --- 性别选择器：精致化压缩 --- */
+/* Gender */
 .gender-selector {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 4px;
+  margin-bottom: 20px;
 }
+
 .gender-selector .label {
   font-size: 14px;
-  color: #374151;
-  font-weight: 500;
-}
-.gender-options {
-  display: flex;
-  gap: 10px;
-}
-.gender-btn {
-  padding: 6px 16px; /* 🌟 压缩：按钮内边距减小 */
-  border-radius: 8px;
-  border: 1px solid #e2e8f0;
-  color: #64748b;
-  font-size: 13px; /* 🌟 微调：字体稍小一点点 */
-  cursor: pointer;
-  background: #f8fafc;
-  transition: all 0.2s;
-}
-.gender-btn.active {
-  background: #eff6ff;
-  border-color: #3b82f6;
-  color: #1d4ed8;
+  color: var(--text-secondary);
   font-weight: 600;
 }
 
-/* --- 按钮与页脚 --- */
-.form-body > :deep(button:not(.is-text)) {
-  padding: 12px; /* 🌟 压缩：按钮高度稍微降一点 */
+.gender-options {
+  display: flex;
+  gap: 8px;
+}
+
+.gender-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+  background: var(--bg-page);
+  transition: all var(--transition);
+}
+
+.gender-btn.active {
+  background: var(--brand-bg);
+  border-color: var(--brand);
+  color: var(--brand);
+  font-weight: 600;
+}
+
+/* Submit */
+.submit-btn {
+  width: 100%;
+  padding: 12px;
+  margin-top: 4px;
+  border: none;
+  border-radius: var(--radius);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  background: var(--brand);
+  color: white;
+  transition: all var(--transition);
+}
+
+.submit-btn:hover:not(:disabled) {
+  background: var(--brand-hover);
+}
+
+.submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  100% { transform: rotate(360deg); }
 }
 
 .footer {
-  margin-top: 8px; /* 🌟 压缩：离上面更近 */
+  margin-top: 20px;
   text-align: center;
   display: flex;
   justify-content: center;
   align-items: center;
+  gap: 4px;
+}
+
+.footer-text {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.footer-link {
+  color: var(--brand);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.footer-link:hover {
+  text-decoration: underline;
 }
 </style>

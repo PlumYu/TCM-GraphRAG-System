@@ -33,6 +33,7 @@
 import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { userApi } from "../api/user"; // ✅ 引入用户 API
+import { useAuthStore } from "../stores/authStore";
 import Input from "../components/Input.vue";
 import Button from "../components/Button.vue";
 
@@ -40,6 +41,7 @@ const router = useRouter();
 const username = ref("");
 const password = ref("");
 const loading = ref(false);
+const authStore = useAuthStore();
 
 const handleLogin = async () => {
   if (!username.value || !password.value) return alert("请输入完整信息");
@@ -52,9 +54,8 @@ const handleLogin = async () => {
       password: password.value,
     });
 
-    // 这里的 res 已经是拦截器处理过的 res.data 了
-    localStorage.setItem("token", res.access_token);
-    localStorage.setItem("username", res.username);
+    // 通过 authStore 统一管理认证状态
+    authStore.login(res.access_token, res.username, res.role || 'patient');
 
     // 登录成功，直接起飞
     router.push("/");

@@ -70,12 +70,14 @@ import { ref, reactive } from "vue";
 import { useRouter } from "vue-router";
 import { userApi } from "../api/user";
 import { Message } from "../utils/message";
+import { useAuthStore } from "../stores/authStore";
 
 import Input from "../components/Input.vue";
 import Button from "../components/Button.vue";
 
 const router = useRouter();
 const loading = ref(false);
+const authStore = useAuthStore();
 
 const form = reactive({
   username: "",
@@ -102,8 +104,7 @@ const handleRegister = async () => {
   loading.value = true;
   try {
     const res = await userApi.register(form);
-    localStorage.setItem("token", res.access_token);
-    localStorage.setItem("username", res.username);
+    authStore.login(res.access_token, res.username, res.role || 'patient');
     Message.success("注册成功！正在为您自动登录 🎉");
     setTimeout(() => {
       router.push("/");

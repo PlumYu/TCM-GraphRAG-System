@@ -4,6 +4,7 @@
 
 - ✅ **v2.0 Production Quality** — Phases 1-4 (shipped 2026-04-06)
 - ✅ **v2.1 技术债清理与生产加固** — Phases 5-10 (completed 2026-04-09)
+- ◆ **v3.0 辨证论治与产品化** — Phases 11-14 (active)
 
 ## Phases
 
@@ -140,3 +141,78 @@ Phases execute in numeric order: 5 → 6 → 7 → 8 → 9 → 10
 | 8. 测试补充 | v2.1 | 2/2 | Complete | 2026-04-08 |
 | 9. chat.py 集成修复与非流式端点清理 | v2.1 | 2/2 | Complete | 2026-04-08 |
 | 10. 预存测试修复 | v2.1 | 1/1 | Complete | 2026-04-08 |
+
+### v3.0 辨证论治与产品化
+
+**Milestone Goal:** 在 v2.1 干净基础上构建中医辨证论治推理能力、多用户权限体系、中医教学模式，实现可上线的产品形态。
+
+- [ ] **Phase 11: RBAC 角色权限体系** — 四角色访问控制基础，解锁后续所有角色限定功能
+- [ ] **Phase 12: 引导式问诊与证型推理** — 结构化四阶段问诊 + Neo4j 图谱证型推理
+- [ ] **Phase 13: 加减方推荐与处方导出** — 方剂加减 + 配伍安全检查 + PDF 导出
+- [ ] **Phase 14: 医案管理、后台增强与图谱探索** — 产品完整性（医案/管理/图谱交互）
+
+## v3.0 Phase Details
+
+### Phase 11: RBAC 角色权限体系
+**Goal**: 建立管理员/医师/学生/患者四角色权限体系，为后续所有角色限定功能奠定基础
+**Depends on**: Nothing (v3.0 first phase)
+**Requirements**: AUTH-01, AUTH-02
+**Success Criteria** (what must be TRUE):
+  1. 新用户注册后默认角色为"患者"，JWT 中包含 role claim
+  2. 四种角色的请求只能访问其权限范围内的 API 端点
+  3. 旧 JWT（无 role claim）登录时自动降级为患者角色，不会报错
+  4. 前端根据用户角色动态显示/隐藏导航菜单项
+**Plans:** 0 plans (not started)
+
+### Phase 12: 引导式问诊与证型推理
+**Goal**: 实现结构化四阶段问诊流程，问诊完成后基于 Neo4j 图谱关系链推理候选证型
+**Depends on**: Phase 11
+**Requirements**: DIAG-01, DIAG-02, DIAG-03
+**Success Criteria** (what must be TRUE):
+  1. 用户发起问诊后，系统按主诉→伴随症状→舌脉→病史四阶段逐步引导采集
+  2. 用户可在舌脉阶段上传舌象图片，系统将 VLM 分析结果整合到问诊记录中
+  3. 问诊完成后系统展示候选证型列表，每个证型附带匹配度百分比和图谱推理路径
+  4. 问诊流程中断后，用户可恢复到中断处继续（LangGraph checkpointer）
+**Plans:** 0 plans (not started)
+
+### Phase 13: 加减方推荐与处方导出
+**Goal**: 根据证型匹配经典方剂并进行体质/禁忌约束下的加减方推荐，支持完整问诊记录 PDF 导出
+**Depends on**: Phase 12
+**Requirements**: DIAG-04, DIAG-05, DIAG-06
+**Success Criteria** (what must be TRUE):
+  1. 系统根据证型匹配经典方剂并按患者体质/禁忌给出加减方建议（加/减/替）
+  2. 加减方结果在展示前必须通过十八反/十九畏配伍禁忌检测
+  3. 用户可将完整问诊记录一键导出为 PDF 文件下载
+  4. PDF 中包含完整推理路径（症状→证型→方剂→加减依据），中文排版正确
+**Plans:** 0 plans (not started)
+
+### Phase 14: 医案管理、后台增强与图谱探索
+**Goal**: 补齐产品完整性 — 经典医案录入检索、管理后台用户管理与统计、知识图谱交互式探索
+**Depends on**: Phase 11 (RBAC), Phase 12 (Agent 引用医案)
+**Requirements**: EDU-01, EDU-02, EDU-03, EDU-04, EDU-05, AUTH-03, AUTH-04
+**Success Criteria** (what must be TRUE):
+  1. 医师/管理员可录入结构化医案，患者角色无录入权限
+  2. 用户可按症状/证型/方剂检索医案，Agent 问诊时可引用相似历史医案
+  3. 管理员可管理用户（列表/角色分配/启用禁用）和查看使用统计（活跃用户数、查询量、热门话题）
+  4. 知识图谱支持点击展开邻居、类型过滤、路径高亮、节点详情面板
+**Plans:** 0 plans (not started)
+
+## v3.0 Dependency Chain
+
+```
+Phase 11 (RBAC) ──────────────────────────────┐
+    │                                          │
+    v                                          v
+Phase 12 (问诊+证型) ──> Phase 13 (加减方+PDF)    Phase 14 (医案/管理/图谱)
+                                               ↑
+Phase 12 ──────────────────────────────────────┘
+```
+
+## v3.0 Progress
+
+| Phase | Milestone | Plans Complete | Status | Completed |
+|-------|-----------|----------------|--------|-----------|
+| 11. RBAC 角色权限体系 | v3.0 | 0/— | Pending | — |
+| 12. 引导式问诊与证型推理 | v3.0 | 0/— | Pending | — |
+| 13. 加减方推荐与处方导出 | v3.0 | 0/— | Pending | — |
+| 14. 医案管理、后台增强与图谱探索 | v3.0 | 0/— | Pending | — |

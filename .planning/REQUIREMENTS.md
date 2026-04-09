@@ -75,27 +75,27 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| DIAG-01 | — | Pending |
-| DIAG-02 | — | Pending |
-| DIAG-03 | — | Pending |
-| DIAG-04 | — | Pending |
-| DIAG-05 | — | Pending |
-| DIAG-06 | — | Pending |
-| AUTH-01 | — | Pending |
-| AUTH-02 | — | Pending |
-| AUTH-03 | — | Pending |
-| AUTH-04 | — | Pending |
-| EDU-01 | — | Pending |
-| EDU-02 | — | Pending |
-| EDU-03 | — | Pending |
-| EDU-04 | — | Pending |
-| EDU-05 | — | Pending |
+| DIAG-01 | Phase 12 | Pending |
+| DIAG-02 | Phase 12 | Pending |
+| DIAG-03 | Phase 12 | Pending |
+| DIAG-04 | Phase 13 | Pending |
+| DIAG-05 | Phase 13 | Pending |
+| DIAG-06 | Phase 13 | Pending |
+| AUTH-01 | Phase 11 | Pending |
+| AUTH-02 | Phase 11 | Pending |
+| AUTH-03 | Phase 14 | Pending |
+| AUTH-04 | Phase 14 | Pending |
+| EDU-01 | Phase 14 | Pending |
+| EDU-02 | Phase 14 | Pending |
+| EDU-03 | Phase 14 | Pending |
+| EDU-04 | Phase 14 | Pending |
+| EDU-05 | Phase 14 | Pending |
 
 **Coverage:**
 - v3.0 requirements: 15 total
-- Mapped to phases: 0
-- Unmapped: 15 ⚠️
+- Mapped to phases: 15
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-04-09*
-*Last updated: 2026-04-09 after initial definition*
+*Last updated: 2026-04-09 after roadmap creation*

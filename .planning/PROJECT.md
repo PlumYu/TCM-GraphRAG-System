@@ -80,19 +80,22 @@
 
 ### Active
 
-<!-- 无活跃需求 — v2.1 里程碑所有阶段已完成 -->
+<!-- v3.0 里程碑需求 — 详见 REQUIREMENTS.md -->
 
-## Current Milestone: v2.1 技术债清理与生产加固
+## Current Milestone: v3.0 辨证论治与产品化
 
-**Goal:** 清理 v2.0 积累的技术债、修复已知 bug、加固安全性、提升测试覆盖率，为 v3.0 功能迭代和生产上线扫清障碍。
+**Goal:** 在 v2.1 干净基础上构建中医辨证论治推理能力、多用户权限体系、中医教学模式和 CI/CD 管线，实现可上线的产品形态。
 
 **Target features:**
-- Bug 修复（done 事件、session_id、deferred-items 测试）
-- 死代码清理（Legacy graph、双重 VectorService、提示词重复）
-- 安全加固（CORS、密码强度、端口绑定、JWT 库替换）
-- 依赖升级（MySQL 8.4）
-- 性能修复（BGE 双重加载、异步 Neo4j、N+1 查询）
-- 测试补充（Agent 集成、体质评分、会话端点）
+- 引导式多轮问诊（主诉→伴随→舌脉→病史）
+- 证型推理（基于图谱关系链，非 LLM 猜测）
+- 加减方推荐（经典方剂 + 体质/禁忌约束）
+- RBAC 角色权限（管理员/医师/学生/患者）
+- 问诊记录导出 PDF（含推理路径和药方）
+- 管理后台增强（用户管理 + 使用统计）
+- 经典医案结构化录入和检索
+- 知识图谱交互式探索增强
+- CI/CD 管线（GitHub Actions: lint→test→build→deploy）
 
 ### Out of Scope
 
@@ -104,10 +107,12 @@
 - 脉诊硬件集成 — 无标准化协议，硬件成本高
 - EHR/EMR 集成 — 企业级医疗集成是独立产品类别
 - 用户端模型微调 — 计算成本高，数据质量难控制
+- Docker Compose 生产配置 — v3.0 优先 CI/CD，生产配置推迟
+- Prometheus + Grafana 监控告警 — 推迟到后续版本
 
 ## Context
 
-**当前状态：** v2.1 全部 8 个阶段已完成。Phase 08 测试补充：体质评分逻辑提取为纯函数 + 28 项边界值测试，ReAct Agent 集成测试扩展（conflict guard 触发路径 + SSE 事件序列），会话端点测试（list/rename/delete + 权限隔离 + 标题截断边界）。v2.1 里程碑目标（技术债清理与生产加固）全部达成。
+**当前状态：** v2.1 全部完成（10 个阶段），v3.0 里程碑已启动。准备构建辨证论治推理链、RBAC 权限体系、中医教学模式和 CI/CD 管线。
 
 **代码规模：** 13,002 LOC Python + 6,693 LOC TypeScript/Vue
 
@@ -164,4 +169,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-04-08 after v2.1 Phase 8 completion — milestone complete*
+*Last updated: 2026-04-09 after v3.0 milestone start*

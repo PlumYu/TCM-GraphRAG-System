@@ -162,7 +162,12 @@ Phases execute in numeric order: 5 → 6 → 7 → 8 → 9 → 10
   2. 四种角色的请求只能访问其权限范围内的 API 端点
   3. 旧 JWT（无 role claim）登录时自动降级为患者角色，不会报错
   4. 前端根据用户角色动态显示/隐藏导航菜单项
-**Plans:** 0 plans (not started)
+**Plans:** 3 plans
+
+Plans:
+- [ ] 11-01-PLAN.md — 后端 RBAC 核心：UserRole 枚举 + User.role 字段 + JWT role claim + require_role 工厂 + 认证端点扩展（AUTH-01, AUTH-02）
+- [ ] 11-02-PLAN.md — 路由守卫应用 + 数据迁移 + RBAC 测试（AUTH-02）
+- [ ] 11-03-PLAN.md — 前端角色感知：authStore + 路由守卫 + 侧边栏菜单过滤（AUTH-02）
 
 ### Phase 12: 引导式问诊与证型推理
 **Goal**: 实现结构化四阶段问诊流程，问诊完成后基于 Neo4j 图谱关系链推理候选证型
@@ -212,7 +217,7 @@ Phase 12 ───────────────────────�
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 11. RBAC 角色权限体系 | v3.0 | 0/— | Pending | — |
+| 11. RBAC 角色权限体系 | v3.0 | 0/3 | Planned | — |
 | 12. 引导式问诊与证型推理 | v3.0 | 0/— | Pending | — |
 | 13. 加减方推荐与处方导出 | v3.0 | 0/— | Pending | — |
 | 14. 医案管理、后台增强与图谱探索 | v3.0 | 0/— | Pending | — |

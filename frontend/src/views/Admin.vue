@@ -17,8 +17,8 @@ interface DrugItem {
   sync_status: string
 }
 
-// 权限状态
-const isSuperuser = ref(false)
+// 权限状态（D-11: 使用 RBAC role 替代 is_superuser）
+const isAdmin = ref(false)
 const permissionChecked = ref(false)
 
 // 列表状态
@@ -78,14 +78,15 @@ function getSyncStatusLabel(status: string): string {
   return labels[status] || status
 }
 
-/** 检查当前用户是否为超级用户 */
+/** 检查当前用户是否为管理员（D-11: 基于 role 层级） */
 async function checkPermission() {
   try {
     const res = await userApi.getProfile()
-    isSuperuser.value = res.data?.is_superuser === true
+    const role = res.data?.role || 'patient'
+    isAdmin.value = role === 'admin'
   } catch (error) {
     console.error('Failed to check permission:', error)
-    isSuperuser.value = false
+    isAdmin.value = false
   } finally {
     permissionChecked.value = true
   }
@@ -282,7 +283,7 @@ async function handleDelete(drug: DrugItem) {
 
 onMounted(async () => {
   await checkPermission()
-  if (isSuperuser.value) {
+  if (isAdmin.value) {
     fetchDrugs()
   }
 })
@@ -296,7 +297,7 @@ onMounted(async () => {
     </div>
 
     <!-- 非管理员提示 -->
-    <div v-else-if="!isSuperuser" class="text-center py-20">
+    <div v-else-if="!isAdmin" class="text-center py-20">
       <div class="text-5xl mb-4">&#x1F512;</div>
       <h2 class="text-xl font-semibold text-slate-700 mb-2">权限不足</h2>
       <p class="text-slate-500">此页面仅限管理员访问。如需管理权限，请联系系统管理员。</p>

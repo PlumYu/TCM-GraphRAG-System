@@ -44,6 +44,17 @@ async def lifespan(app: FastAPI):
         await conn.run_sync(Base.metadata.create_all)
     print("✅ 表结构校验完成！")
 
+    # 📦 增量迁移：为已有表添加新字段
+    async with engine.begin() as conn:
+        # articles 表加 tags 列（JSON，用于体质标签匹配推荐）
+        result = await conn.execute(text(
+            "SELECT COUNT(*) FROM information_schema.COLUMNS "
+            "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'articles' AND COLUMN_NAME = 'tags'"
+        ))
+        if result.scalar() == 0:
+            await conn.execute(text("ALTER TABLE articles ADD COLUMN tags JSON DEFAULT NULL COMMENT '文章标签'"))
+            print("✅ articles 表已添加 tags 列")
+
     # 🔑 自动创建管理员账号（如果不存在）
     print("🔑 检查管理员账号...")
     async with AsyncSessionLocal() as session:

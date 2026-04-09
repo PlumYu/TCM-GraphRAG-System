@@ -9,6 +9,11 @@ export const articlesApi = {
     return request.get("/articles", { params });
   },
 
+  // 公开接口：获取个性化推荐文章列表
+  getRecommended(params) {
+    return request.get("/articles/recommended", { params });
+  },
+
   // 公开接口：获取文章详情
   getDetail(id) {
     return request.get(`/articles/${id}`);

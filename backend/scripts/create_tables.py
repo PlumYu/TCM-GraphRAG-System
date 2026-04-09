@@ -14,6 +14,7 @@ from app.db.base import Base
 from app.models.user import User
 from app.models.drug import Drug
 from app.models.history import ChatHistory
+from app.models.article import Article
 
 
 async def create_all_tables():

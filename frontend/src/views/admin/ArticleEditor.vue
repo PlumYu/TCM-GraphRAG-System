@@ -21,6 +21,33 @@
         <textarea v-model="form.summary" placeholder="简要描述文章内容（可选）" class="form-textarea" rows="2"></textarea>
       </div>
 
+      <!-- 标签 -->
+      <div class="form-group">
+        <label>文章标签</label>
+        <div class="tags-input-wrapper">
+          <div class="tags-list">
+            <span v-for="(tag, idx) in form.tags" :key="idx" class="tag-chip">
+              {{ tag }}
+              <button class="tag-remove" @click="removeTag(idx)">x</button>
+            </span>
+          </div>
+          <input
+            v-model="tagInput"
+            class="form-input tag-input"
+            placeholder="输入标签后按回车添加，如：气虚、食疗、养肝"
+            @keydown.enter.prevent="addTag"
+          />
+        </div>
+        <div class="tag-suggestions">
+          <span
+            v-for="s in suggestedTags"
+            :key="s"
+            class="tag-suggestion"
+            @click="addSuggestion(s)"
+          >+ {{ s }}</span>
+        </div>
+      </div>
+
       <!-- 封面图 -->
       <div class="form-group">
         <label>封面图</label>
@@ -54,7 +81,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, shallowRef, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, shallowRef, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
 import '@wangeditor/editor/dist/css/style.css'
@@ -73,7 +100,30 @@ const form = reactive({
   summary: '',
   content: '',
   cover_image: '',
+  tags: [],
 })
+
+const tagInput = ref('')
+const allConstitutionTags = ['气虚', '阳虚', '阴虚', '痰湿', '湿热', '血瘀', '气郁', '特禀', '平和', '食疗', '养肝', '安神', '养胃', '养心', '补肾', '润肺']
+const suggestedTags = computed(() => allConstitutionTags.filter(t => !form.tags.includes(t)))
+
+const addTag = () => {
+  const tag = tagInput.value.trim()
+  if (tag && !form.tags.includes(tag)) {
+    form.tags.push(tag)
+  }
+  tagInput.value = ''
+}
+
+const addSuggestion = (tag) => {
+  if (!form.tags.includes(tag)) {
+    form.tags.push(tag)
+  }
+}
+
+const removeTag = (idx) => {
+  form.tags.splice(idx, 1)
+}
 
 const toolbarConfig = {}
 
@@ -172,6 +222,7 @@ onMounted(async () => {
         form.summary = article.summary || ''
         form.content = article.content
         form.cover_image = article.cover_image || ''
+        form.tags = article.tags || []
       }
     } catch (e) {
       console.error('Failed to load article:', e)
@@ -302,6 +353,90 @@ onBeforeUnmount(() => {
 .form-textarea:focus {
   outline: none;
   border-color: var(--primary-color);
+}
+
+/* 标签输入 */
+.tags-input-wrapper {
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: #fff;
+  transition: border-color 0.2s;
+}
+
+.tags-input-wrapper:focus-within {
+  border-color: var(--primary-color);
+}
+
+.tags-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.tags-list:empty {
+  margin-bottom: 0;
+}
+
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  padding: 3px 10px;
+  background: var(--primary-light);
+  color: var(--primary-color);
+  border-radius: 6px;
+  font-weight: 500;
+}
+
+.tag-remove {
+  background: none;
+  border: none;
+  color: var(--primary-color);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 0 2px;
+  opacity: 0.6;
+}
+
+.tag-remove:hover {
+  opacity: 1;
+}
+
+.tag-input {
+  border: none !important;
+  padding: 4px 0 !important;
+  font-size: 14px;
+  width: 100%;
+}
+
+.tag-input:focus {
+  outline: none;
+  border: none !important;
+}
+
+.tag-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.tag-suggestion {
+  font-size: 12px;
+  padding: 2px 10px;
+  background: #f5f5f0;
+  color: var(--text-light);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.tag-suggestion:hover {
+  background: var(--primary-light);
+  color: var(--primary-color);
 }
 
 /* 封面上传 */

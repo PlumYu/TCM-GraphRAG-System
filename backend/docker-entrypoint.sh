@@ -23,6 +23,21 @@ d.close()
 done
 echo "✅ Neo4j 已就绪"
 
+# ── 先启动 uvicorn（后台），让 healthcheck 立即可用 ──
+echo "🚀 启动 uvicorn（后台）..."
+"$@" &
+UVICORN_PID=$!
+
+# 等待 uvicorn 端口就绪
+echo "⏳ 等待 uvicorn 端口 8000 ..."
+for i in $(seq 1 60); do
+  if curl -sf http://localhost:8000/api/health > /dev/null 2>&1; then
+    echo "✅ uvicorn 已就绪"
+    break
+  fi
+  sleep 2
+done
+
 # ── 首次启动执行数据初始化（标记文件防止重复） ──
 INIT_FLAG="/app/.initialized"
 if [ ! -f "$INIT_FLAG" ]; then
@@ -37,23 +52,27 @@ if [ ! -f "$INIT_FLAG" ]; then
 
   # 2. 导入药品数据到 MySQL
   python scripts/init_db_data.py
-  echo "✅ [1/5] 药品数据导入完成"
+  echo "✅ [1/6] 药品数据导入完成"
 
   # 3. 解析注意事项 → 填充 warning 布尔字段
   python scripts/parse_precautions.py
-  echo "✅ [2/5] 注意事项解析完成"
+  echo "✅ [2/6] 注意事项解析完成"
 
   # 4. 注入十八反/十九畏到 Neo4j
   python scripts/import_risk_data.py
-  echo "✅ [3/5] 配伍禁忌导入完成"
+  echo "✅ [3/6] 配伍禁忌导入完成"
 
   # 5. MySQL → Neo4j 全量同步
   python sync_mysql_to_neo4j.py
-  echo "✅ [4/5] MySQL → Neo4j 同步完成"
+  echo "✅ [4/6] MySQL → Neo4j 同步完成"
 
   # 6. 导入证候数据
   python scripts/import_syndrome_data.py
-  echo "✅ [5/5] 证候数据导入完成"
+  echo "✅ [5/6] 证候数据导入完成"
+
+  # 7. 导入种子文章
+  python scripts/seed_articles.py
+  echo "✅ [6/6] 种子文章导入完成"
 
   touch "$INIT_FLAG"
   echo ""
@@ -63,5 +82,5 @@ if [ ! -f "$INIT_FLAG" ]; then
   echo ""
 fi
 
-# ── 启动主服务 ──
-exec "$@"
+# ── 将 uvicorn 拉回前台 ──
+wait $UVICORN_PID

@@ -22,6 +22,7 @@ class ArticleCreate(BaseModel):
     content: str
     cover_image: Optional[str] = None
     status: str = "draft"
+    tags: list[str] = []
 
 
 class ArticleUpdate(BaseModel):
@@ -30,6 +31,7 @@ class ArticleUpdate(BaseModel):
     content: Optional[str] = None
     cover_image: Optional[str] = None
     status: Optional[str] = None
+    tags: Optional[list[str]] = None
 
 
 class ArticleOut(BaseModel):
@@ -43,6 +45,7 @@ class ArticleOut(BaseModel):
     published_at: Optional[datetime]
     view_count: int
     created_at: datetime
+    tags: list[str] = []
 
     model_config = {"from_attributes": True}
 
@@ -56,11 +59,75 @@ class ArticleListItem(BaseModel):
     published_at: Optional[datetime]
     view_count: int
     created_at: datetime
+    tags: list[str] = []
+    is_recommended: bool = False
+    matched_tags: list[str] = []
 
     model_config = {"from_attributes": True}
 
 
 # ── 公开接口（登录用户） ──
+
+def _normalize_constitution(s: str) -> str:
+    """去掉末尾的'质'，如 '气虚质' → '气虚'"""
+    return s[:-1] if s.endswith("质") else s
+
+
+@router.get("/articles/recommended")
+async def recommended_articles(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=50),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """根据用户体质标签推荐文章，匹配度高的排前面"""
+    # 用户体质标签（归一化）
+    user_constitutions = user.constitutions or []
+    user_tags = {_normalize_constitution(c) for c in user_constitutions if c and c != "未知"}
+
+    # 查出所有已发布文章
+    stmt = (
+        select(Article)
+        .where(Article.status == "published", Article.deleted_at.is_(None))
+    )
+    result = await db.execute(stmt)
+    articles = result.scalars().all()
+
+    # 计算匹配分并排序
+    scored = []
+    for a in articles:
+        article_tags = set(a.tags or [])
+        # 双向匹配：文章 tag 可能带或不带"质"
+        normalized_article_tags = {_normalize_constitution(t) for t in article_tags}
+        matched = user_tags & normalized_article_tags
+        scored.append((len(matched), list(matched), a))
+
+    # 按匹配分降序 → 发布时间降序
+    scored.sort(key=lambda x: (x[0], x[2].published_at or datetime.min), reverse=True)
+
+    total = len(scored)
+    offset = (page - 1) * page_size
+    page_items = scored[offset: offset + page_size]
+
+    items = [
+        ArticleListItem(
+            id=a.id,
+            title=a.title,
+            summary=a.summary,
+            cover_image=a.cover_image,
+            author_name=a.author.username if a.author else "未知",
+            published_at=a.published_at,
+            view_count=a.view_count,
+            created_at=a.created_at,
+            tags=a.tags or [],
+            is_recommended=score > 0,
+            matched_tags=matched,
+        )
+        for score, matched, a in page_items
+    ]
+
+    return {"code": 200, "data": {"items": items, "total": total, "page": page, "page_size": page_size}}
+
 
 @router.get("/articles")
 async def list_articles(
@@ -100,6 +167,7 @@ async def list_articles(
             published_at=a.published_at,
             view_count=a.view_count,
             created_at=a.created_at,
+            tags=a.tags or [],
         )
         for a in articles
     ]
@@ -145,6 +213,7 @@ async def get_article(
             published_at=article.published_at,
             view_count=article.view_count,
             created_at=article.created_at,
+            tags=article.tags or [],
         ),
     }
 
@@ -186,6 +255,7 @@ async def admin_list_articles(
             published_at=a.published_at,
             view_count=a.view_count,
             created_at=a.created_at,
+            tags=a.tags or [],
         )
         for a in articles
     ]
@@ -208,6 +278,7 @@ async def create_article(
         author_id=admin.id,
         status=body.status,
         published_at=datetime.now() if body.status == "published" else None,
+        tags=body.tags,
     )
     db.add(article)
     await db.commit()

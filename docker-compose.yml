@@ -60,10 +60,10 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
-      interval: 10s
-      timeout: 5s
+      interval: 15s
+      timeout: 10s
       retries: 30
-      start_period: 60s
+      start_period: 300s
     volumes:
       - uploads_data:/app/uploads
 

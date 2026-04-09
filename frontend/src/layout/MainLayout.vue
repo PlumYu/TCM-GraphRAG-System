@@ -19,13 +19,13 @@
         <router-link to="/memories" class="nav-item" active-class="active">
           🧠 记忆管理
         </router-link>
-        <router-link to="/documents" class="nav-item" active-class="active">
+        <router-link v-if="hasRole(authStore.userRole, 'doctor')" to="/documents" class="nav-item" active-class="active">
           📄 文档管理
         </router-link>
         <router-link to="/graph" class="nav-item" active-class="active">
           📊 知识图谱
         </router-link>
-        <router-link v-if="isSuperuser" to="/admin" class="nav-item" active-class="active">
+        <router-link v-if="hasRole(authStore.userRole, 'admin')" to="/admin" class="nav-item" active-class="active">
           ⚙️ 管理后台
         </router-link>
       </nav>
@@ -49,36 +49,38 @@
 import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { userApi } from "../api/user";
+import { useAuthStore, hasRole } from "../stores/authStore";
 
 const router = useRouter();
+const authStore = useAuthStore();
 
 /**
  * 动态获取用户名
  */
 const username = ref(localStorage.getItem("username") || "PlumYu");
 
-/**
- * 当前用户是否为超级用户（控制管理后台入口可见性）
- */
-const isSuperuser = ref(false);
-
 onMounted(async () => {
   const storedName = localStorage.getItem("username");
   if (storedName) {
     username.value = storedName;
   }
-  // 请求用户档案获取管理员标志
+  // 从 /user/profile 获取角色信息（per D-08: 旧 JWT 兼容）
   try {
     const res = await userApi.getProfile();
-    isSuperuser.value = res.data?.is_superuser === true;
+    const profileRole = res.data?.role || "patient";
+    // 同步角色到 authStore（兼容旧 token 用户首次访问）
+    if (profileRole !== authStore.role) {
+      authStore.role = profileRole;
+      localStorage.setItem("role", profileRole);
+    }
   } catch {
-    isSuperuser.value = false;
+    // 获取失败不影响页面展示，使用 localStorage 中的角色
   }
 });
 
 const handleLogout = () => {
   if (confirm("确定要退出登录吗？")) {
-    localStorage.clear();
+    authStore.logout();
     router.push("/login");
   }
 };

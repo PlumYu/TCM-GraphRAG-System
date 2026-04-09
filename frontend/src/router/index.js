@@ -1,12 +1,13 @@
 // frontend/src/router/index.js
 import { createRouter, createWebHistory } from "vue-router";
+import { hasRole } from "../stores/authStore";
 // 引入页面组件
 import Login from "../views/Login.vue";
 import Register from "../views/Register.vue";
 import Home from "../views/Home.vue";
 import Chat from "../views/Chat.vue";
 import MainLayout from "../layout/MainLayout.vue";
-import Graph from "../views/Graph.vue"; // 新增知识图谱页组件
+import Graph from "../views/Graph.vue";
 import ConstitutionTest from "../views/ConstitutionTest.vue";
 import Profile from "../views/Profile.vue";
 import Memories from "../views/Memories.vue";
@@ -39,9 +40,9 @@ const routes = [
       { path: "chat", component: Chat },
       { path: "profile", component: Profile },
       { path: "memories", component: Memories },
-      { path: "documents", component: Documents },
-      { path: "graph", component: Graph }, // 懒加载知识图谱页
-      { path: "admin", component: Admin },
+      { path: "documents", component: Documents, meta: { requiredRole: "doctor" } },
+      { path: "graph", component: Graph },
+      { path: "admin", component: Admin, meta: { requiredRole: "admin" } },
     ],
   },
 ];
@@ -55,17 +56,26 @@ const router = createRouter({
 router.beforeEach((to, from, next) => {
   const token = localStorage.getItem("token");
 
-  // 如果要去 登录 或 注册，直接放行
+  // 登录和注册页直接放行
   if (to.path === "/login" || to.path === "/register") {
-    next();
-  } else {
-    // 否则必须要有 token
-    if (!token) {
-      next("/login"); // 没登录就踢回 /login
-    } else {
-      next();
+    return next();
+  }
+
+  // 未登录踢回登录页
+  if (!token) {
+    return next("/login");
+  }
+
+  // D-11: 角色权限检查
+  const requiredRole = to.meta?.requiredRole;
+  if (requiredRole) {
+    const userRole = localStorage.getItem("role") || "patient";
+    if (!hasRole(userRole, requiredRole)) {
+      return next("/home");
     }
   }
+
+  next();
 });
 
 export default router;

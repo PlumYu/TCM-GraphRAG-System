@@ -77,6 +77,9 @@
                 msg.role === 'user' ? 'shadow-bubble' : 'ai-content',
               ]"
             >
+              <div v-if="msg.role === 'user' && msg.imageUrls && msg.imageUrls.length" class="msg-images">
+                <img v-for="(imgUrl, iIdx) in msg.imageUrls" :key="iIdx" :src="imgUrl" class="msg-image-thumb" />
+              </div>
               <MarkdownRenderer
                 v-if="msg.role === 'ai' && msg.content"
                 :content="msg.content"
@@ -119,31 +122,46 @@
           <span>📋 已附带舌诊结果</span>
           <button class="tongue-clear-btn" @click="tongueResult = ''">✕</button>
         </div>
-        <div class="input-wrapper">
-          <button class="icon-btn" @click="$refs.tongueInput.click()" title="舌象拍照分析">📷</button>
-          <input
-            ref="tongueInput"
-            type="file"
-            accept="image/*"
-            style="display: none"
-            @change="handleTongueUpload"
-          />
-          <button class="icon-btn" :class="{ recording: isRecording }" @click="toggleRecording" title="语音输入">
-            {{ isRecording ? '⏹️' : '🎙️' }}
-          </button>
-          <input
+        <div class="input-box">
+          <div v-if="pendingImages.length" class="image-preview-list">
+            <div v-for="(img, idx) in pendingImages" :key="idx" class="image-preview-item">
+              <img :src="img.url" class="preview-thumb" />
+              <button class="preview-remove" @click="removePendingImage(idx)">✕</button>
+            </div>
+          </div>
+          <textarea
             v-model="userInput"
-            @keyup.enter="sendMessage"
+            @keydown.enter.exact.prevent="sendMessage"
             placeholder="给小元发送消息..."
             :disabled="loadingSessions.has(currentSessionId)"
-          />
-          <button
-            @click="sendMessage"
-            class="send-btn"
-            :disabled="loadingSessions.has(currentSessionId) || !userInput"
-          >
-            发送
-          </button>
+            rows="1"
+            ref="textareaRef"
+            @input="autoResize"
+          ></textarea>
+          <div class="input-toolbar">
+            <div class="toolbar-left">
+              <button class="tool-btn" @click="$refs.tongueInput.click()" title="上传图片">📷</button>
+              <input
+                ref="tongueInput"
+                type="file"
+                accept="image/*"
+                multiple
+                style="display: none"
+                @change="handleImageSelect"
+              />
+              <button class="tool-btn" :class="{ recording: isRecording }" @click="toggleRecording" title="语音输入">
+                {{ isRecording ? '⏹️' : '🎙️' }}
+              </button>
+              <span v-if="isRecording" class="recording-timer">{{ recordingTime }}s 录音中...</span>
+            </div>
+            <button
+              @click="sendMessage"
+              class="send-btn"
+              :disabled="loadingSessions.has(currentSessionId) || (!userInput && !pendingImages.length)"
+            >
+              ➤
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -168,8 +186,12 @@ const chatData = ref({}); // 💡 新增：字典结构存所有会话
 const loadingSessions = ref(new Set()); // 💡 新增：锁定正在生成的会话
 const tongueResult = ref(""); // 舌诊分析结果
 const isRecording = ref(false);
+const recordingTime = ref(0);
+const pendingImages = ref([]);
+const textareaRef = ref(null);
 let mediaRecorder = null;
 let audioChunks = [];
+let recordingTimer = null;
 // 💡 新增：动态计算当前该显示的聊天记录
 const chatHistory = computed(
   () => chatData.value[currentSessionId.value] || [],
@@ -218,6 +240,8 @@ const switchSession = async (sessionId) => {
 const toggleRecording = async () => {
   if (isRecording.value) {
     isRecording.value = false;
+    clearInterval(recordingTimer);
+    recordingTime.value = 0;
     if (mediaRecorder && mediaRecorder.state !== "inactive") {
       mediaRecorder.stop();
     }
@@ -232,7 +256,7 @@ const toggleRecording = async () => {
     };
     mediaRecorder.onstop = async () => {
       stream.getTracks().forEach((t) => t.stop());
-      const blob = new Blob(audioChunks, { type: "audio/wav" });
+      const blob = new Blob(audioChunks, { type: "audio/webm" });
       try {
         const res = await speechApi.recognize(blob);
         if (res.success && res.text) {
@@ -244,56 +268,150 @@ const toggleRecording = async () => {
     };
     mediaRecorder.start();
     isRecording.value = true;
+    recordingTime.value = 0;
+    recordingTimer = setInterval(() => {
+      recordingTime.value++;
+    }, 1000);
   } catch {
     console.error("无法获取麦克风权限");
   }
 };
 
-const handleTongueUpload = async (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
+const handleImageSelect = (e) => {
+  const files = Array.from(e.target.files);
+  if (!files.length) return;
   e.target.value = "";
-  const reqSessionId = currentSessionId.value;
-  if (!chatData.value[reqSessionId]) chatData.value[reqSessionId] = [];
-  chatData.value[reqSessionId].push({
-    role: "ai",
-    content: "📷 正在分析舌象照片，请稍候...",
-    statuses: [],
-    graphData: null,
-  });
-  scrollToBottom();
-  try {
-    const res = await tongueApi.analyze(file);
-    chatData.value[reqSessionId][chatData.value[reqSessionId].length - 1].content =
-      res.success
-        ? "📋 **舌诊分析结果**\n\n" + res.analysis + "\n\n> 该结果已自动附带到下次问诊中"
-        : "❌ " + res.analysis;
-    if (res.success) tongueResult.value = res.analysis;
-  } catch {
-    chatData.value[reqSessionId][chatData.value[reqSessionId].length - 1].content =
-      "❌ 舌象分析失败，请检查网络连接";
+  for (const file of files) {
+    if (file.size > 10 * 1024 * 1024) {
+      chatData.value[currentSessionId.value]?.push({
+        role: "ai", content: `❌ 图片 ${file.name} 大小超过 10MB，已跳过`, statuses: [], graphData: null,
+      });
+      continue;
+    }
+    if (pendingImages.value.length >= 5) {
+      chatData.value[currentSessionId.value]?.push({
+        role: "ai", content: "❌ 最多同时上传 5 张图片", statuses: [], graphData: null,
+      });
+      break;
+    }
+    pendingImages.value.push({ file, url: URL.createObjectURL(file) });
   }
-  scrollToBottom();
 };
 
+const removePendingImage = (idx) => {
+  const removed = pendingImages.value.splice(idx, 1);
+  if (removed[0]?.url) URL.revokeObjectURL(removed[0].url);
+};
+
+const clearAllPendingImages = () => {
+  pendingImages.value.forEach((img) => URL.revokeObjectURL(img.url));
+  pendingImages.value = [];
+};
+
+const autoResize = () => {
+  const el = textareaRef.value;
+  if (!el) return;
+  el.style.height = "auto";
+  el.style.height = Math.min(el.scrollHeight, 120) + "px";
+};
+
+const fileToBase64 = (file) => new Promise((resolve) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result);
+  reader.readAsDataURL(file);
+});
+
 const sendMessage = async () => {
-  if (!userInput.value.trim()) return;
-  const question = userInput.value;
+  const hasText = userInput.value.trim();
+  const hasImages = pendingImages.value.length > 0;
+  if (!hasText && !hasImages) return;
 
-  // 🚨 1. 锁定当前请求的房间号，不管用户怎么切页面，这个请求都认准这个房间
   const reqSessionId = currentSessionId.value;
+  if (!chatData.value[reqSessionId]) chatData.value[reqSessionId] = [];
 
-  // 初始化当前房间的数据池（如果还没有的话）
-  if (!chatData.value[reqSessionId]) {
-    chatData.value[reqSessionId] = [];
+  // 收集图片 base64 用于聊天记录展示
+  let imageUrls = [];
+  let imageFiles = [];
+  if (hasImages) {
+    imageFiles = pendingImages.value.map((img) => img.file);
+    imageUrls = await Promise.all(imageFiles.map(fileToBase64));
+    clearAllPendingImages();
   }
 
-  // 🚨 2. 数据推入全局字典（而不是原来的一维 chatHistory），并加上 statuses 数组
+  // 用户消息：包含图片缩略图 + 文字
+  const userContent = hasText ? userInput.value : "📷 图片分析";
   chatData.value[reqSessionId].push({
     role: "user",
-    content: question,
+    content: userContent,
+    imageUrls: imageUrls.length ? imageUrls : undefined,
     statuses: [],
   });
+  scrollToBottom();
+
+  // 如果有图片，先逐张调 Qwen-VL 识别
+  let imageAnalysisResults = [];
+  if (imageFiles.length) {
+    const aiIdx = chatData.value[reqSessionId].push({
+      role: "ai", content: "", statuses: ["正在调用 Qwen-VL 视觉模型识别图片..."], graphData: null,
+    }) - 1;
+    loadingSessions.value.add(reqSessionId);
+    scrollToBottom();
+
+    for (const file of imageFiles) {
+      try {
+        const res = await tongueApi.analyze(file);
+        if (res.success) {
+          const isTongue = /舌色|苔质|舌形|润燥|舌象/.test(res.analysis);
+          if (isTongue) {
+            tongueResult.value = res.analysis;
+            imageAnalysisResults.push("[舌诊] " + res.analysis);
+          } else {
+            imageAnalysisResults.push(res.analysis);
+          }
+        } else {
+          imageAnalysisResults.push("识别失败: " + res.analysis);
+        }
+      } catch {
+        imageAnalysisResults.push("图片分析失败，请检查网络连接");
+      }
+    }
+
+    // 展示图片识别结果
+    const allAnalysis = imageAnalysisResults.join("\n\n---\n\n");
+    const hasTongue = imageAnalysisResults.some((r) => r.startsWith("[舌诊]"));
+    if (!hasText) {
+      // 仅图片无文字
+      if (hasTongue) {
+        chatData.value[reqSessionId][aiIdx].content =
+          "📋 **舌诊分析结果**\n\n" + allAnalysis.replace(/\[舌诊\] /g, "") + "\n\n> 该结果已自动附带到下次问诊中";
+        loadingSessions.value.delete(reqSessionId);
+        scrollToBottom();
+        return;
+      }
+      // 非舌头图片：展示结果后自动传给 Agent
+      chatData.value[reqSessionId][aiIdx].content =
+        "📋 **图片识别结果**\n\n" + allAnalysis + "\n\n> 正在为您进一步分析...";
+      loadingSessions.value.delete(reqSessionId);
+      scrollToBottom();
+      // 把识别结果作为问题发给 Agent
+      userInput.value = "根据以下图片识别结果，给出中医相关建议：\n" + allAnalysis;
+      await sendMessage();
+      return;
+    }
+
+    // 有图片也有文字：展示识别结果，继续用文字+识别结果一起发给 Agent
+    chatData.value[reqSessionId][aiIdx].content =
+      "📋 **图片识别结果**\n\n" + allAnalysis.replace(/\[舌诊\] /g, "");
+    loadingSessions.value.delete(reqSessionId);
+    scrollToBottom();
+  }
+
+  // 文字消息发送（合并图片识别结果）
+  let question = userInput.value;
+  if (imageAnalysisResults.length) {
+    const cleanResults = imageAnalysisResults.map((r) => r.replace(/^\[舌诊\] /, "")).join("\n");
+    question = question + "\n\n[附带图片识别结果]\n" + cleanResults;
+  }
 
   const aiMsgIndex =
     chatData.value[reqSessionId].push({
@@ -586,6 +704,20 @@ onMounted(async () => {
   color: #ffffff;
   border-top-right-radius: 2px;
 }
+.msg-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.msg-image-thumb {
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.3);
+  cursor: pointer;
+}
 
 /* 🚨 AI 正文样式（Gemini 风格：无背景框，直接白底黑字展开） */
 .ai-content {
@@ -686,78 +818,142 @@ onMounted(async () => {
   }
 }
 
-/* 底部输入框 */
+/* 底部输入框 - Gemini 风格 */
 .input-area {
   position: absolute;
   bottom: 0;
   left: 0;
   width: 100%;
-  padding: 24px 0 32px 0;
+  padding: 16px 0 24px 0;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, #ffffff 30%);
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
 }
-.input-wrapper {
+.input-box {
   width: 100%;
   max-width: 800px;
-  display: flex;
-  gap: 12px;
-  padding: 0 24px;
-}
-input {
-  flex: 1;
+  margin: 0 24px;
   background: #ffffff;
   border: 1px solid var(--border-color);
-  padding: 16px 20px;
-  color: var(--text-main);
-  border-radius: 16px;
-  outline: none;
-  font-size: 15px;
+  border-radius: 24px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
-  transition: all 0.3s;
+  overflow: hidden;
+  transition: border-color 0.3s, box-shadow 0.3s;
 }
-input:focus {
+.input-box:focus-within {
   border-color: var(--primary-color);
   box-shadow: 0 4px 20px rgba(139, 69, 19, 0.15);
 }
-.send-btn {
-  padding: 0 28px;
-  background: var(--primary-color);
-  color: white;
-  border-radius: 16px;
-  border: none;
-  cursor: pointer;
-  font-weight: bold;
-  font-size: 15px;
-  box-shadow: 0 4px 12px rgba(139, 69, 19, 0.2);
+.image-preview-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--bg-color);
+  border-bottom: 1px solid var(--border-light);
 }
-.send-btn:disabled {
-  background: var(--text-light);
-  cursor: not-allowed;
-  box-shadow: none;
+.image-preview-item {
+  position: relative;
+  width: 56px;
+  height: 56px;
 }
-.icon-btn {
-  width: 44px;
-  height: 44px;
+.image-preview-item .preview-thumb {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 8px;
   border: 1px solid var(--border-color);
-  border-radius: 12px;
-  background: #fff;
+}
+.image-preview-item .preview-remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(0,0,0,0.55);
+  color: #fff;
+  border: none;
+  font-size: 11px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.image-preview-item .preview-remove:hover { background: #ef4444; }
+.input-box textarea {
+  width: 100%;
+  border: none;
+  outline: none;
+  padding: 14px 18px;
+  font-size: 15px;
+  color: var(--text-main);
+  resize: none;
+  line-height: 1.5;
+  min-height: 24px;
+  max-height: 120px;
+  background: transparent;
+  font-family: inherit;
+}
+.input-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+}
+.toolbar-left {
+  display: flex;
+  gap: 4px;
+}
+.tool-btn {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
   cursor: pointer;
   font-size: 18px;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s;
-  flex-shrink: 0;
+  transition: background 0.2s;
 }
-.icon-btn:hover {
-  background: var(--border-light);
-  border-color: var(--primary-color);
+.tool-btn:hover {
+  background: var(--bg-color);
 }
-.icon-btn.recording {
+.tool-btn.recording {
   background: #fef2f2;
-  border-color: #ef4444;
   animation: pulse-record 1s infinite;
+}
+.recording-timer {
+  font-size: 13px;
+  color: #ef4444;
+  font-weight: 500;
+  animation: pulse 1.5s infinite;
+  white-space: nowrap;
+}
+.send-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--primary-color);
+  color: white;
+  border: none;
+  cursor: pointer;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(139, 69, 19, 0.2);
+  transition: all 0.2s;
+}
+.send-btn:hover { background: var(--primary-hover); }
+.send-btn:disabled {
+  background: var(--text-light);
+  cursor: not-allowed;
+  box-shadow: none;
 }
 @keyframes pulse-record {
   0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.3); }

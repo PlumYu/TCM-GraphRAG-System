@@ -1,7 +1,7 @@
 <template>
   <div class="test-wrapper">
     <transition name="fade-scale" mode="out-in">
-      <div v-if="!testStarted && !isFinished" class="mode-selector">
+      <div v-if="!testStarted && !isFinished && !tongueAnalyzing && !tongueResult" class="mode-selector">
         <div class="selector-header">
           <div class="logo-icon">🌿</div>
           <h1>建立您的体质档案</h1>
@@ -29,7 +29,26 @@
             </div>
             <div class="card-arrow">开始测试 →</div>
           </div>
+
+          <div class="mode-card tongue" @click="triggerTongueUpload">
+            <div class="card-tag tongue-tag">AI 视觉</div>
+            <div class="card-icon">📷</div>
+            <div class="card-content">
+              <h3>舌诊测体质</h3>
+              <p class="duration">拍照即出 · 秒级分析</p>
+              <span class="desc">上传舌头照片，AI 视觉大模型智能辨识体质</span>
+            </div>
+            <div class="card-arrow">上传照片 →</div>
+          </div>
         </div>
+
+        <input
+          ref="tongueFileInput"
+          type="file"
+          accept="image/*"
+          style="display: none"
+          @change="handleTongueFile"
+        />
       </div>
 
       <div v-else-if="testStarted && !isFinished" class="test-container">
@@ -82,6 +101,56 @@
             </div>
           </div>
         </transition>
+      </div>
+
+      <div v-else-if="tongueAnalyzing" class="display-container">
+        <div class="finish-card">
+          <div class="finish-anim">🔍</div>
+          <h2>AI 舌诊分析中…</h2>
+          <p>Qwen-VL 视觉大模型正在识别您的舌象特征，请稍候</p>
+          <div class="loading-dots">
+            <span></span><span></span><span></span>
+          </div>
+        </div>
+      </div>
+
+      <div v-else-if="tongueResult" class="display-container">
+        <div class="result-card">
+          <div class="result-header">
+            <div class="result-icon">{{ tongueValid ? '👅' : '⚠️' }}</div>
+            <h2>{{ tongueValid ? '舌诊体质报告' : '图片识别提示' }}</h2>
+            <div v-if="tongueValid && resultConstitutions.length" class="tag-group">
+              <span
+                v-for="tag in resultConstitutions"
+                :key="tag"
+                class="res-tag"
+              >
+                {{ tag }}
+              </span>
+            </div>
+          </div>
+
+          <div class="result-body tongue-analysis">
+            <div v-html="renderedTongueResult"></div>
+          </div>
+
+          <div v-if="tongueValid && resultConstitutions.length" class="confirm-section">
+            <p class="confirm-hint">是否将此结果更新为您的体质档案？</p>
+            <div class="confirm-buttons">
+              <Button class="confirm-btn" :loading="tongueSaving" @click="confirmTongueSave">
+                确认更新档案
+              </Button>
+              <button class="reject-btn" @click="resetTest">
+                放弃，重新测评
+              </button>
+            </div>
+          </div>
+
+          <div v-else class="result-footer">
+            <p class="invalid-hint">请上传清晰的舌头正面照片以获得准确分析</p>
+            <button class="retest-link" @click="resetTest">重新上传</button>
+          </div>
+        </div>
       </div>
 
       <div v-else class="display-container">
@@ -152,6 +221,7 @@ import { ref, computed, reactive, onMounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { SimpleQuestions, ProQuestions } from "../utils/tcmQuestions";
 import { userApi } from "../api/user";
+import { tongueApi } from "../api/tongue";
 import { Message } from "../utils/message";
 import Button from "../components/Button.vue";
 
@@ -166,6 +236,11 @@ const mode = ref("simple");
 const currentIndex = ref(0);
 const answers = reactive({});
 const resultConstitutions = ref([]); // 🌟 新增：存储结果数据
+const tongueAnalyzing = ref(false);
+const tongueResult = ref("");
+const tongueFileInput = ref(null);
+const tongueValid = ref(false);
+const tongueSaving = ref(false);
 
 // 计算属性逻辑
 const questions = computed(() =>
@@ -230,7 +305,71 @@ const resetTest = () => {
   testStarted.value = false;
   isFinished.value = false;
   resultConstitutions.value = [];
+  tongueAnalyzing.value = false;
+  tongueResult.value = "";
 };
+
+// 舌诊测体质
+const triggerTongueUpload = () => {
+  tongueFileInput.value?.click();
+};
+
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+
+const handleTongueFile = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  e.target.value = "";
+
+  if (file.size > MAX_FILE_SIZE) {
+    Message.error("图片大小不能超过 10MB，请压缩后重试");
+    return;
+  }
+
+  tongueAnalyzing.value = true;
+  tongueResult.value = "";
+  resultConstitutions.value = [];
+
+  try {
+    const res = await tongueApi.constitutionTest(file);
+    const data = res.data;
+    tongueValid.value = data.valid;
+    resultConstitutions.value = data.constitutions || [];
+    tongueResult.value = data.analysis || "";
+  } catch (err) {
+    Message.error("舌诊分析失败，请检查网络或重试");
+    tongueResult.value = "";
+  } finally {
+    tongueAnalyzing.value = false;
+  }
+};
+
+const confirmTongueSave = async () => {
+  tongueSaving.value = true;
+  try {
+    await tongueApi.constitutionSave(resultConstitutions.value);
+    Message.success("体质档案已更新！");
+    // 刷新页面，由 onMounted 从数据库加载最新档案并展示
+    router.go(0);
+  } catch (err) {
+    Message.error("档案保存失败，请重试");
+  } finally {
+    tongueSaving.value = false;
+  }
+};
+
+// 简易 Markdown → HTML（处理加粗、标题、列表）
+const renderedTongueResult = computed(() => {
+  if (!tongueResult.value) return "";
+  return tongueResult.value
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/^### (.+)$/gm, '<h4 style="margin:12px 0 6px;color:#059669">$1</h4>')
+    .replace(/^## (.+)$/gm, '<h3 style="margin:14px 0 8px;color:#059669">$1</h3>')
+    .replace(/^# (.+)$/gm, '<h3 style="margin:16px 0 8px;color:#059669">$1</h3>')
+    .replace(/^- (.+)$/gm, "<li>$1</li>")
+    .replace(/^(\d+)\. (.+)$/gm, "<li>$2</li>")
+    .replace(/\n/g, "<br>");
+});
 
 // 调理建议快速映射
 const getQuickAdvice = (type) => {
@@ -288,7 +427,7 @@ onMounted(async () => {
 /* 模式选择样式保持不变 */
 .mode-selector {
   width: 100%;
-  max-width: 700px;
+  max-width: 900px;
 }
 .selector-header {
   text-align: center;
@@ -309,7 +448,7 @@ onMounted(async () => {
 }
 .mode-cards {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr;
   gap: 24px;
 }
 .mode-card {
@@ -610,5 +749,81 @@ onMounted(async () => {
 .slide-fade-leave-to {
   transform: translateX(-20px);
   opacity: 0;
+}
+
+/* 舌诊卡片 */
+.mode-card.tongue:hover {
+  border-color: #8b5cf6;
+}
+.tongue-tag {
+  background: #8b5cf6 !important;
+}
+.loading-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 24px;
+}
+.loading-dots span {
+  width: 10px;
+  height: 10px;
+  background: #10b981;
+  border-radius: 50%;
+  animation: dotBounce 1.4s infinite ease-in-out both;
+}
+.loading-dots span:nth-child(1) { animation-delay: 0s; }
+.loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+.loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes dotBounce {
+  0%, 80%, 100% { transform: scale(0.4); opacity: 0.3; }
+  40% { transform: scale(1); opacity: 1; }
+}
+.tongue-analysis {
+  text-align: left;
+  line-height: 1.8;
+  font-size: 14px;
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.confirm-section {
+  margin-top: 30px;
+  text-align: center;
+}
+.confirm-hint {
+  font-size: 15px;
+  color: var(--text-main);
+  margin-bottom: 16px;
+  font-weight: 500;
+}
+.confirm-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.confirm-btn {
+  width: 100%;
+  height: 50px;
+  font-size: 17px;
+  border-radius: 16px !important;
+}
+.reject-btn {
+  background: none;
+  border: 1px solid var(--border-color);
+  color: var(--text-light);
+  padding: 12px;
+  border-radius: 16px;
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.2s;
+}
+.reject-btn:hover {
+  border-color: #ef4444;
+  color: #ef4444;
+}
+.invalid-hint {
+  color: var(--text-light);
+  font-size: 14px;
+  margin-bottom: 16px;
 }
 </style>

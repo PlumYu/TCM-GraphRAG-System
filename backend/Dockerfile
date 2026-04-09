@@ -7,7 +7,7 @@ RUN sed -i 's|deb.debian.org|mirrors.aliyun.com|g' /etc/apt/sources.list.d/debia
 
 # 系统依赖
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc default-libmysqlclient-dev curl && \
+    gcc default-libmysqlclient-dev curl ffmpeg && \
     rm -rf /var/lib/apt/lists/*
 
 # 先装依赖（利用 Docker 缓存）+ 国内 pip 镜像

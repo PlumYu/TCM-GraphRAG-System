@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, EmailStr, Field
 
 from app.core.security import create_access_token, get_password_hash, verify_password
-from app.models.user import User
+from app.models.user import User, UserRole
 
 router = APIRouter()
 
@@ -34,6 +34,7 @@ class Token(BaseModel):
     access_token: str
     token_type: str
     username: str
+    role: str
 
 
 # --- 2. 注册端点 ---
@@ -62,11 +63,14 @@ async def register(user_data: UserCreate):
     await new_user.save()
 
     # 生成 token，实现注册后自动登录
-    access_token = create_access_token(subject=new_user.username)
+    access_token = create_access_token(
+        subject=new_user.username, role=UserRole.PATIENT.value
+    )
     return {
         "access_token": access_token,
         "token_type": "bearer",
         "username": new_user.username,
+        "role": UserRole.PATIENT.value,
     }
 
 
@@ -86,9 +90,10 @@ async def login(user_data: UserLogin):
         )
 
     # 生成 token
-    access_token = create_access_token(subject=user.username)
+    access_token = create_access_token(subject=user.username, role=user.role.value)
     return {
         "access_token": access_token,
         "token_type": "bearer",
         "username": user.username,
+        "role": user.role.value,
     }

@@ -7,7 +7,7 @@ from jwt import InvalidTokenError
 
 from app.core.config import settings
 from app.core.security import ALGORITHM
-from app.models.user import User
+from app.models.user import ROLE_HIERARCHY, User, UserRole
 from app.services.document_service import DocumentService
 from app.services.graph_service import TCMGraphService
 from app.services.hybrid_retrieval import HybridRetrievalService
@@ -42,6 +42,14 @@ async def get_current_user(
     user = await User.get_or_none(username=username)
     if user is None:
         raise credentials_exception
+
+    # D-07: 旧 JWT 无 role claim 时，从 DB 获取角色（迁移后默认 patient）
+    role_claim: str | None = payload.get("role")
+    if role_claim is not None:
+        try:
+            user.role = UserRole(role_claim)
+        except ValueError:
+            user.role = UserRole.PATIENT
 
     return user
 
@@ -112,3 +120,21 @@ async def get_superuser(
             detail="Admin access required",
         )
     return user
+
+
+def require_role(minimum_role: UserRole):
+    """工厂函数：返回检查用户角色层级是否达到最低要求的 FastAPI 依赖。"""
+
+    async def _role_dependency(
+        user: User = Depends(get_current_user),
+    ) -> User:
+        user_level = ROLE_HIERARCHY.get(user.role, 0)
+        required_level = ROLE_HIERARCHY[minimum_role]
+        if user_level < required_level:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Requires {minimum_role.value} role or higher",
+            )
+        return user
+
+    return _role_dependency

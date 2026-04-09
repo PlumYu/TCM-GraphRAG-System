@@ -67,5 +67,8 @@ async def get_user_profile(current_user: User = Depends(get_current_user)):
             "gender": current_user.gender,
             "constitutions": current_user.constitutions or [],
             "is_superuser": current_user.is_superuser,
+            "role": current_user.role.value
+            if hasattr(current_user.role, "value")
+            else current_user.role,
         },
     }

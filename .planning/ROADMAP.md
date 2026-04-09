@@ -3,7 +3,7 @@
 ## Milestones
 
 - ✅ **v2.0 Production Quality** — Phases 1-4 (shipped 2026-04-06)
-- 🚧 **v2.1 技术债清理与生产加固** — Phases 5-10 (in progress)
+- ✅ **v2.1 技术债清理与生产加固** — Phases 5-10 (completed 2026-04-09)
 
 ## Phases
 
@@ -19,7 +19,7 @@ Full details: [milestones/v2.0-ROADMAP.md](milestones/v2.0-ROADMAP.md)
 
 </details>
 
-### 🚧 v2.1 技术债清理与生产加固 (In Progress)
+### ✅ v2.1 技术债清理与生产加固 (Completed 2026-04-09)
 
 **Milestone Goal:** 清理 v2.0 积累的技术债、修复已知 bug、加固安全性、提升测试覆盖率，为 v3.0 功能迭代和生产上线扫清障碍。
 

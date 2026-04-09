@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: 技术债清理与生产加固
-status: executing
-stopped_at: Phase 9 context gathered
-last_updated: "2026-04-08T07:47:00.051Z"
-last_activity: 2026-04-08 -- Phase 10 execution started
+status: completed
+stopped_at: v2.1 milestone complete
+last_updated: "2026-04-09T00:00:00.000Z"
+last_activity: 2026-04-09 -- v2.1 milestone complete, all 6 phases done
 progress:
   total_phases: 6
-  completed_phases: 5
+  completed_phases: 6
   total_plans: 11
-  completed_plans: 10
-  percent: 83
+  completed_plans: 11
+  percent: 100
 ---
 
 # Project State
@@ -21,16 +21,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-06)
 
 **Core value:** 用户提出中医药相关问题时，系统必须基于知识图谱和向量检索返回有据可查的回答 — 可解释性和准确性是一切功能的基础。
-**Current focus:** Phase 10 — preexisting-test-fix
+**Current focus:** v2.1 complete — ready for v3.0
 
 ## Current Position
 
-Phase: 10 (preexisting-test-fix) — EXECUTING
+Phase: 10 (preexisting-test-fix) — COMPLETE
 Plan: 1 of 1
-Status: Executing Phase 10
-Last activity: 2026-04-08 -- Phase 10 execution started
+Status: v2.1 milestone complete
+Last activity: 2026-04-09 -- v2.1 milestone complete, all phases done + SSE streaming bug fixed
 
-Progress: [========--] 83%
+Progress: [==========] 100%
 
 ## Performance Metrics
 

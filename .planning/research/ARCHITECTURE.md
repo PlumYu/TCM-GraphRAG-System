@@ -1,438 +1,956 @@
-# Architecture Patterns
+# Architecture Patterns: v3.0 Feature Integration
 
-**Domain:** TCM-GraphRAG v2.0 -- Document Processing, Multimodal AI, Task Queues, Multi-Model LLM Routing
-**Researched:** 2026-04-04
-
-## Current Architecture Baseline
-
-Before defining v2.0 components, a precise understanding of the existing system boundaries is essential.
-
-**v1.0 topology:**
-
-```
-[Vue 3 SPA] --SSE/REST--> [FastAPI]
-                              |
-              +---------------+---------------+
-              |               |               |
-        [MySQL 5.7]     [Neo4j 5.15]    [Qdrant 1.17]
-              |               |               |
-         Tortoise ORM    Cypher driver    QdrantClient
-              |               |               |
-        User/Drug/History  Knowledge Graph  BGE-1024 Vectors
-```
-
-**v1.0 singleton services:** `LLMService`, `TCMGraphService`, `VectorService`, `HybridRetrievalService`, `MemoryService` -- all module-level singletons, no dependency injection. This pattern is simple but makes adding new services (like a model router or task queue) straightforward: follow the same singleton pattern, register in lifespan.
-
-**Key constraint from PROJECT.md:** "Not microservices" -- the system stays monolithic. All new components live inside the same FastAPI process, with only Redis and (optionally) Celery workers as external additions.
+**Domain:** 中医药 GraphRAG 系统 -- 辨证论治推理链 + RBAC权限 + 中医教学 + CI/CD
+**Researched:** 2026-04-09
+**Overall confidence:** HIGH (基于已读源码 + 官方文档 + 社区验证)
 
 ---
 
-## Recommended Architecture for v2.0
+## Integration Map: New vs Modified Components
 
-### High-Level Component Diagram
+### Legend
 
-```
-                          [Vue 3 SPA]
-                              |
-                    SSE / REST / File Upload
-                              |
-                         [FastAPI App]
-                              |
-         +--------------------+--------------------+
-         |                    |                     |
-   [Agent Layer]       [Document Pipeline]    [Task Manager]
-         |                    |                     |
-   [Model Router]       [Doc Processor]       [Celery Workers]
-         |                    |                     |
-   +-----+-----+       +-----+-----+          [Redis Broker]
-   |     |     |       |     |     |
- Cloud  Local  Vision  Parse Chunk  Embed
- LLMs   LLMs   LLMs
-   |     |     |       |     |     |
-   +-----+-----+       +-----+-----+
-         |                    |
-   [LLM Pool]          [Vector Ingest]
-                              |
-         +--------------------+--------------------+
-         |                    |                     |
-   [MySQL 5.7]          [Neo4j 5.15]          [Qdrant 1.17]
-                                                    |
-                                              [Redis Cache]
-```
+- **[NEW]** = 全新组件，不影响现有代码
+- **[MODIFY]** = 修改现有文件（需要审慎处理兼容性）
+- **[EXTEND]** = 在现有文件中添加方法/字段（不改动原有逻辑）
 
-### Component Boundaries
+### Backend Changes Summary
 
-| Component | Responsibility | Location | Communicates With |
-|-----------|---------------|----------|-------------------|
-| **Model Router** | Select LLM based on task type, manage provider configs | `app/services/model_router.py` | Agent layer, LLM pool providers |
-| **LLM Pool** | Registry of configured LLM providers (cloud + local) | `app/services/llm_pool.py` | Model Router (called by), external LLM APIs |
-| **Document Pipeline** | Orchestrate parse -> chunk -> embed for uploaded files | `app/services/doc_pipeline.py` | Task Manager (dispatched by), Doc Processor, VectorService |
-| **Doc Processor** | Parse PDF/Word/TXT/MD into structured elements | `app/services/doc_processor.py` | Document Pipeline (called by) |
-| **Task Manager** | Submit, track, and query async tasks | `app/services/task_manager.py` | Celery, Redis, routers (queried by frontend) |
-| **Multimodal Service** | Image recognition (herb ID), future voice/tongue | `app/services/multimodal.py` | Agent tools, Model Router (vision LLM) |
-| **Cache Service** | Redis-based exact-match query cache with TTL | `app/services/cache_service.py` | HybridRetrievalService, chat router |
-| **Agent Layer** (existing, extended) | ReAct loop with new tools for doc search + image | `app/agent/` | Model Router (replaces direct LLMService), new tools |
-| **SSE Event System** (existing, extended) | New event types for task progress, image results | `app/api/sse_events.py` | Chat router, task status endpoint |
+| Feature | New Files | Modified Files | Risk Level |
+|---------|-----------|----------------|------------|
+| 引导式问诊 | `agent/inquiry_graph.py`, `agent/inquiry_state.py`, `agent/inquiry_nodes.py` | `routers/chat.py` [MODIFY], `main.py` [EXTEND], `agent/graph.py` [MODIFY] | HIGH -- 新子图 + checkpointer 引入 |
+| 证型推理 | `tools/syndrome_tools.py` | `services/graph_service.py` [EXTEND], `tools/__init__.py` [EXTEND], `tools/responses.py` [EXTEND] | MEDIUM -- 在已有模式上扩展 |
+| 加减方推荐 | `services/formula_modification_service.py` | `services/graph_service.py` [EXTEND], `tools/retrieval_tools.py` [EXTEND], `tools/responses.py` [EXTEND] | MEDIUM -- 必须经过 conflict_guard |
+| RBAC | `core/rbac.py` | `models/user.py` [MODIFY], `deps.py` [MODIFY], `core/security.py` [EXTEND], migrations | MEDIUM -- 数据模型变更需 migration |
+| PDF 导出 | `services/report_service.py`, `routers/report.py`, `templates/` | `main.py` [EXTEND] | LOW -- 完全独立 |
+| 管理后台增强 | `schemas/admin.py` [EXTEND] | `routers/admin.py` [EXTEND] | LOW -- 纯增量 |
+| 经典医案 | `models/medical_case.py`, `routers/cases.py`, `services/case_service.py`, `schemas/case.py` | `main.py` [EXTEND], `services/graph_service.py` [EXTEND] | LOW -- 三库同步已有先例 |
+| 图谱交互增强 | 无后端新文件 | `services/graph_service.py` [EXTEND] | LOW -- 主要前端工作 |
+| CI/CD | `.github/workflows/ci.yml` | 无 | LOW -- 不涉及应用代码 |
+
+### Frontend Changes Summary
+
+| Feature | New Files | Modified Files |
+|---------|-----------|----------------|
+| 引导式问诊 | `components/InquiryFlow.vue`, `composables/useInquiry.ts` | `views/Chat.vue` [MODIFY], `stores/chatStore.ts` [EXTEND] |
+| 证型推理 | `components/SyndromeReasoningCard.vue` | `stores/chatStore.ts` [EXTEND] |
+| 加减方推荐 | `components/FormulaModificationCard.vue` | `stores/chatStore.ts` [EXTEND] |
+| RBAC | 无 | `stores/authStore.ts` [EXTEND], `router/index.ts` [MODIFY] |
+| PDF 导出 | `components/ExportButton.vue`, `api/report.js` | 无 |
+| 管理后台增强 | `views/AdminUsers.vue`, `views/AdminStats.vue` | `views/Admin.vue` [MODIFY] |
+| 经典医案 | `views/Cases.vue`, `components/CaseCard.vue`, `api/cases.js` | `router/index.ts` [EXTEND] |
+| 图谱交互增强 | 无 | `views/Graph.vue` [MODIFY] |
 
 ---
 
-## Component Detail
+## Component 1: 引导式多轮问诊（LangGraph Subgraph + interrupt()）
 
-### 1. Model Router + LLM Pool
+### Architecture Decision: Subgraph with Checkpointer, NOT Modifying Main ReAct Graph
 
-**Problem:** v1.0 has a single `LLMService` singleton hardcoded to one provider. v2.0 needs multiple providers (Qwen, GLM, DeepSeek, Claude, GPT, Ollama) with task-based selection.
+**Rationale:** 引导式问诊是一个确定性的状态机流程（主诉 -> 伴随症状 -> 舌脉 -> 病史），与 ReAct Agent 的自由工具调用模式根本不同。将其作为独立子图避免污染主 Agent 逻辑，且允许独立测试和演进。
 
-**Architecture:**
+**Key insight:** 当前 `build_react_agent_graph()` 在 `routers/chat.py` 模块加载时编译一次（`react_agent = build_react_agent_graph()`），没有 checkpointer（`builder.compile()` 无参数）。引入 checkpointer 是 v3.0 最大的架构变更。
 
-```
-app/services/
-  llm_pool.py         # Provider registry: CloudProvider, LocalProvider
-  model_router.py     # Task classifier + provider selector
-```
-
-**LLM Pool** maintains a registry of configured providers, each implementing a common `LLMProvider` Protocol:
+### InquiryState Definition
 
 ```python
-class LLMProvider(Protocol):
-    name: str
-    supports_vision: bool
-    supports_streaming: bool
-    max_context_tokens: int
+# agent/inquiry_state.py [NEW]
+class InquiryPhase(str, Enum):
+    CHIEF_COMPLAINT = "chief_complaint"    # 主诉
+    ACCOMPANYING = "accompanying"          # 伴随症状
+    TONGUE_PULSE = "tongue_pulse"          # 舌脉
+    HISTORY = "history"                    # 病史
+    ANALYSIS = "analysis"                  # 辨证分析
 
-    async def invoke(self, messages: list[BaseMessage]) -> AIMessage: ...
-    async def stream(self, messages: list[BaseMessage]) -> AsyncIterator[AIMessageChunk]: ...
+class InquiryState(TypedDict):
+    phase: InquiryPhase
+    symptoms: list[str]              # 收集到的症状
+    tongue_features: dict | None     # 舌象特征
+    pulse_features: dict | None      # 脉象特征
+    medical_history: dict | None     # 既往史/过敏史
+    user_id: int
+    session_id: str
+    messages: Annotated[list, add_messages]
 ```
 
-Provider types:
-- **CloudProvider**: wraps `ChatOpenAI` with provider-specific base_url/model (existing pattern from `LLMService.PROVIDER_CONFIGS`)
-- **LocalProvider**: wraps `ChatOllama` for locally-served models via Ollama
-
-**Model Router** classifies tasks and selects from the pool:
+### Subgraph Node Flow
 
 ```
-Task Classification:
-  - CHAT (simple Q&A)        -> lightweight model (local or cheap cloud)
-  - MEDICAL_REASONING         -> strongest available model (qwen-max, gpt-4o)
-  - DOCUMENT_ANALYSIS         -> model with large context window
-  - IMAGE_RECOGNITION         -> vision-capable model (qwen-vl, gpt-4o)
-  - TRIAGE                    -> fastest model (for latency)
+START -> chief_complaint_node -> interrupt() -> accompanying_node -> interrupt()
+      -> tongue_pulse_node -> interrupt() -> history_node -> interrupt()
+      -> analysis_node -> END
+
+analysis_node:
+  1. 整合收集到的 symptoms + tongue_features + pulse_features
+  2. 调用 graph_service.infer_syndromes() 进行证型推理
+  3. 返回辨证结论 + 推荐治法 + 推荐方剂
+  4. 将结论注入主 Agent 供后续问答引用
 ```
 
-**Integration with existing code:** The existing `triage_node` already classifies intent (`is_chat` flag). Extend this to produce a `model_tier` field in `AgentState`, which the `agent_node` passes to Model Router instead of calling `llm_service.get_llm()` directly.
-
-**Config extension in `Settings`:**
+### Checkpointer Integration
 
 ```python
-# Multi-model pool
-LLM_PROVIDERS: str = "qwen"  # comma-separated: "qwen,ollama,deepseek"
-OLLAMA_BASE_URL: str = "http://localhost:11434"
-OLLAMA_MODEL: str = "qwen2.5:7b"
-VISION_PROVIDER: str = "qwen"
-VISION_MODEL: str = "qwen-vl-max"
+# agent/graph.py [MODIFY]:
+def build_react_agent_graph(checkpointer=None):
+    """构建 ReAct Agent StateGraph。checkpointer 可选，支持会话持久化。"""
+    builder = StateGraph(AgentState)
+    # ... existing node/edge setup ...
+    return builder.compile(checkpointer=checkpointer)
+
+# agent/inquiry_graph.py [NEW]:
+def build_inquiry_graph(checkpointer):
+    """构建引导式问诊子图。必须有 checkpointer 以支持 interrupt/resume。"""
+    builder = StateGraph(InquiryState)
+    builder.add_node("chief_complaint", chief_complaint_node)
+    builder.add_node("accompanying", accompanying_node)
+    builder.add_node("tongue_pulse", tongue_pulse_node)
+    builder.add_node("history", history_node)
+    builder.add_node("analysis", analysis_node)
+    builder.add_edge(START, "chief_complaint")
+    builder.add_edge("chief_complaint", "accompanying")
+    builder.add_edge("accompanying", "tongue_pulse")
+    builder.add_edge("tongue_pulse", "history")
+    builder.add_edge("history", "analysis")
+    builder.add_edge("analysis", END)
+    return builder.compile(checkpointer=checkpointer)
+
+# main.py lifespan [EXTEND]:
+from langgraph.checkpoint.memory import MemorySaver
+# 生产环境: from langgraph.checkpoint.postgres import PostgresSaver
+# 或使用已有 Redis: from langgraph.checkpoint.redis import RedisSaver
+
+checkpointer = MemorySaver()  # 开发阶段
+app.state.checkpointer = checkpointer
+app.state.inquiry_graph = build_inquiry_graph(checkpointer)
+# 修改现有图编译，加入 checkpointer:
+# react_agent = build_react_agent_graph(checkpointer)  -> 在 chat.py 模块级改
 ```
 
-**Data flow:**
-
-```
-User question
-  -> triage_node (classify intent + complexity)
-  -> AgentState.model_tier = "MEDICAL_REASONING"
-  -> agent_node calls model_router.get_llm(tier="MEDICAL_REASONING")
-  -> model_router selects best available provider from pool
-  -> returns ChatModel instance
-  -> agent_node uses it for this iteration
-```
-
-### 2. Document Processing Pipeline
-
-**Problem:** Users need to upload PDF/Word/TXT/MD documents that get parsed, chunked, embedded, and indexed into the existing Qdrant + Neo4j stores.
-
-**Architecture:**
-
-```
-app/services/
-  doc_processor.py    # Parse files into structured elements
-  doc_pipeline.py     # Orchestrate: parse -> chunk -> embed -> store
-
-app/routers/
-  documents.py        # Upload endpoint, task status polling
-
-app/models/
-  document.py         # Document ORM model (tracks upload metadata + status)
-```
-
-**Pipeline stages:**
-
-```
-1. UPLOAD     : User POSTs file via /api/documents/upload
-2. VALIDATE   : Check file type, size limits, mime type
-3. DISPATCH   : Create Document record (status=PENDING), submit Celery task
-4. PARSE      : [Worker] unstructured/PyMuPDF extracts elements
-5. CHUNK      : [Worker] Structure-aware chunking with overlap
-6. EMBED      : [Worker] BGE model generates vectors (batch)
-7. STORE      : [Worker] Upsert to Qdrant collection "tcm_documents"
-8. INDEX      : [Worker] Optionally create Neo4j nodes for extracted entities
-9. COMPLETE   : Update Document record (status=COMPLETED)
-```
-
-**Document Model:**
+**Critical migration note:** 当前 `routers/chat.py` 在模块加载时调用 `react_agent = build_react_agent_graph()`。加入 checkpointer 后，需要将图编译延迟到 lifespan 阶段（因为 checkpointer 依赖 Redis 连接）。这意味着 `react_agent` 不能再是模块级变量，需改为从 `app.state` 获取。
 
 ```python
-class Document(TimestampMixin, Model):
-    id = fields.IntField(pk=True)
-    user_id = fields.IntField()
-    filename = fields.CharField(max_length=255)
-    file_type = fields.CharField(max_length=20)  # pdf, docx, txt, md
-    file_size = fields.IntField()
-    status = fields.CharField(max_length=20)  # pending, processing, completed, failed
-    task_id = fields.CharField(max_length=100, null=True)  # Celery task ID
-    chunk_count = fields.IntField(default=0)
-    error_message = fields.TextField(null=True)
-    collection_name = fields.CharField(max_length=100, default="tcm_documents")
+# routers/chat.py [MODIFY]:
+# 删除: react_agent = build_react_agent_graph()  (模块级)
+# 改为在 endpoint 中:
+async def chat_stream(request: Request, ...):
+    react_agent = request.app.state.react_agent
+    config = {"configurable": {"thread_id": session_id}}
+    async for mode, data in react_agent.astream(initial_state, config=config, ...):
+        ...
 ```
 
-**Chunking strategy for TCM domain:**
-- Use `unstructured` library with `hi_res` strategy for PDFs (table extraction matters for pharmacopeia data)
-- Structure-aware splitting: respect heading boundaries, keep tables intact
-- Chunk size: 512 tokens with 100-token overlap (tuned for BGE-large-zh-v1.5)
-- Metadata per chunk: `document_id`, `page_number`, `section_title`, `chunk_index`
-
-**Integration with existing retrieval:** The `retrieve_hybrid` tool currently searches `tcm_drugs` collection. After document ingestion, a new tool `retrieve_documents` searches the `tcm_documents` collection. Both are registered in `ALL_TOOLS` so the ReAct agent can call either.
-
-### 3. Async Task Queue (Celery + Redis)
-
-**Problem:** Document parsing + embedding is CPU/GPU-intensive and long-running (10s to minutes). Must not block FastAPI request handlers.
-
-**Architecture:**
-
-```
-app/
-  celery_app.py       # Celery app instance, config
-  tasks/
-    __init__.py
-    document_tasks.py  # process_document task
-    embedding_tasks.py # batch_embed task (reusable)
-
-app/services/
-  task_manager.py      # Submit/query tasks, wraps Celery AsyncResult
-```
-
-**Why Celery over alternatives:**
-- The project already needs Redis (for cache layer), so Redis serves as both broker and result backend -- no new infrastructure
-- Mature retry/backoff support critical for GPU-dependent embedding tasks that may OOM
-- Flower dashboard for monitoring during development
-- Celery workers run as separate processes, isolating heavy GPU work from the async FastAPI event loop
-
-**Task Manager interface:**
+### New SSE Event Types
 
 ```python
-class TaskManager:
-    def submit_document_task(self, document_id: int, file_path: str) -> str:
-        """Submit document processing, return task_id."""
-
-    async def get_task_status(self, task_id: str) -> TaskStatus:
-        """Query task state: PENDING/STARTED/PROGRESS/SUCCESS/FAILURE."""
-
-    async def get_task_progress(self, task_id: str) -> TaskProgress:
-        """Get granular progress (e.g., 'Embedding chunk 45/120')."""
+# api/sse_events.py [EXTEND]:
+class SSEEventType(str, Enum):
+    # ... existing 11 types ...
+    INQUIRY_QUESTION = "inquiry_question"         # 问诊节点提出问题
+    INQUIRY_PROGRESS = "inquiry_progress"         # 问诊阶段进度
+    SYNDROME_RESULT = "syndrome_result"           # 辨证结论
+    FORMULA_RECOMMENDATION = "formula_recommendation"  # 加减方推荐结果
 ```
 
-**Progress tracking:** Celery workers update custom Redis keys (`task_progress:{task_id}`) with structured progress data:
+### New API Endpoints
 
 ```python
-{
-    "stage": "embedding",      # parse | chunk | embed | store
-    "current": 45,
-    "total": 120,
-    "message": "Embedding chunk 45/120"
-}
+# routers/chat.py [EXTEND]:
+
+@router.post("/chat/inquiry/start")
+async def inquiry_start(
+    request: Request,
+    question: str,
+    session_id: str = Query(..., min_length=1),
+    current_user: User = Depends(get_current_user),
+):
+    """启动引导式问诊。首次调用，系统提出主诉相关问题。"""
+    inquiry_graph = request.app.state.inquiry_graph
+    config = {"configurable": {"thread_id": f"inquiry_{session_id}"}}
+    # 图执行到 interrupt() 处暂停，返回问诊问题
+
+@router.post("/chat/inquiry/answer")
+async def inquiry_answer(
+    request: Request,
+    answer: str,
+    session_id: str = Query(..., min_length=1),
+    current_user: User = Depends(get_current_user),
+):
+    """回答问诊问题，恢复被 interrupt() 暂停的流程。"""
+    from langgraph.types import Command
+    inquiry_graph = request.app.state.inquiry_graph
+    config = {"configurable": {"thread_id": f"inquiry_{session_id}"}}
+    # inquiry_graph.invoke(Command(resume=answer), config=config)
 ```
 
-Frontend polls `/api/tasks/{task_id}` to display progress. SSE is not used here because document processing is user-initiated and can take minutes -- polling at 2-second intervals is simpler and sufficient.
+### Confidence: HIGH
 
-**Celery config:**
+- LangGraph `interrupt()` + `Command(resume=)` 是官方推荐 HITL 模式
+- `MemorySaver` 用于开发，项目已有 Redis 可直接切 `RedisSaver`
+- Subgraph 模式与现有 ReAct 图互不干扰
+- interrupt 内节点需幂等设计（LLM 调用放在 interrupt 之后）
+
+---
+
+## Component 2: 证型推理（Neo4j Graph Traversal Extension）
+
+### Architecture Decision: 扩展 graph_service.py + 新增 Agent Tool
+
+**Rationale:** 已有 `get_reasoning_path()` 实现 5-hop 链查询（`Symptom -> SyndromeType -> TreatmentMethod -> Formula -> Drug`）。证型推理需要的是**加权多症状匹配**而非单症状查询。在已有 Cypher 查询模式上扩展，不需要新服务类。
+
+### Neo4j Schema: Existing vs New
+
+**已有节点和关系（不修改）:**
+
+```
+(:Symptom)-[:INDICATES]->(:SyndromeType)-[:APPLIES]->(:TreatmentMethod)
+    -[:PRESCRIBES]->(:Formula)-[:COMPOSED_OF]->(:Drug)
+(:Drug)-[:CONTAINS]->(:Ingredient)
+(:Drug)-[:TREATS]->(:Symptom)
+(:Drug)-[:CONFLICTS_WITH]->(:Drug)
+(:Drug)-[:CONTRAINDICATED_FOR]->(:Constitution)
+```
+
+**v3.0 新增属性和关系:**
+
+```cypher
+# 1. 为 INDICATES 关系添加权重（表示症状对证型的指示强度）
+# 通过数据导入脚本批量添加，不改动已有关系结构
+MATCH (s:Symptom)-[r:INDICATES]->(st:SyndromeType)
+SET r.weight = 1.0, r.is_primary = true
+
+# 2. 新增经典医案节点（Component 7 详述）
+(:MedicalCase)-[:DEMONSTRATES]->(:SyndromeType)
+(:MedicalCase)-[:USES]->(:Formula)
+(:MedicalCase)-[:PRESENTS]->(:Symptom)
+```
+
+### New Cypher Queries
 
 ```python
-celery_app = Celery("tcm_tasks")
-celery_app.config_from_object({
-    "broker_url": "redis://localhost:6379/0",
-    "result_backend": "redis://localhost:6379/0",
-    "task_serializer": "json",
-    "result_serializer": "json",
-    "task_acks_late": True,         # Retry on worker crash
-    "worker_prefetch_multiplier": 1, # One task at a time (GPU bound)
-    "task_time_limit": 600,          # 10 min max per task
+# graph_service.py [EXTEND]:
+
+async def infer_syndromes(
+    self,
+    symptoms: list[str],
+    top_k: int = 5,
+) -> list[dict]:
+    """基于多症状加权匹配推理证型。
+
+    对每个输入症状，沿 INDICATES 关系找到对应证型，
+    将同一证型的权重求和作为得分，按得分降序排列。
+    """
+    query = """
+    MATCH (s:Symptom)-[r:INDICATES]->(st:SyndromeType)
+    WHERE any(symptom IN $symptoms WHERE s.name CONTAINS symptom)
+    WITH st,
+         sum(coalesce(r.weight, 1.0)) AS score,
+         count(DISTINCT s) AS matched_count,
+         collect(DISTINCT s.name) AS matched_symptoms
+    ORDER BY score DESC
+    LIMIT $top_k
+    OPTIONAL MATCH (st)-[:APPLIES]->(tm:TreatmentMethod)
+    OPTIONAL MATCH (tm)-[:PRESCRIBES]->(f:Formula)
+    RETURN st.name AS syndrome,
+           score,
+           matched_count,
+           matched_symptoms,
+           collect(DISTINCT tm.name) AS treatment_methods,
+           collect(DISTINCT f.name) AS formulas
+    """
+    # ... standard async session.run pattern ...
+
+async def get_syndrome_detail(
+    self,
+    syndrome_name: str,
+) -> dict | None:
+    """查询证型详情：关联症状、治法、方剂。"""
+    query = """
+    MATCH (st:SyndromeType {name: $name})
+    OPTIONAL MATCH (s:Symptom)-[r:INDICATES]->(st)
+    OPTIONAL MATCH (st)-[:APPLIES]->(tm:TreatmentMethod)
+    OPTIONAL MATCH (tm)-[:PRESCRIBES]->(f:Formula)
+    RETURN st.name AS syndrome,
+           collect(DISTINCT {name: s.name, weight: coalesce(r.weight, 1.0)}) AS symptoms,
+           collect(DISTINCT tm.name) AS treatments,
+           collect(DISTINCT f.name) AS formulas
+    """
+```
+
+### New Response Models
+
+```python
+# tools/responses.py [EXTEND]:
+
+class SyndromeInferenceEntry(BaseModel):
+    syndrome: str = Field(description="证型名称")
+    score: float = Field(description="加权匹配得分")
+    matched_count: int = Field(description="匹配症状数量")
+    matched_symptoms: list[str] = Field(description="匹配的症状列表")
+    treatment_methods: list[str] = Field(description="推荐治法")
+    formulas: list[str] = Field(description="推荐方剂")
+
+class SyndromeInferenceResponse(BaseModel):
+    query_symptoms: list[str] = Field(description="输入症状列表")
+    inferences: list[SyndromeInferenceEntry] = Field(description="推理结果")
+    source: Literal["graph"] = "graph"
+    citations: list[SourceCitation] = Field(default_factory=list)
+```
+
+### New Agent Tool
+
+```python
+# tools/syndrome_tools.py [NEW]:
+
+@tool
+async def infer_syndrome(
+    symptoms: list[str],
+) -> SyndromeInferenceResponse:
+    """基于症状组合推理最可能的中医证型。
+
+    通过知识图谱加权匹配，将输入症状与已知证型进行关联度评分，
+    返回按匹配度排序的证型列表及对应治法、方剂。
+    这是辨证论治的核心推理工具。
+
+    Args:
+        symptoms: 症状列表（如 ["头晕", "耳鸣", "口苦", "面红"]）
+
+    Returns:
+        SyndromeInferenceResponse 包含按加权得分排序的证型推理结果。
+    """
+    graph_service = get_service("graph_service")
+    raw_results = await graph_service.infer_syndromes(symptoms)
+    # ... build response ...
+```
+
+### Integration: conflict_guard Unchanged
+
+证型推理结果会推荐治法和方剂 -> 方剂含药物名称 -> Agent 回复中包含药物名 -> `_contains_drug_names()` 检测触发 -> `conflict_guard_node` 自动执行配伍检查。**不需要修改 conflict_guard**。
+
+### Tool Registration
+
+```python
+# tools/__init__.py [EXTEND]:
+from app.tools.syndrome_tools import infer_syndrome
+
+ALL_TOOLS = [
+    # ... existing 9 tools ...
+    infer_syndrome,  # 第 10 个
+]
+```
+
+### Confidence: HIGH
+
+- 扩展已有 `graph_service.py` 和 `tools/responses.py` 模式
+- Cypher 加权聚合是 Neo4j 原生能力
+- 工具注册通过 `ALL_TOOLS` 列表即可自动生效
+- 唯一风险：INDICATES 关系的 weight 数据质量（需要领域专家审核）
+
+---
+
+## Component 3: 加减方推荐（Formula Modification Service）
+
+### Architecture Decision: 新建独立 Service + 新增 Agent Tool
+
+**Rationale:** 加减方逻辑复杂度足够独立成服务：需要基础方查询、体质禁忌过滤、药物冲突检查、随证加减规则匹配。不适合直接放在 tool 函数或 graph_service 中。
+
+### Data Flow
+
+```
+Agent 调用 recommend_modified_formula(symptoms, constitution, base_formula?)
+  |
+  v
+FormulaModificationService:
+  1. graph_service.infer_syndromes(symptoms) -> 确定证型
+  2. graph_service.find_formulas_by_symptoms(symptoms, constitution) -> 基础方
+  3. graph_service.get_formula_modifications(formula_name, symptoms) -> 加减规则
+  4. graph_service.get_contraindicated_drugs_for_constitution(constitution) -> 禁忌药
+  5. 应用加减规则:
+     - 符合条件 -> 加味药物
+     - 禁忌过滤 -> 减去禁忌药物
+  6. 检查最终药方配伍 (复用 detect_conflicts_in_text)
+  7. 返回 ModifiedFormulaResponse
+```
+
+### Neo4j Schema for Modifications
+
+```cypher
+# 加减方规则作为关系属性存储于 Formula 节点
+# 或作为独立的 Modification 节点:
+
+(:Formula)-[:HAS_MODIFICATION]->(m:Modification {
+    condition: "气虚甚",
+    action: "add",
+    herb: "黄芪",
+    dosage_note: "倍用"
+})
+
+(:Formula)-[:HAS_MODIFICATION]->(m:Modification {
+    condition: "痰多",
+    action: "add",
+    herb: "半夏",
+    dosage_note: ""
+})
+
+(:Formula)-[:HAS_MODIFICATION]->(m:Modification {
+    condition: "阳虚质",
+    action: "remove",
+    herb: "黄连",
+    dosage_note: "去苦寒药"
 })
 ```
 
-### 4. Multimodal Service (Image Recognition)
-
-**Problem:** "Herb photo identification" -- user uploads an image, system identifies the herb and returns knowledge graph data.
-
-**Architecture:**
-
-```
-app/services/
-  multimodal.py       # MultimodalService: image classification + VLM integration
-
-app/tools/
-  multimodal_tools.py # identify_herb_image tool for Agent
-```
-
-**Implementation approach -- VLM-based, not custom CNN:**
-
-The research shows TCM herb identification models (TCMP-300 etc.) are specialized and require custom training data. For a v2.0 MVP, use a Vision-Language Model (Qwen-VL or GPT-4o) with a carefully engineered prompt:
-
-```
-Strategy: Upload image -> VLM describes herb characteristics
-          -> Agent uses description to search knowledge graph
-          -> Returns identified herb + properties
-```
-
-This avoids training a custom vision model while leveraging the existing knowledge graph for structured data retrieval. The VLM acts as a "visual descriptor" and the existing `search_drug_by_name` / `search_drugs_by_symptom` tools do the actual TCM data lookup.
-
-**Data flow:**
-
-```
-1. User uploads image via /api/chat/stream (multipart/form-data)
-   or /api/multimodal/identify (dedicated endpoint)
-2. Image saved to temp storage (local filesystem or object store)
-3. Agent receives message with image attachment
-4. Agent calls identify_herb_image tool
-5. Tool sends image to VLM via Model Router (tier=IMAGE_RECOGNITION)
-6. VLM returns: herb name guess, visual characteristics, confidence
-7. Agent cross-references with search_drug_by_name tool
-8. Agent synthesizes final answer with knowledge graph data
-```
-
-**SSE event extension:**
+### New graph_service Methods
 
 ```python
-class SSEEventType(str, Enum):
-    # existing...
-    IMAGE_ANALYSIS = "image_analysis"  # VLM is analyzing the image
+# graph_service.py [EXTEND]:
+
+async def get_formula_modifications(
+    self,
+    formula_name: str,
+    symptoms: list[str],
+) -> list[dict]:
+    """查询方剂的加减规则，按当前症状过滤匹配的规则。"""
+    query = """
+    MATCH (f:Formula {name: $formula})-[:HAS_MODIFICATION]->(m:Modification)
+    WHERE any(s IN $symptoms WHERE m.condition CONTAINS s)
+       OR m.condition = ''
+    RETURN m.condition AS condition,
+           m.action AS action,
+           m.herb AS herb,
+           m.dosage_note AS dosage_note
+    """
 ```
 
-**AgentState extension:**
+### Response Models
 
 ```python
-class AgentState(TypedDict):
-    # existing fields...
-    attachments: list[Attachment]  # Image URLs or file paths
+# tools/responses.py [EXTEND]:
+
+class FormulaModification(BaseModel):
+    action: Literal["add", "remove", "replace"] = Field(description="加/减/换")
+    herb: str = Field(description="目标药物")
+    reason: str = Field(description="加减原因")
+    condition: str = Field(description="触发条件")
+
+class ModifiedFormulaResponse(BaseModel):
+    base_formula: str = Field(description="基础方剂名称")
+    syndrome_type: str = Field(description="对应证型")
+    original_drugs: list[str] = Field(description="原方药物")
+    modifications: list[FormulaModification] = Field(description="加减方记录")
+    final_drugs: list[str] = Field(description="最终药物组成")
+    contraindications_applied: list[str] = Field(description="因体质禁忌移除的药物")
+    has_conflicts: bool = Field(default=False, description="最终药方是否有配伍冲突")
+    conflict_details: list[ConflictInfo] = Field(default_factory=list)
+    source: Literal["graph"] = "graph"
+    citations: list[SourceCitation] = Field(default_factory=list)
 ```
 
-### 5. Cache Layer (Redis)
+### Confidence: MEDIUM
 
-**Problem:** Repeated queries (especially common symptom searches) re-execute expensive embedding + retrieval every time.
-
-**Architecture:**
-
-```
-app/services/
-  cache_service.py    # Redis cache with TTL, key normalization
-```
-
-**Strategy: Exact-match caching (not semantic).**
-
-For a medical domain, semantic caching risks returning a similar-but-wrong cached answer. Exact-match with query normalization is safer:
-
-```python
-class CacheService:
-    async def get_retrieval_cache(self, query: str, collection: str) -> CachedResult | None:
-        """Normalized key: hash(lowercase(strip(query)) + collection)."""
-
-    async def set_retrieval_cache(self, query: str, collection: str, result: dict, ttl: int = 3600):
-        """Cache retrieval results for 1 hour default."""
-
-    async def invalidate_collection(self, collection: str):
-        """Invalidate all cache entries for a collection (after document ingestion)."""
-```
-
-**Integration point:** Wrap `HybridRetrievalService.hybrid_retrieve()` with cache check:
-
-```
-Query -> normalize -> check Redis cache
-  HIT  -> return cached HybridSearchResponse
-  MISS -> execute retrieval -> cache result -> return
-```
-
-**Cache invalidation:** When a document processing task completes and writes to a Qdrant collection, call `cache_service.invalidate_collection(collection_name)` to prevent stale results.
-
-**Redis config addition in `Settings`:**
-
-```python
-REDIS_URL: str = "redis://localhost:6379/0"
-CACHE_TTL_SECONDS: int = 3600
-CACHE_ENABLED: bool = True
-```
+- 技术实现路径清晰
+- 加减方规则的数据需要从中医教材手动整理入 Neo4j（工作量大）
+- Modification 节点数据需要领域专家审核质量
 
 ---
 
-## Data Flow: Complete v2.0 Interactions
+## Component 4: RBAC 角色权限
 
-### Flow A: Standard Chat (enhanced with model routing + cache)
+### Architecture Decision: Enum-based Role + RoleChecker Callable Dependency
 
+**Rationale:** 当前系统使用 `is_superuser: bool` 做二元权限控制（`deps.py` 中的 `get_superuser` 依赖）。v3.0 需要 4 级角色。使用 `str, Enum` + callable `RoleChecker` 是 FastAPI 社区标准做法，与现有 `Depends(get_current_user)` 模式对接。
+
+### New Module: core/rbac.py
+
+```python
+# core/rbac.py [NEW]:
+from enum import Enum
+from fastapi import Depends, HTTPException, status
+from app.deps import get_current_user
+from app.models.user import User
+
+class UserRole(str, Enum):
+    ADMIN = "admin"       # 管理员：全部权限
+    DOCTOR = "doctor"     # 医师：问诊+医案+处方建议
+    STUDENT = "student"   # 学生：只读+教学模式
+    PATIENT = "patient"   # 患者：基础问诊+体质测评
+
+class RoleChecker:
+    """Reusable dependency for role-based access control."""
+
+    def __init__(self, allowed_roles: list[UserRole]):
+        self.allowed_roles = allowed_roles
+
+    async def __call__(self, user: User = Depends(get_current_user)) -> User:
+        if user.role not in [r.value for r in self.allowed_roles]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Role '{user.role}' not permitted",
+            )
+        return user
+
+# 预构建常用检查器
+require_admin = RoleChecker([UserRole.ADMIN])
+require_doctor_or_above = RoleChecker([UserRole.ADMIN, UserRole.DOCTOR])
+require_medical_staff = RoleChecker([UserRole.ADMIN, UserRole.DOCTOR, UserRole.STUDENT])
 ```
-User question
-  -> POST /api/chat/stream
-  -> triage_node (classify: CHAT vs MEDICAL, set model_tier)
-  -> agent_node (get LLM from Model Router based on tier)
-  -> agent calls retrieve_hybrid tool
-     -> CacheService.get_retrieval_cache(query)
-        HIT -> return cached result (skip embedding + DB queries)
-        MISS -> VectorService + GraphService + RRF -> cache result
-  -> agent calls other tools as needed
-  -> conflict_guard_node (unchanged)
-  -> SSE stream to frontend
+
+### User Model Migration
+
+```python
+# models/user.py [MODIFY]:
+class User(Model, TimestampMixin, SoftDeleteMixin):
+    # ... existing fields unchanged ...
+    is_superuser = fields.BooleanField(default=False, description="是否管理员")  # 保留兼容
+    role = fields.CharField(
+        max_length=20,
+        default="patient",
+        description="用户角色: admin/doctor/student/patient",
+        db_index=True,
+    )
 ```
 
-### Flow B: Document Upload + Processing
+**Migration strategy (3 步):**
 
+1. Aerich 生成 migration：添加 `role` 字段，默认 `"patient"`
+2. 数据迁移脚本：`UPDATE users SET role='admin' WHERE is_superuser=1`
+3. 过渡期保留 `is_superuser`（`get_superuser` 依赖仍可用），新代码使用 `RoleChecker`
+4. 下个大版本移除 `is_superuser`
+
+### JWT Token Extension
+
+```python
+# core/security.py [EXTEND]:
+def create_access_token(
+    subject: str | Any,
+    role: str = "patient",      # 新增参数
+    expires_delta: timedelta = None,
+) -> str:
+    to_encode = {
+        "exp": expire,
+        "sub": str(subject),
+        "role": role,            # 新增 claim
+    }
+    # ...
+
+# deps.py [MODIFY] -- get_current_user 读取 role:
+async def get_current_user(credentials: ...) -> User:
+    # ... existing JWT decode ...
+    # role from token 仅作为快速检查，数据库查询仍是权威来源
+    user = await User.get_or_none(username=username)
+    # ...
 ```
-User uploads PDF
-  -> POST /api/documents/upload (multipart)
-  -> Validate file (type, size)
-  -> Save file to storage
-  -> Create Document record (status=PENDING)
-  -> TaskManager.submit_document_task(doc_id, path)
-  -> Return {document_id, task_id} immediately (HTTP 202)
 
-  [Celery Worker - async]
-  -> doc_processor.parse(file_path) -> elements
-  -> doc_pipeline.chunk(elements) -> chunks
-  -> doc_pipeline.embed(chunks) -> vectors (VectorService.embed_texts)
-  -> VectorService.upsert_points("tcm_documents", ...)
-  -> Update Document record (status=COMPLETED, chunk_count=N)
-  -> CacheService.invalidate_collection("tcm_documents")
+**Backward compatibility:** 老 JWT token 没有 `role` claim。`get_current_user` 中 `payload.get("role", "patient")` fallback 到 "patient"，不会破坏已登录用户。
 
-  [Frontend polls]
-  -> GET /api/tasks/{task_id}
-  -> TaskManager.get_task_status(task_id) -> {status, progress}
+### Route-Level Changes (Examples)
+
+```python
+# admin.py: Depends(get_superuser) -> Depends(require_admin)
+# 渐进迁移，两者可共存
+
+# cases.py (新): 医案编辑需要医师以上
+@router.post("/cases", dependencies=[Depends(require_doctor_or_above)])
+
+# chat.py: 所有已认证用户可用，不变
+@router.post("/chat/stream")
+async def chat_stream(..., current_user: User = Depends(get_current_user)):
 ```
 
-### Flow C: Image-Based Herb Identification
+### Frontend Impact
 
+```typescript
+// stores/authStore.ts [EXTEND]:
+const role = ref<string | null>(localStorage.getItem('role'))
+
+function login(newToken: string, newUsername: string, newRole: string) {
+    role.value = newRole
+    localStorage.setItem('role', newRole)
+    // ... existing token/username storage
+}
+
+// router/index.ts [MODIFY]:
+// 路由 meta 增加 requiredRoles:
+{ path: '/admin', meta: { requiredRoles: ['admin'] } }
+{ path: '/cases/new', meta: { requiredRoles: ['admin', 'doctor'] } }
+// 路由守卫检查 authStore.role
 ```
-User uploads herb photo
-  -> POST /api/chat/stream with image attachment
-     (or POST /api/multimodal/identify for non-chat use)
-  -> AgentState includes attachment
-  -> agent_node selects vision-capable model (tier=IMAGE_RECOGNITION)
-  -> agent calls identify_herb_image tool
-     -> Sends image to VLM (Qwen-VL / GPT-4o via Model Router)
-     -> VLM returns: {name: "...", characteristics: "...", confidence: 0.85}
-  -> agent calls search_drug_by_name(name) for verification
-  -> agent synthesizes answer with graph data
-  -> SSE stream: IMAGE_ANALYSIS event -> TOOL_RESULT -> CONTENT -> DONE
-```
+
+### Permission Matrix
+
+| Feature | admin | doctor | student | patient |
+|---------|-------|--------|---------|---------|
+| 基础对话 | Y | Y | Y | Y |
+| 引导式问诊 | Y | Y | Y | Y |
+| 体质测评 | Y | Y | Y | Y |
+| 医案查看 | Y | Y | Y | N |
+| 医案编辑 | Y | Y | N | N |
+| 多模态（识药/舌诊） | Y | Y | Y | Y |
+| PDF 导出 | Y | Y | Y (有水印) | N |
+| 用户管理 | Y | N | N | N |
+| 中药 CRUD | Y | N | N | N |
+| 文档管理 | Y | Y | N | N |
+| 使用统计 | Y | N | N | N |
+
+### Confidence: HIGH
+
+- FastAPI RoleChecker 是社区标准模式
+- 数据库 migration 通过 Aerich 工具完成
+- JWT claim 扩展是非破坏性变更（fallback 机制）
 
 ---
 
-## Extended AgentState for v2.0
+## Component 5: PDF 导出（Report Service）
+
+### Architecture Decision: WeasyPrint + Jinja2 + run_in_threadpool
+
+**Rationale:** WeasyPrint 是 Python 生态中最成熟的 HTML-to-PDF 库，支持 CSS3 和中文字体。CPU 密集型操作通过 FastAPI 的 `run_in_threadpool` 避免阻塞事件循环。完全独立组件，不影响任何现有功能。
+
+### Component Structure
+
+```
+backend/
+  app/
+    services/
+      report_service.py [NEW]
+    routers/
+      report.py [NEW]
+  templates/
+    consultation_report.html [NEW]
+    report_styles.css [NEW]
+```
+
+### Data Flow
+
+```
+GET /api/report/consultation?session_id=xxx
+  |
+  v
+1. 从 ChatHistory 加载该 session 的对话记录
+2. 从对话记录中提取:
+   - 主诉 (第一条 user 消息)
+   - 辨证结论 (syndrome_result 相关内容)
+   - 推荐方剂 (tool_result 中的 formula 数据)
+   - 配伍警告 (conflict_warning 事件数据)
+3. 查询用户体质信息
+4. Jinja2 渲染 HTML 字符串
+5. run_in_threadpool(weasyprint.HTML(string=html).write_pdf())
+6. 返回 Response(content=pdf_bytes, media_type="application/pdf")
+```
+
+### Report Data Model
 
 ```python
+# services/report_service.py [NEW]:
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class ConsultationReportData:
+    session_id: str
+    patient_name: str
+    consultation_date: datetime
+    chief_complaint: str
+    symptoms: list[str]
+    tongue_features: dict | None
+    syndrome_diagnosis: str
+    reasoning_paths: list[dict]
+    recommended_formula: str
+    formula_drugs: list[str]
+    modifications: list[dict]
+    conflict_warnings: list[dict]
+    disclaimer: str  # 医疗免责声明（必须包含）
+```
+
+### Dependency
+
+```toml
+# pyproject.toml 新增:
+weasyprint = ">=62.0"
+```
+
+**Platform note:** WeasyPrint 需要系统级 C 依赖（cairo, pango, gdk-pixbuf）。
+- Docker: `apt-get install libpango-1.0-0 libpangocairo-1.0-0 libffi-dev`
+- Windows 开发: 安装 GTK3 runtime 或 MSYS2
+- CI: GitHub Actions ubuntu-latest 已预装这些依赖
+
+### Confidence: HIGH
+
+- 完全独立组件，零耦合风险
+- WeasyPrint + Jinja2 是成熟方案
+- `run_in_threadpool` 是 FastAPI/Starlette 原生支持
+
+---
+
+## Component 6: 管理后台增强
+
+### Architecture Decision: 扩展现有 admin.py Router
+
+**Rationale:** 已有 `admin.py` router 和 `get_superuser` 依赖（后续迁移到 `require_admin`）。新增用户管理和统计端点，纯增量添加。
+
+### New Endpoints
+
+```python
+# routers/admin.py [EXTEND]:
+
+@router.get("/users")
+async def list_users(
+    page: int = 1,
+    page_size: int = 20,
+    role: str | None = None,
+    search: str | None = None,
+    user: User = Depends(require_admin),
+) -> dict:
+    """用户列表（分页+搜索+角色过滤）。"""
+
+@router.patch("/users/{user_id}/role")
+async def update_user_role(
+    user_id: int,
+    role: str,
+    user: User = Depends(require_admin),
+) -> dict:
+    """修改用户角色。"""
+
+@router.patch("/users/{user_id}/status")
+async def toggle_user_status(
+    user_id: int,
+    is_active: bool,
+    user: User = Depends(require_admin),
+) -> dict:
+    """启用/禁用用户。"""
+
+@router.get("/stats")
+async def get_system_stats(
+    user: User = Depends(require_admin),
+) -> dict:
+    """系统使用统计:
+    - 总用户数/活跃用户数/各角色分布
+    - 总会话数/今日会话数
+    - 最近 7 天活跃趋势
+    """
+```
+
+### Confidence: HIGH
+
+---
+
+## Component 7: 经典医案
+
+### Architecture Decision: 遵循 Drug CRUD 三库同步模式
+
+**Rationale:** 项目已有成熟的三库同步模式（`DrugManagementService`：MySQL + Neo4j + Qdrant 同步写入，删除按 Qdrant -> Neo4j -> MySQL 顺序）。经典医案完全复用同一模式。
+
+### Data Model
+
+```python
+# models/medical_case.py [NEW]:
+class MedicalCase(Model, TimestampMixin):
+    id = fields.IntField(primary_key=True, autoincrement=True)
+    title = fields.CharField(max_length=200, description="医案标题")
+    source_book = fields.CharField(max_length=100, description="出处")
+    patient_profile = fields.TextField(description="患者概况")
+    chief_complaint = fields.TextField(description="主诉")
+    symptoms = fields.JSONField(description="症状列表: list[str]")
+    tongue_pulse = fields.TextField(null=True, description="舌脉描述")
+    syndrome = fields.CharField(max_length=100, description="辨证结论")
+    treatment_method = fields.CharField(max_length=100, description="治法")
+    formula = fields.CharField(max_length=100, description="方剂名称")
+    formula_drugs = fields.JSONField(description="方剂组成: list[str]")
+    modifications = fields.JSONField(null=True, description="加减: list[dict]")
+    outcome = fields.TextField(null=True, description="疗效记录")
+    commentary = fields.TextField(null=True, description="按语/分析")
+    created_by: fields.ForeignKeyRelation["User"] = fields.ForeignKeyField(
+        "models.User", related_name="created_cases", null=True
+    )
+
+    class Meta:
+        table = "medical_cases"
+```
+
+### Three-Database Sync
+
+| Database | 存储内容 | 用途 |
+|----------|----------|------|
+| MySQL | MedicalCase 完整结构化数据 | CRUD 主表 |
+| Neo4j | `(:MedicalCase)-[:DEMONSTRATES]->(:SyndromeType)` + `-[:USES]->(:Formula)` + `-[:PRESENTS]->(:Symptom)` | 图谱关联查询（"哪些医案用了四逆汤"） |
+| Qdrant | `medical_cases` collection，BGE 嵌入 `title + symptoms + syndrome + commentary` | 语义搜索（"类似的肝阳上亢医案"） |
+
+### Service
+
+```python
+# services/case_service.py [NEW]:
+class CaseService:
+    def __init__(self, graph_service, vector_service, cache_service):
+        # 与 DrugManagementService 完全相同的 DI 模式
+
+    async def create_case(self, data) -> tuple[MedicalCase, dict]:
+        # MySQL -> Neo4j -> Qdrant (同 Drug CRUD 模式)
+
+    async def delete_case(self, case_id: int) -> dict:
+        # Qdrant -> Neo4j -> MySQL (同 Drug CRUD 删除顺序)
+```
+
+### Confidence: HIGH
+
+- 三库同步模式已在 DrugManagementService 验证
+- 数据导入可复用现有 scripts/ 下的导入脚本模式
+
+---
+
+## Component 8: 知识图谱交互式探索增强
+
+### Architecture Decision: 前端 ECharts 扩展 + 后端可选深度参数
+
+**Rationale:** 当前 `Graph.vue` 使用 ECharts force graph，`get_visual_graph(keyword)` 查询 1 度关联（LIMIT 50）。增强为点击展开（多度关联）+ 路径高亮，主要是前端 ECharts 配置和交互逻辑工作。
+
+### Backend Extension
+
+```python
+# graph_service.py [EXTEND]:
+
+async def get_visual_graph(
+    self,
+    keyword: str,
+    depth: int = 1,  # 新增参数，默认 1 保持向后兼容
+) -> dict:
+    """depth 参数控制查询跳数。"""
+    limit = 50 * depth  # 深度越大允许更多结果
+    query = f"""
+    MATCH (n)-[r*1..{depth}]-(m)
+    WHERE n.name CONTAINS $keyword
+    UNWIND r AS rel
+    WITH startNode(rel) AS source, endNode(rel) AS target, type(rel) AS rel_type
+    RETURN DISTINCT source.name AS s_name, labels(source)[0] AS s_label,
+           rel_type, target.name AS t_name, labels(target)[0] AS t_label
+    LIMIT {limit}
+    """
+    # ... 复用现有的 nodes_dict + links 构建逻辑 ...
+
+async def get_shortest_path(
+    self,
+    source_name: str,
+    target_name: str,
+) -> dict:
+    """查询两个节点之间的最短路径。"""
+    query = """
+    MATCH path = shortestPath((a)-[*..5]-(b))
+    WHERE a.name = $source AND b.name = $target
+    RETURN [n IN nodes(path) | n.name] AS node_names,
+           [r IN relationships(path) | type(r)] AS rel_types
+    """
+```
+
+### Frontend Implementation Notes
+
+```
+Graph.vue [MODIFY]:
+  1. 节点点击事件 -> 调用 /api/graph?keyword=nodeName&depth=2
+  2. 增量合并新节点到现有图（不替换整个图）
+  3. 新展开的节点用半透明/小尺寸区分层级
+  4. 路径高亮: 选中两个节点 -> 调用 /api/graph/path
+     -> 高亮路径上的节点和边 (ECharts lineStyle/itemStyle 动态修改)
+  5. 右侧面板: 显示选中节点的详情（属性、关联数据）
+```
+
+### Confidence: HIGH
+
+- ECharts 原生支持节点/边动态样式和交互
+- Neo4j shortestPath 是内置算法
+- 主要工作量在前端
+
+---
+
+## Component 9: CI/CD Pipeline
+
+### Architecture Decision: GitHub Actions with Service Containers
+
+**Rationale:** 项目已在 GitHub 托管。GitHub Actions 原生支持 service containers（MySQL, Redis），无需额外 CI 服务。使用 `uv` 加速依赖安装。
+
+### Workflow Structure
+
+```yaml
+# .github/workflows/ci.yml
+name: CI
+
+on:
+  push:
+    branches: [main, zhq_dev]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install ruff
+      - run: ruff check backend/
+      - run: ruff format --check backend/
+
+  backend-test:
+    needs: lint
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: tcm_rag
+        ports: ["3306:3306"]
+        options: --health-cmd="mysqladmin ping" --health-interval=10s
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PASSWORD: root
+      SECRET_KEY: ci-test-key-not-for-production
+      REDIS_URL: redis://localhost:6379/0
+      LLM_API_KEY: fake-key-for-ci
+      NEO4J_URI: neo4j://localhost:7687
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: Install uv
+        run: pip install uv
+      - name: Install dependencies
+        run: cd backend && uv sync
+      - name: Run tests
+        run: cd backend && pytest tests/ -v --tb=short -x
+
+  frontend-lint-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - run: cd frontend && npm ci
+      - run: cd frontend && npm run test
+      - run: cd frontend && npm run build
+```
+
+**Design decisions:**
+- Neo4j 和 Qdrant 不作为 CI service container（资源开销大），单元测试通过 mock 覆盖
+- `uv sync` 用于安装（比 pip install 快 10-100x）
+- 前端 lint + test + build 合并为一个 job（省 npm ci 时间）
+- `fail-fast: true`（默认）-- 一个 job 失败立即取消其他
+
+### Confidence: HIGH
+
+- 标准 GitHub Actions 做法
+- 不涉及应用代码变更
+
+---
+
+## Cross-Cutting: State Management Evolution
+
+### AgentState Extension
+
+```python
+# agent/state.py [EXTEND]:
 class AgentState(TypedDict):
-    # --- Existing fields (unchanged) ---
+    # --- 现有 11 字段不修改 ---
     messages: Annotated[list, add_messages]
     question: str
     iterations: int
@@ -442,224 +960,147 @@ class AgentState(TypedDict):
     is_chat: bool
     entities: list[str]
     user_id: int
+    metrics: MetricsAccumulator
+    model_tier: str
 
-    # --- New v2.0 fields ---
-    model_tier: str          # "CHAT" | "MEDICAL_REASONING" | "IMAGE_RECOGNITION" | ...
-    attachments: list[dict]  # [{type: "image", url: "...", mime: "image/jpeg"}]
+    # --- v3.0 新增字段 ---
+    syndrome_result: dict | None       # 辨证结论（来自 infer_syndrome 工具）
+    formula_modifications: list[dict]  # 加减方记录
+    inquiry_data: dict | None          # 从问诊子图传入的结构化数据
 ```
 
----
+新增 3 个字段。因为 TypedDict 是结构化类型，旧代码通过 `state.get("syndrome_result")` 访问不存在的键时返回 `None`，不会报错。
 
-## New File/Module Map
-
-```
-backend/
-  app/
-    celery_app.py                  # Celery application instance
-    tasks/
-      __init__.py
-      document_tasks.py            # process_document Celery task
-    services/
-      llm_pool.py                  # LLM provider registry
-      model_router.py              # Task-based model selection
-      doc_processor.py             # File parsing (unstructured/PyMuPDF)
-      doc_pipeline.py              # Parse->chunk->embed orchestrator
-      task_manager.py              # Celery task submission/tracking
-      multimodal.py                # VLM-based image analysis
-      cache_service.py             # Redis exact-match cache
-    tools/
-      multimodal_tools.py          # identify_herb_image agent tool
-      document_tools.py            # retrieve_documents agent tool
-    routers/
-      documents.py                 # /api/documents (upload, list, status)
-      tasks.py                     # /api/tasks/{task_id} (status polling)
-    models/
-      document.py                  # Document ORM model
-    schemas/
-      document.py                  # Upload request/response schemas
-      task.py                      # Task status response schemas
-```
-
----
-
-## Patterns to Follow
-
-### Pattern 1: Provider Protocol for LLM Pool
-
-**What:** Define a `Protocol` class that all LLM providers must satisfy, allowing the Model Router to work with any provider without knowing its implementation.
-
-**When:** Adding any new LLM provider (cloud API, local Ollama, custom endpoint).
-
-**Example:**
+### SSE Event Types Extension
 
 ```python
-from typing import Protocol, AsyncIterator
+class SSEEventType(str, Enum):
+    # --- 现有 11 个不修改 ---
+    AGENT_START = "agent_start"
+    TOOL_CALL = "tool_call"
+    TOOL_RESULT = "tool_result"
+    CONTENT = "content"
+    CONFLICT_WARNING = "conflict_warning"
+    SOURCES = "sources"
+    IMAGE_PROCESSING = "image_processing"
+    IMAGE_RESULT = "image_result"
+    TONGUE_RESULT = "tongue_result"
+    DONE = "done"
+    ERROR = "error"
 
-class LLMProvider(Protocol):
-    @property
-    def name(self) -> str: ...
-
-    @property
-    def supports_vision(self) -> bool: ...
-
-    async def invoke(self, messages: list) -> str: ...
-    async def stream(self, messages: list) -> AsyncIterator[str]: ...
+    # --- v3.0 新增 ---
+    INQUIRY_QUESTION = "inquiry_question"
+    INQUIRY_PROGRESS = "inquiry_progress"
+    SYNDROME_RESULT = "syndrome_result"
+    FORMULA_RECOMMENDATION = "formula_recommendation"
 ```
 
-### Pattern 2: Task-as-State-Machine for Document Processing
+### Service Registry Extension
 
-**What:** Each document processing job transitions through explicit states, with each transition persisted to the database. A failed task at any stage can be retried from that stage rather than restarting from scratch.
-
-**When:** Any long-running, multi-stage background task.
-
-**Example states:**
-
+```python
+# main.py lifespan [EXTEND]:
+register_services({
+    # ... existing 12 services unchanged ...
+    "case_service": app.state.case_service,           # 医案服务
+    "report_service": app.state.report_service,       # PDF 报告服务
+    "formula_modification_service": app.state.formula_modification_service,
+})
 ```
-PENDING -> PARSING -> CHUNKING -> EMBEDDING -> STORING -> COMPLETED
-                                                     \-> FAILED
-```
-
-### Pattern 3: Cache-Aside with Selective Invalidation
-
-**What:** Check cache before expensive operations. Write to cache after computation. Invalidate only the affected subset when underlying data changes.
-
-**When:** Retrieval operations that are expensive and frequently repeated.
-
-**Key rule:** Invalidate by collection, not globally. A new document in `tcm_documents` should not invalidate cached `tcm_drugs` retrieval results.
-
-### Pattern 4: Extend Existing Singletons, Do Not Replace
-
-**What:** New services follow the same singleton pattern as v1.0 (`module-level instance = Service()`). The Model Router wraps the existing `LLMService` for backward compatibility rather than replacing it.
-
-**When:** Adding any new service to the system.
-
-**Rationale:** The codebase convention is module-level singletons. Breaking this pattern creates inconsistency and makes the codebase harder to navigate.
 
 ---
 
 ## Anti-Patterns to Avoid
 
-### Anti-Pattern 1: Blocking GPU Work in the FastAPI Event Loop
+### Anti-Pattern 1: 在主 ReAct Graph 中添加问诊节点
 
-**What:** Running `SentenceTransformer.encode()` or VLM inference directly in an async route handler.
+**What:** 把引导式问诊的 4 个阶段作为 node 加入现有 `build_react_agent_graph()`。
+**Why bad:** ReAct Agent 是自由工具调用模式（`should_continue` 路由到 tools/conflict_guard/end），问诊是确定性状态机（固定阶段顺序）。混在一起导致 `should_continue` 路由逻辑指数级复杂化，且无法独立测试问诊流程。
+**Instead:** 独立子图 `build_inquiry_graph()`，完成后将结果注入主 Agent 状态。
 
-**Why bad:** Blocks the entire event loop, stalling all concurrent SSE streams and API responses.
+### Anti-Pattern 2: 在 JWT Token 中存储完整权限列表
 
-**Instead:** Use `asyncio.to_thread()` for quick operations (single query embedding, already done in v1.0) or dispatch to Celery workers for batch operations (document embedding).
+**What:** 把 `["can_view_drugs", "can_edit_cases", ...]` 全放进 JWT payload。
+**Why bad:** Token 膨胀 + 权限变更需要重新颁发 token + 无法实时撤销权限。
+**Instead:** Token 只存 `role` 字符串，权限在后端由 `RoleChecker` 根据 role 判断。角色变更后，下次 token 刷新即生效。
 
-### Anti-Pattern 2: Semantic Caching for Medical Queries
+### Anti-Pattern 3: 为每个新功能创建独立的 SSE 流端点
 
-**What:** Using embedding similarity to decide if a cached answer applies to a new query.
+**What:** `/api/chat/inquiry/stream`, `/api/chat/syndrome/stream`, `/api/chat/formula/stream`...
+**Why bad:** 前端需要维护多个 EventSource 连接，事件模型碎片化。
+**Instead:** 统一使用 `/api/chat/stream` 端点，通过 SSEEventType 枚举区分事件语义。问诊流需要独立端点（因为是不同的图），但使用相同的 SSE 事件格式。
 
-**Why bad:** In a medical domain, "headache treatment" and "migraine treatment" are semantically similar but may have different recommended herbs. A false cache hit gives wrong medical advice.
+### Anti-Pattern 4: 直接在 Python 代码中硬编码加减方规则
 
-**Instead:** Use exact-match caching with query normalization. Lower hit rate, zero false positives.
+**What:** 把 "如果气虚甚则加黄芪" 这种规则写成 Python if-else 链。
+**Why bad:** 规则不可维护、不可搜索、不可扩展、领域专家无法参与审核。
+**Instead:** 将加减规则作为 Neo4j 节点和关系存储，通过 Cypher 查询匹配。
 
-### Anti-Pattern 3: Fat Celery Tasks
+### Anti-Pattern 5: 将 react_agent 保持为模块级全局变量
 
-**What:** Putting the entire pipeline (parse + chunk + embed + store) into a single monolithic Celery task function.
-
-**Why bad:** No granular progress tracking, no partial retry, hard to test individual stages.
-
-**Instead:** Compose the pipeline from discrete functions called within the task, with progress updates between stages. Each stage function is independently testable.
-
-### Anti-Pattern 4: Replacing `LLMService` Wholesale
-
-**What:** Ripping out the existing `LLMService` singleton and replacing it with the new Model Router everywhere.
-
-**Why bad:** Breaks backward compatibility for all existing code paths. The existing chat router, tools, and agent nodes all import `llm_service` directly.
-
-**Instead:** Model Router internally uses `LLMService` as one of its providers (the "default" cloud provider). Gradually migrate call sites from `llm_service.get_llm()` to `model_router.get_llm(tier=...)`. Both coexist during transition.
+**What:** 引入 checkpointer 后仍在 `routers/chat.py` 模块顶部编译图。
+**Why bad:** Checkpointer 可能依赖 Redis 连接（lifespan 阶段才可用）。模块加载时 Redis 尚未初始化。
+**Instead:** 在 `lifespan` 中编译图，存入 `app.state`。路由中通过 `request.app.state.react_agent` 访问。
 
 ---
 
-## Infrastructure Additions
-
-| Component | Purpose | New? |
-|-----------|---------|------|
-| **Redis** | Celery broker + result backend + query cache | **NEW** -- required |
-| **Celery Worker** | Document processing, batch embedding | **NEW** -- separate process |
-| **Flower** | Celery task monitoring dashboard (dev only) | **NEW** -- optional |
-| **File Storage** | Uploaded documents (local `./uploads/` for v2.0) | **NEW** -- directory |
-| **Ollama** | Local LLM inference server | **NEW** -- optional |
-
-**docker-compose addition:**
-
-```yaml
-redis:
-  image: redis:7-alpine
-  ports:
-    - "6379:6379"
-  volumes:
-    - redis_data:/data
-```
-
-Celery worker runs as a separate command, not a Docker container (same codebase, same venv):
-
-```bash
-celery -A app.celery_app worker --loglevel=info --concurrency=1
-```
-
-Concurrency=1 because workers are GPU-bound (embedding model). Multiple workers can be scaled on separate GPU machines if needed.
-
----
-
-## Scalability Considerations
-
-| Concern | Current (~100 users) | At 1K users | At 10K users |
-|---------|---------------------|-------------|--------------|
-| LLM latency | Single provider, acceptable | Model Router reduces cost via tiering | Add local model pool for simple queries |
-| Document processing | Single Celery worker | 2-3 workers on same GPU | Dedicated GPU workers, queue priority |
-| Retrieval cache | Redis single instance | Redis single instance (sufficient) | Redis Cluster or Sentinel |
-| Embedding model | Single GPU, FP16 | Same (bottleneck is batch size) | Multiple GPU instances behind load balancer |
-| File storage | Local filesystem | Local filesystem (sufficient) | Object storage (MinIO/S3) |
-
----
-
-## Suggested Build Order (Dependency Chain)
-
-The components have clear dependency relationships that dictate implementation order:
+## Suggested Build Order (Based on Dependencies)
 
 ```
-Phase 1: Redis + Cache Service
-  (foundation for Phase 2 and Phase 3)
-  |
-Phase 2: LLM Pool + Model Router
-  (depends on: Redis for config caching)
-  (blocks: multimodal, document tools)
-  |
-Phase 3: Celery + Task Manager
-  (depends on: Redis as broker)
-  (blocks: document pipeline)
-  |
-Phase 4: Document Processing Pipeline
-  (depends on: Task Manager, VectorService exists)
-  (depends on: Model Router for doc analysis LLM)
-  |
-Phase 5: Multimodal Service
-  (depends on: Model Router for vision LLM)
-  (depends on: Document tools pattern for image upload)
+Phase 1: CI/CD + RBAC (基础设施)
+  理由:
+  - CI/CD 先行: 后续所有代码变更都有自动化验证（lint + test）
+  - RBAC 先行: 后续所有新端点的权限都依赖角色系统
+  - 两者互相独立，可并行开发
+
+Phase 2: Checkpointer + 引导式问诊 (核心架构变更)
+  理由:
+  - 引入 checkpointer 是最大的架构变更（修改 graph.py 编译 + chat.py 图获取方式）
+  - 问诊流程是辨证论治的入口，后续证型推理依赖问诊收集的症状
+  - 需要尽早验证 interrupt/resume 机制与现有 SSE 流的兼容性
+  依赖: RBAC (问诊端点需要权限)
+
+Phase 3: 证型推理 + 加减方推荐 (核心业务逻辑)
+  理由:
+  - 证型推理依赖 Phase 2 收集的症状数据
+  - 加减方依赖证型推理结果
+  - 两者是链式依赖，但可以在同一阶段实现
+  依赖: 问诊流程 (数据来源), graph_service (已有)
+
+Phase 4: 经典医案 + PDF 导出 + 管理后台增强 (产品化)
+  理由:
+  - 医案数据为教学模式提供素材，但不阻塞核心辨证功能
+  - PDF 导出依赖问诊 + 辨证结果（Phase 2 + 3 的产出）
+  - 管理后台增强依赖 RBAC (Phase 1)
+  - 三者互相独立，可并行开发
+  依赖: RBAC, 辨证结论 (数据来源)
+
+Phase 5: 图谱交互增强 (独立前端工作)
+  理由:
+  - 纯前端 ECharts 交互增强，后端只需可选的 depth 参数
+  - 与业务逻辑解耦，可与任何阶段并行
+  - 锦上添花性质，优先级最低
+  依赖: 无（后端 API 向后兼容）
 ```
 
-**Rationale for this order:**
-1. **Redis first** because both cache and Celery need it. Adding Redis is infrastructure, not code -- low risk, high enablement.
-2. **Model Router before features** because both document analysis and multimodal need to select appropriate models. Building features before the router means hardcoding model choices that get refactored later.
-3. **Celery before documents** because document processing is the primary consumer of the task queue. Building the queue without a consumer is pointless; building document processing without a queue blocks the API.
-4. **Documents before multimodal** because document processing is more broadly useful (all user types benefit) and establishes patterns (file upload, async processing, new Qdrant collections) that multimodal reuses.
-5. **Multimodal last** because it has the narrowest user impact and the most uncertainty (VLM quality for herb identification is unproven in this specific domain).
+**Phase ordering rationale:**
+
+1. **RBAC + CI/CD 在第一阶段**: 这两者是"乘数效应"组件 -- CI/CD 保护后续所有变更不引入回归，RBAC 保护后续所有端点的权限边界。越早引入，后续阶段受益越大。
+2. **Checkpointer 在第二阶段**: 这是对 `build_react_agent_graph()` 和 `routers/chat.py` 最侵入性的变更。越早做完，后续阶段在稳定基础上构建。延后会导致所有新功能都在不确定的架构基础上开发。
+3. **问诊 -> 推理 -> 加减方是严格链式依赖**: 推理需要问诊收集的症状，加减方需要推理的证型。顺序不可调换。
+4. **医案/PDF/管理后台可并行**: 它们依赖 Phase 1-3 的产出，但互相之间无依赖。可以分配给不同开发者并行推进。
 
 ---
 
 ## Sources
 
-- [FastAPI + Celery best practices](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQElK00B7jMjSMuO-zbV3HWTnkmEz93uJppGYj7iHkdJ7DTjEnqY_FguJVC_7K9wXAz37Qil7gNxhZNcSavIdzX1-d45z_IJyUwmikOulzidc3Fz00Xl95vZbXv2HQYU5BkWIfX9Tz-RhY9oPYMZwDMNyjei3aDphntKJ_IQRI-4nqrvuUlZVeQPTguid2Ldn3pZatVxqv9ZHAVC8hqy) -- Celery + Redis as standard for distributed tasks
-- [LangGraph multi-model routing patterns](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGBLPzB_8m3EUrKGQLAlG7Hk5xnEX8X0g4hv32CzIRHhNUm7B1uc8VH_TEVUsz5wKBwQkY2-i7GQtPXSEpgHDDEKhfa-hy1j_PUheW96Ni3zvnSm0_qS4mXPmqmnoEb_52ZD43CP7-DJSu6E4NkzJV6eRSo2pIfusoXbB_4bjYT-2tVW2JWLIXuzDZS9fNNKEcRXb6cquoTBTm2LPFANCTykteLhStYe1xdi6cDKhmFtb6mZdNk) -- Router Node + conditional edges for model selection
-- [Document processing pipeline for RAG](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGAFrj7gQ9ILPIoTPhUIdzYQVmsibf9fukIdIwX8xwOVFGfUB6r_cslhZJvLZc2JvKo5iAK8VAiTsXP0U7grOTV8YFRsfCxVh7K-YeVmXAHx-Faid2tyDMoQvG8Z9bObPzvQaUdk7OzxeQRFe34bi3nt4xT) -- Modern parsing, chunking, embedding strategies
-- [Unstructured library for document parsing](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEKUAfrN6KkPXE7TshB0KC2YEfVrLhyQvGtTubtRm0rFSwRnpCLinwhk5IHBvWup732nVamBK-57ZRd0dSNBqew0orBnCWSMsJczLoeDQv4OHKgbEORiUVenbZVKtCxYAUbM8H3e_fBSm1sOXByQpr4Kr9IKZwGe1JNo3AYv8FaRhQkJcZqG0jbs2r7OcMxbvUNUzmWIH3Uxc63ZL8dpDqppqhISiTGeopTszPiOzbzh98=) -- PDF/Word parsing with structure awareness
-- [Multimodal AI for TCM herb identification](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQE4cIUX7ZJNK0oPSDwULOLk-T6ny4ehOSdLLF40gMQNCNnzn4A7xxsO7lKdn7kIyiYd-t-5yRClrJe5Wrxo7hlNnbaClDlBnLXDmdBXorrpcv-TZBYvaeZHROrZDLfJdsUvBJbeNRioCvZ-8sUbd8YtWsF1yp61G9Hip2ZVs__32mLMLGFZEfxwMY-7Swqau7_Y2AfTjQ==) -- ShizhenGPT, TCMP-300 dataset
-- [Ollama + LangChain integration](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGO3xp7Lx2f0NHtHwuYd268IPSuPIP1BbxIXgk_ZS70lHKgnX2S0b5t5gPeRo-bw0W10yNIPAboYCaKreljbObYY2xj7_iIWHQ5f2RfiFaV2-yIkLxhp5R3CVQPOl9QIXTnCvDHeky3Ug76dVGk_xoVLDulXPXHBuvAxdTFioQvvjsyFOO6YhvBGG2xlfp0gDLNfzAqfKWPIbFShIv4Xnodvxy93aC_89kDm7aq6WcBaWS3_KJJQfn4vKIZKSOUDA==) -- ChatOllama for local model serving
-- [Redis caching for RAG](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGpQX_cjWow4N5XFjNg93MOC7_pcPVL_tNR81xO3MbGtucdwYB1EEwSwZcfrZLOMLMbLuIxPtPNhO22UUUfPn0SzTjck2ccHy7liRpMKF2CmRhnOc7glWcsu57C3u4s_RSv5e0T0l2bBE6m_wGrzLDWxYGnQFRFYep-dNQLFiYGpEEK49BW) -- Exact-match vs semantic caching tradeoffs
+- [LangGraph interrupt() API - 官方 HITL 文档](https://langchain.com)
+- [LangGraph MemorySaver/RedisSaver Checkpointer](https://langchain.com)
+- [FastAPI RBAC Dependency Injection Pattern](https://medium.com)
+- [WeasyPrint + FastAPI async 集成](https://stackoverflow.com)
+- [GitHub Actions CI/CD for Python FastAPI](https://github.com)
+- [中医辨证论治知识图谱 Neo4j Schema 设计](https://core.ac.uk)
+- 项目源码直接阅读: `agent/graph.py`, `agent/state.py`, `agent/nodes.py`, `services/graph_service.py`, `tools/registry.py`, `tools/responses.py`, `tools/retrieval_tools.py`, `models/user.py`, `core/security.py`, `deps.py`, `main.py`, `routers/chat.py`, `routers/admin.py`, `api/sse_events.py`, `api/event_mapper.py`, `agent/prompts.py`, `stores/chatStore.ts`, `stores/authStore.ts`
 
 ---
 
-*Architecture analysis: 2026-04-04*
+*Architecture analysis: 2026-04-09 for v3.0 milestone*

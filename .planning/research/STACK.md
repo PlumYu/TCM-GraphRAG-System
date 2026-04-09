@@ -1,142 +1,253 @@
 # Technology Stack
 
-**Project:** TCM-GraphRAG-System v2.0
-**Researched:** 2026-04-04
+**Project:** TCM-GraphRAG-System v3.0 (New Feature Additions)
+**Researched:** 2026-04-09
 **Overall Confidence:** MEDIUM-HIGH
 
-## Current Stack (v1.0 Baseline)
-
-Retained unchanged -- all v2.0 additions are incremental:
-
-| Technology | Version | Purpose |
-|------------|---------|---------|
-| FastAPI | >= 0.119.0 | Web framework, REST API, SSE streaming |
-| LangGraph | >= 1.1.3 | ReAct Agent StateGraph pipeline |
-| LangChain + langchain-openai | >= 1.2.13 / >= 1.1.12 | LLM abstraction |
-| Tortoise ORM + asyncmy | >= 0.25.4 / >= 0.2.0 | MySQL async ORM |
-| Neo4j driver | >= 5.15.0, < 6.0.0 | Knowledge graph |
-| Qdrant client | >= 1.17.0 | Vector database |
-| sentence-transformers | >= 5.0.0 | BGE-large-zh-v1.5 embeddings |
-| Vue 3 + Pinia + Element Plus | 3.5.x / 3.0.x / 2.13.x | Frontend |
-| Docker Compose | - | MySQL 5.7 + Neo4j 5.15 + Qdrant 1.17 |
+> This document covers ONLY the stack additions needed for v3.0 features.
+> The existing v2.1 stack (FastAPI, LangGraph, Tortoise ORM, Vue 3, Neo4j, Qdrant, Redis, BGE embeddings, ModelPool, Mem0, etc.) is retained unchanged.
 
 ---
 
-## Recommended Stack (v2.0 Additions)
+## Feature 1: Guided Multi-Round Consultation + Syndrome Reasoning + Formula Recommendation
 
-### 1. Document Parsing
-
-| Technology | Version | Purpose | Why |
-|------------|---------|---------|-----|
-| **docling** | >= 2.84.0 | PDF/DOCX/XLSX/PPTX/HTML parsing | Best-in-class layout analysis via "Heron" model (RT-DETRv2). Outputs clean Markdown ready for chunking and embedding. Native multi-format support without external office software. Actively maintained by IBM Research with rapid release cadence (2.84.0 as of April 2026). |
-| python-multipart | >= 0.0.18 | FastAPI file upload parsing | Already a FastAPI transitive dependency. Required for `UploadFile` multipart form handling. |
-| aiofiles | >= 24.1.0 | Async file I/O | Chunked async writes for uploaded files to avoid blocking the event loop during disk I/O. |
-
-**Confidence:** HIGH -- Docling is verified as the leading document parser in 2026 with strong community adoption and frequent releases.
-
-**Why not Unstructured:** Heavier enterprise focus, requires more infrastructure. Docling covers all needed formats (PDF/DOCX/TXT/MD) with better out-of-box accuracy for structured documents like pharmacopoeia.
-
-**Why not LlamaParse:** Cloud-only SaaS. This project runs on-premise with CUDA GPU; keeping parsing local avoids latency and data privacy concerns for medical content.
-
-### 2. Async Task Queue
+### 1a. LangGraph Checkpointer (State Persistence for Multi-Round)
 
 | Technology | Version | Purpose | Why |
 |------------|---------|---------|-----|
-| **arq** | >= 0.27.0 | Async task queue for document processing, embedding, and other background work | Truly async-native (built on asyncio), integrates naturally with FastAPI. Redis-only broker is acceptable since Redis is also needed for caching. Lightweight -- no complex worker configuration like Celery. |
-| redis (Python) | >= 5.0.0 | Redis async client (also used by arq) | `redis.asyncio` is the standard async Redis client. Replaces deprecated `aioredis`. Used for both arq broker and caching layer. |
+| `langgraph-checkpoint` | >= 2.0.25 | In-memory checkpointer (`MemorySaver`) for guided conversation state | Required by `interrupt()` API. Current codebase has NO checkpointer -- `build_react_agent_graph()` calls `builder.compile()` without one. Multi-round guided consultation needs pause/resume: ask chief complaint -> wait -> ask accompanying symptoms -> wait -> ask tongue/pulse -> wait -> reason. `MemorySaver` is sufficient for this project (single server, no horizontal scale). |
 
-**Confidence:** MEDIUM-HIGH -- arq is in "maintenance only" mode (last release 0.27.0, Feb 2026), which means stable but no new features. Acceptable for this project's scale. If arq stalls completely, Taskiq (0.12.1) is the migration path.
+**Confidence:** HIGH -- LangGraph 1.1.4 (already installed) includes `langgraph.checkpoint.memory.MemorySaver` and `langgraph.types.interrupt` / `Command`. No version change needed, just enabling the checkpointer.
 
-**Why not Celery:** Synchronous core requires complex bridging with async FastAPI code. Operational overhead (separate broker config, Flower monitoring) is excessive for a single-developer project.
+**Why not `PostgresSaver`:** Adds a PostgreSQL dependency to a project that uses MySQL + Neo4j + Qdrant + Redis. The project runs single-server; `MemorySaver` is sufficient. If horizontal scaling becomes needed later, migrate to `langgraph-checkpoint-postgres`.
 
-**Why not Taskiq:** Smaller ecosystem and less battle-tested than arq. Good backup option if arq stops receiving security patches.
+**Why not `SqliteSaver`:** SQLite file-based persistence is unnecessary complexity for this scale. `MemorySaver` covers development and single-instance production.
 
-**Infrastructure addition:**
+**Integration point:** Modify `build_react_agent_graph()` in `backend/app/agent/graph.py`:
+```python
+from langgraph.checkpoint.memory import MemorySaver
 
-| Technology | Version | Purpose | Why |
-|------------|---------|---------|-----|
-| Redis 7.x | 7.4+ | Task broker + cache store | Single service covers both arq broker and query caching. Add to docker-compose.yml. |
+def build_react_agent_graph():
+    # ... existing graph construction ...
+    checkpointer = MemorySaver()
+    return builder.compile(checkpointer=checkpointer)
+```
 
-### 3. Caching Layer
+Invoke with `thread_id` (map to existing `session_id`):
+```python
+config = {"configurable": {"thread_id": session_id}}
+```
 
-| Technology | Version | Purpose | Why |
-|------------|---------|---------|-----|
-| redis (Python) | >= 5.0.0 | Cache-aside pattern for hot queries | `redis.asyncio` with connection pooling initialized in FastAPI lifespan. Cache hybrid retrieval results, graph queries, and drug lookups with TTL-based expiration. |
+### 1b. Guided Consultation State Machine (No New Deps)
 
-**Caching strategy:**
-- Cache-aside (lazy loading) pattern: check Redis first, on miss fetch from DB/Neo4j/Qdrant, store with TTL
-- Key namespace: `tcm:drug:{id}`, `tcm:search:{hash}`, `tcm:graph:{query_hash}`
-- TTL by data type: drug info = 24h, search results = 1h, graph queries = 6h
-- Active invalidation on data mutation (knowledge base edits)
-
-**Confidence:** HIGH -- redis.asyncio is the undisputed standard for async Redis in Python. Pattern is well-documented.
-
-### 4. Multi-Model LLM Support
+The guided multi-round consultation (main complaint -> accompanying symptoms -> tongue/pulse -> medical history) is implemented as new LangGraph nodes using `interrupt()` from `langgraph.types`.
 
 | Technology | Version | Purpose | Why |
 |------------|---------|---------|-----|
-| **litellm** | >= 1.83.0 | Unified LLM gateway: multi-provider routing, fallback chains, cost tracking | Supports 100+ providers via OpenAI-compatible interface. Handles Qwen/GLM/DeepSeek (existing) + Claude/GPT (new) + Ollama (local) through a single API. Built-in fallback chains, load balancing, and budget tracking. |
-| **langchain-ollama** | >= 1.0.1 | LangChain integration for local Ollama models | First-class LangChain provider for Ollama. Supports both ChatOllama and OllamaEmbeddings. Required for local model deployment path. |
+| `langgraph.types.interrupt` | (bundled in langgraph >= 1.1.4) | Pause graph execution to ask user structured questions | Native LangGraph API. No third-party dependency. Graph pauses at each diagnostic step, frontend displays structured question UI, user answers resume the graph with `Command(resume=answer)`. |
+| `langgraph.types.Command` | (bundled in langgraph >= 1.1.4) | Resume graph with user input after interrupt | Complements `interrupt()`. Frontend sends answer via SSE endpoint, backend resumes graph at the interrupted node. |
 
-**Confidence:** MEDIUM -- LiteLLM is functionally excellent but suffered a supply chain attack on March 24, 2026 (versions 1.82.7-1.82.8 were compromised). Version 1.83.0+ is clean with improved CI/CD security. Pin version explicitly and verify checksums. Monitor for future incidents.
+**Confidence:** HIGH -- `interrupt()` and `Command` are core LangGraph APIs since v0.3.24, refined through 0.4.x and stable in 1.x.
 
-**SECURITY WARNING:** Never install litellm without pinning to a specific verified version. Add hash verification to pyproject.toml or use `uv lock` with hash checking.
+**Architecture decision:** Build a **separate StateGraph** for guided consultation (do NOT merge into existing ReAct graph). Rationale:
+1. The existing ReAct graph handles free-form Q&A with tool calls; guided consultation is a deterministic flow.
+2. Separate graphs can evolve independently.
+3. Triage node routes to the appropriate graph based on user intent or explicit "start consultation" action.
 
-**Multi-model routing architecture:**
-- LiteLLM runs as an in-process library (not separate proxy) for this project's scale
-- LangGraph nodes can use different models per node via LangChain's provider abstraction
-- Routing logic: triage node uses cheap/fast model (Qwen-turbo), agent node uses capable model (Qwen-plus/GLM-4), multimodal nodes use VLM (Qwen2.5-VL)
-- Fallback chain: primary provider -> secondary provider -> local Ollama
+### 1c. Syndrome Reasoning (No New Deps)
 
-**Local model deployment:**
+Syndrome reasoning chain (Symptom -> SyndromeType -> TreatmentMethod -> Formula -> Drug) already exists in `graph_service.py::get_reasoning_path()`. v3.0 enhances this with:
+- **New Cypher queries** for weighted syndrome scoring (count matching symptoms per syndrome type)
+- **New Neo4j relationship types** (e.g., `HAS_MODIFICATION` for formula modifications)
+- All done via existing `neo4j >= 5.15.0` driver -- no new dependencies.
 
-| Technology | Version | Purpose | Why |
-|------------|---------|---------|-----|
-| Ollama | latest | Local LLM inference server | Standard local LLM runtime. Supports GGUF quantized models. LangChain-native via langchain-ollama. Runs on localhost:11434. No code changes needed -- LiteLLM can route to Ollama endpoints. |
+### 1d. Formula Modification (Jia-Jian-Fang) (No New Deps)
 
-**Confidence:** HIGH -- Ollama + langchain-ollama is a mature, well-documented integration.
+Formula modification (adding/removing herbs from a base formula) requires:
+- **New Neo4j nodes/relationships:** `Modification` nodes linked to `Formula` and `Drug` via `ADDS`/`REMOVES` relationships
+- **New Cypher queries** in `graph_service.py`
+- All done via existing Neo4j driver.
 
-### 5. Multimodal Capabilities
+**No new Python or frontend dependencies for Feature 1.**
 
-#### 5a. Image Recognition (Herb Identification)
+---
 
-| Technology | Version | Purpose | Why |
-|------------|---------|---------|-----|
-| Qwen2.5-VL API | - (cloud) | Herb image identification via vision-language model | Chinese-optimized VLM with strong visual reasoning. Available via DashScope API (same provider as existing Qwen text models). Handles herb identification as a visual Q&A task -- no custom model training needed. |
-| Pillow | >= 11.0.0 | Image preprocessing (resize, format conversion) | Standard Python imaging library. Needed for normalizing uploaded images before sending to VLM API. |
+## Feature 2: RBAC Role-Based Access Control + PDF Export
 
-**Approach:** Use Qwen2.5-VL (or GLM-4V) as a cloud API for herb image identification. Frame it as visual Q&A: "Identify this Chinese medicinal herb and describe its properties." This avoids training a custom classifier and leverages the VLM's existing botanical knowledge.
-
-**Confidence:** MEDIUM -- VLM-based herb identification works for common herbs but may struggle with rare or visually similar species. Consider a curated herb image reference database in Qdrant (CLIP embeddings) as a fallback verification layer.
-
-#### 5b. Voice Input (Speech-to-Text)
+### 2a. RBAC (No New Library -- Custom FastAPI Dependencies)
 
 | Technology | Version | Purpose | Why |
 |------------|---------|---------|-----|
-| **faster-whisper** | >= 1.2.1 | Chinese speech-to-text | 4x faster than original Whisper via CTranslate2. Excellent zero-shot Chinese recognition. INT8 quantization keeps VRAM manageable alongside BGE embedding model. Local inference preserves medical conversation privacy. |
+| (existing) FastAPI Depends | - | Role-based access control via dependency injection | FastAPI's DI system is the standard approach for RBAC. No third-party RBAC library needed. The project already has `get_current_user` and `get_superuser` in `deps.py`. Extend with a `RoleChecker` dependency class. |
 
-**Confidence:** HIGH -- faster-whisper is the standard local STT solution. Well-maintained, performant.
+**Confidence:** HIGH -- this is the industry-standard FastAPI RBAC pattern. No external library needed.
 
-**Why not FunASR:** Better Chinese optimization but more complex ecosystem. faster-whisper is simpler to integrate and sufficient for voice input (not real-time streaming transcription).
+**Implementation approach:**
 
-**Why not cloud STT (Azure/Google):** Medical conversation privacy concerns. Local inference preferred.
+1. **Database:** Add `role` field to `User` model (Tortoise ORM):
+   ```python
+   role = fields.CharEnumField(UserRole, default=UserRole.PATIENT, description="User role")
+   ```
+   Enum: `ADMIN`, `PHYSICIAN`, `STUDENT`, `PATIENT`
 
-#### 5c. Tongue Diagnosis
+2. **Dependency:** Create `RoleChecker` class in `deps.py`:
+   ```python
+   class RoleChecker:
+       def __init__(self, allowed_roles: list[UserRole]):
+           self.allowed_roles = allowed_roles
+
+       async def __call__(self, user: User = Depends(get_current_user)) -> User:
+           if user.role not in self.allowed_roles:
+               raise HTTPException(status_code=403, detail="Insufficient permissions")
+           return user
+   ```
+
+3. **Usage:** `Depends(RoleChecker([UserRole.ADMIN, UserRole.PHYSICIAN]))`
+
+4. **JWT:** Add `role` to JWT claims (existing `create_access_token` in `security.py`) so frontend can show/hide UI elements without an extra API call.
+
+**Why not Casbin / FastAPI-Permissions / Permit.io:** All overkill for 4-role system. Simple enum check in a dependency is clearer, faster, and has zero dependency footprint. Graduate to Casbin only if policy complexity exceeds "role -> endpoint" mapping (e.g., resource-level ACL, multi-tenancy).
+
+**Migration:** Requires Aerich migration to add `role` column to `users` table. Default: `PATIENT` for existing users.
+
+### 2b. PDF Export (Consultation Records)
 
 | Technology | Version | Purpose | Why |
 |------------|---------|---------|-----|
-| Qwen2.5-VL API | - | Tongue image analysis | Same VLM used for herb identification. Prompt engineering for TCM tongue diagnosis features (color, coating, shape). Initial approach: VLM + structured output parsing. |
-| (Future) Fine-tuned ViT | - | Specialized tongue classifier | If VLM accuracy is insufficient, train a Vision Transformer on a tongue diagnosis dataset. Defer this until VLM approach is validated. |
+| **WeasyPrint** | >= 63.0 | Generate PDF consultation records from HTML+CSS templates | Best approach for this project: the PDF content (patient info, symptoms, reasoning chain, prescription) maps naturally to HTML templates. Jinja2 renders the data into styled HTML, WeasyPrint converts to PDF. Strong CSS support ensures professional medical document layout. |
+| **Jinja2** | >= 3.1.6 | HTML template rendering for PDF generation | Already a transitive dependency of FastAPI (via Starlette). Used to render consultation record templates with dynamic data before passing to WeasyPrint. |
 
-**Confidence:** LOW-MEDIUM -- Tongue diagnosis via general VLM is feasible for basic features (color, coating thickness) but may lack clinical precision. This is the highest-risk multimodal feature. Start with VLM prompt engineering; evaluate accuracy before committing to custom model training.
+**Confidence:** HIGH for WeasyPrint functionality, MEDIUM for CJK setup in Docker.
 
-### 6. Text Chunking (for Document Ingestion Pipeline)
+**CJK (Chinese) font handling:** WeasyPrint relies on system fonts via Pango/fontconfig. For Chinese PDF generation:
+- **Development (Windows):** Chinese fonts (SimHei, Microsoft YaHei) are already available.
+- **Docker/CI:** Must install CJK fonts in the container:
+  ```dockerfile
+  RUN apt-get install -y fonts-noto-cjk
+  ```
+- **Templates:** Specify font in CSS: `font-family: 'Noto Sans CJK SC', sans-serif;`
+
+**Why not fpdf2 (v2.8.7):** fpdf2 is simpler but uses procedural layout (explicit x,y positioning). For medical documents with complex tables, headers, footnotes, and mixed Chinese/Latin text, HTML+CSS templating is far more maintainable and designer-friendly.
+
+**Why not ReportLab:** Very powerful but steep learning curve and canvas-based API. WeasyPrint's HTML+CSS approach is faster to develop and easier to maintain for structured reports.
+
+**Integration point:**
+```python
+# backend/app/services/pdf_service.py
+from weasyprint import HTML
+from jinja2 import Environment, FileSystemLoader
+
+class PDFService:
+    def __init__(self, template_dir: Path):
+        self.env = Environment(loader=FileSystemLoader(template_dir))
+
+    async def generate_consultation_pdf(self, consultation_data: ConsultationRecord) -> bytes:
+        template = self.env.get_template("consultation_record.html")
+        html_content = template.render(data=consultation_data)
+        return HTML(string=html_content).write_pdf()
+```
+
+**New endpoint:** `GET /api/consultation/{session_id}/export-pdf`
+
+---
+
+## Feature 3: Classic Medical Case Records + Knowledge Graph Exploration
+
+### 3a. Medical Case Structured Storage (No New Deps)
+
+Classic medical cases (经典医案) are structured data stored in existing databases:
+- **MySQL (Tortoise ORM):** New `MedicalCase` model with fields: patient_info, chief_complaint, symptoms, tongue_pulse, syndrome_type, treatment_principle, formula, modifications, outcome, source_text, source_author
+- **Neo4j:** Case nodes linked to existing Symptom/SyndromeType/Formula/Drug nodes for graph-based case reasoning
+- **Qdrant:** Case text embeddings for semantic case retrieval
+
+All via existing drivers. No new dependencies.
+
+### 3b. Knowledge Graph Interactive Exploration Enhancement
 
 | Technology | Version | Purpose | Why |
 |------------|---------|---------|-----|
-| **langchain-text-splitters** | >= 0.3.0 | Document chunking for vector indexing | Already in LangChain ecosystem. RecursiveCharacterTextSplitter handles Chinese text well. Markdown-aware splitting pairs naturally with Docling's Markdown output. |
+| (existing) **ECharts** | >= 6.0.0 | Enhanced interactive graph visualization | ECharts is already in the project (`frontend/src/views/Graph.vue`). The current implementation uses basic `graph` series with force layout. Enhancement adds: multi-hop expansion (click node -> load neighbors), path highlighting, node detail panel, filtering by node type. All achievable with existing ECharts graph API -- no new library. |
 
-**Confidence:** HIGH -- standard LangChain component, already compatible with existing pipeline.
+**Confidence:** HIGH -- ECharts graph series supports all needed interactions (click events, dynamic data loading, node styling, edge filtering) natively.
+
+**Why NOT switch to Cytoscape.js, vis-network, or v-network-graph:**
+1. ECharts is already integrated and working.
+2. Switching visualization library introduces risk and rewrite effort for marginal benefit.
+3. ECharts' graph series handles the project's scale (< 1000 visible nodes) easily.
+4. Enhancement is about adding interaction logic (click handlers, API calls for neighbor expansion), not rendering capability.
+
+**If ECharts graph series proves insufficient** (e.g., need WebGL for 10k+ nodes, or advanced layout algorithms like hierarchical/dagre), then consider **Cytoscape.js** (8.2.x) or **G6 by AntV** (5.x) as a targeted replacement. But this is unlikely given the project's data scale.
+
+**Enhancement features (all with existing ECharts):**
+1. **Click-to-expand:** Click node -> call `/api/graph/neighbors/{node_id}` -> merge new nodes/edges into chart
+2. **Path highlighting:** Click two nodes -> highlight shortest path via Cypher query
+3. **Node detail sidebar:** Click node -> show full drug/symptom/formula details in a side panel
+4. **Filter controls:** Toggle node types (Drug/Symptom/Ingredient/SyndromeType/Formula) visibility
+5. **Search suggestions:** Autocomplete from Neo4j node names
+
+---
+
+## Feature 4: CI/CD Pipeline (GitHub Actions)
+
+### 4a. GitHub Actions Workflows
+
+| Technology | Version | Purpose | Why |
+|------------|---------|---------|-----|
+| **GitHub Actions** | - | CI/CD pipeline: lint -> test -> build -> deploy | Free for public repos, integrated with project's GitHub hosting. No external CI service needed. |
+| `actions/checkout` | v4 | Checkout repository code | Standard action. |
+| `actions/setup-python` | v5 | Set up Python 3.11 runtime | For backend lint/test/build. |
+| `actions/setup-node` | v4 | Set up Node.js runtime | For frontend lint/test/build. |
+| `actions/cache` | v4 | Cache pip/npm dependencies across runs | Reduce CI time by caching `~/.cache/uv` and `node_modules`. |
+
+**Confidence:** HIGH -- GitHub Actions is the standard for projects hosted on GitHub.
+
+### 4b. CI Pipeline Steps
+
+**Backend job:**
+
+| Step | Tool | Purpose |
+|------|------|---------|
+| Lint | `ruff check` (existing) | Pycodestyle, pyflakes, isort |
+| Format check | `ruff format --check` (existing) | Verify code formatting |
+| Type check | `mypy` or `ty` | Static type checking (NEW addition to dev deps) |
+| Test | `pytest --cov` (existing) | Run 296+ tests with coverage |
+
+**Frontend job:**
+
+| Step | Tool | Purpose |
+|------|------|---------|
+| Lint | (TBD -- no ESLint currently configured) | Vue/TS linting |
+| Test | `vitest run` (existing) | Run Vitest tests |
+| Build | `vite build` (existing) | Verify production build succeeds |
+
+**New dev dependency for CI:**
+
+| Technology | Version | Purpose | Why |
+|------------|---------|---------|-----|
+| **mypy** | >= 1.15.0 | Static type checking in CI | The project uses type annotations extensively but doesn't run type checking. Adding mypy to CI catches type errors before merge. `ty` is an alternative but less mature. |
+
+**Confidence:** HIGH for CI setup, MEDIUM for mypy (may surface many existing type errors requiring initial triage).
+
+### 4c. Test Service Dependencies in CI
+
+The backend tests use mocks (verified from existing test structure), so no actual database services are needed in CI. If integration tests require real services, use GitHub Actions service containers:
+
+```yaml
+services:
+  mysql:
+    image: mysql:8.4
+    env:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: tcm_rag_test
+    ports:
+      - 3306:3306
+  redis:
+    image: redis:7.4-alpine
+    ports:
+      - 6379:6379
+```
+
+Neo4j and Qdrant service containers add ~2 min startup time; prefer mocked tests for CI speed.
 
 ---
 
@@ -144,18 +255,19 @@ Retained unchanged -- all v2.0 additions are incremental:
 
 | Category | Recommended | Alternative | Why Not Alternative |
 |----------|-------------|-------------|---------------------|
-| Document parsing | Docling | Unstructured | Heavier, enterprise-focused, unnecessary complexity for this project |
-| Document parsing | Docling | LlamaParse | Cloud-only SaaS, privacy concerns with medical data |
-| Task queue | arq | Celery | Sync-core requires bridging; operational overhead too high for solo dev |
-| Task queue | arq | Taskiq (0.12.1) | Smaller ecosystem; keep as migration target if arq stalls |
-| LLM gateway | LiteLLM | Custom routing code | LiteLLM handles 100+ providers, fallback, cost tracking -- reinventing this is waste |
-| LLM gateway | LiteLLM | Kong AI Gateway | Enterprise-grade, Go-based -- overkill for this project's throughput |
-| Local LLM | Ollama | vLLM | vLLM is for high-throughput serving; Ollama is simpler for single-user local inference |
-| Local LLM | Ollama | llama.cpp direct | Ollama wraps llama.cpp with better UX and LangChain integration |
-| STT | faster-whisper | FunASR | More complex setup; faster-whisper sufficient for non-streaming voice input |
-| STT | faster-whisper | Cloud STT APIs | Medical privacy; local preferred |
-| Herb image ID | Qwen2.5-VL API | Custom CNN/ViT | Training data acquisition and model maintenance burden; VLM zero-shot approach faster to ship |
-| Caching | Redis | Memcached | Redis supports richer data structures, also serves as arq broker -- one service for two purposes |
+| Conversation state | MemorySaver (in-process) | PostgresSaver | Adds PostgreSQL dependency; project is single-server |
+| Conversation state | MemorySaver | Redis-backed checkpointer | No official `langgraph-checkpoint-redis`; custom implementation is maintenance burden |
+| RBAC | Custom FastAPI deps | Casbin (pycasbin) | Overkill for 4-role system; adds policy file complexity |
+| RBAC | Custom FastAPI deps | FastAPI-Permissions | Unmaintained, no async support |
+| RBAC | Custom FastAPI deps | Permit.io / Auth0 FGA | External service dependency; project runs self-hosted |
+| PDF generation | WeasyPrint | fpdf2 (2.8.7) | Procedural layout is harder for complex medical documents |
+| PDF generation | WeasyPrint | ReportLab | Canvas API is harder to maintain than HTML+CSS templates |
+| PDF generation | WeasyPrint | Playwright/Puppeteer PDF | Requires headless browser binary; heavier footprint |
+| Graph visualization | ECharts (existing) | Cytoscape.js | Unnecessary library switch; ECharts covers the use case |
+| Graph visualization | ECharts (existing) | v-network-graph (0.9.x) | Smaller ecosystem; ECharts already integrated |
+| Graph visualization | ECharts (existing) | G6 by AntV (5.x) | Stronger for massive graphs but overkill here |
+| Type checker | mypy | ty | ty is newer/faster but less mature; mypy has broader ecosystem support |
+| CI | GitHub Actions | GitLab CI | Project is hosted on GitHub |
 
 ---
 
@@ -166,114 +278,111 @@ Retained unchanged -- all v2.0 additions are incremental:
 ```toml
 # Add to [project.dependencies] in backend/pyproject.toml
 
-# Document parsing
-"docling>=2.84.0",
-
-# Task queue + caching
-"arq>=0.27.0",
-"redis>=5.0.0",
-
-# LLM multi-model
-"litellm>=1.83.0",
-"langchain-ollama>=1.0.1",
-
-# Multimodal
-"faster-whisper>=1.2.1",
-"Pillow>=11.0.0",
-"aiofiles>=24.1.0",
-
-# Text chunking (likely already pulled by langchain, pin explicitly)
-"langchain-text-splitters>=0.3.0",
-
-# File upload (FastAPI transitive dep, pin explicitly)
-"python-multipart>=0.0.18",
+# PDF export (Feature 2b)
+"weasyprint>=63.0",
+"Jinja2>=3.1.6",       # likely already transitive; pin explicitly
 ```
+
+**That's it for production deps.** All other features use existing dependencies:
+- Guided consultation: LangGraph `interrupt()` + `MemorySaver` (already installed in langgraph >= 1.1.4)
+- RBAC: Custom FastAPI dependency code (no library)
+- Medical case records: Existing Tortoise ORM + Neo4j + Qdrant
+- Graph exploration: Existing ECharts
+- CI/CD: GitHub Actions (no Python dependency)
 
 ### New Dev Dependencies
 
 ```toml
-# No new dev dependencies needed -- existing pytest/ruff stack covers new code
+# Add to [project.optional-dependencies.dev] in backend/pyproject.toml
+
+"mypy>=1.15.0",        # Static type checking for CI
 ```
 
-### New Infrastructure (docker-compose.yml addition)
+### Frontend -- No New Dependencies
 
-```yaml
-redis:
-  image: redis:7.4-alpine
-  ports:
-    - "6379:6379"
-  volumes:
-    - redis_data:/data
-  command: redis-server --appendonly yes
-  restart: unless-stopped
-```
+All frontend features (consultation UI, role-based navigation, graph exploration enhancement, PDF download) use existing Vue 3 + Element Plus + ECharts stack.
+
+### Infrastructure -- No Changes
+
+Docker Compose remains unchanged (MySQL 8.4 + Neo4j 5.15 + Qdrant 1.17 + Redis 7.4).
 
 ### Environment Variables (add to .env)
 
 ```env
-# Redis
-REDIS_URL=redis://localhost:6379/0
-
-# LiteLLM (multi-model)
-LITELLM_MASTER_KEY=sk-your-litellm-key  # optional, for proxy mode
-OLLAMA_BASE_URL=http://localhost:11434   # local model endpoint
-
-# Multimodal
-QWEN_VL_API_KEY=sk-xxx                  # Qwen2.5-VL API key (can reuse LLM_API_KEY if same provider)
-WHISPER_MODEL_SIZE=large-v3             # faster-whisper model size
-WHISPER_DEVICE=cuda                     # or cpu
-WHISPER_COMPUTE_TYPE=int8               # int8 for GPU memory efficiency
+# No new required env vars for v3.0 features
+# WeasyPrint uses system fonts, no configuration needed
+# MemorySaver is in-process, no external service
 ```
+
+### Database Migrations Required
+
+| Migration | Description |
+|-----------|-------------|
+| `users` table | Add `role` column (`VARCHAR(20)`, default `'patient'`) |
+| New `medical_cases` table | Structured medical case records |
+| New `consultation_sessions` table | Guided consultation state/history |
 
 ---
 
-## VRAM Budget Estimation
+## What NOT to Add
 
-Current v1.0 usage:
-- BGE-large-zh-v1.5 (FP16): ~621 MB
-
-v2.0 additions (worst case, all loaded simultaneously):
-- faster-whisper large-v3 (INT8): ~1.5 GB
-- Ollama local model (7B Q4): ~4-5 GB
-
-**Total estimated:** ~6-7 GB VRAM
-
-**Recommendation:** Load faster-whisper on-demand (not at startup). If running Ollama local models, ensure >= 8 GB VRAM GPU. On systems with < 8 GB VRAM, use Ollama CPU mode or cloud-only LLM.
+| Technology | Why Not |
+|------------|---------|
+| PostgreSQL | Project uses MySQL; adding Postgres for LangGraph checkpointer is unnecessary complexity |
+| Casbin / OPA | 4-role RBAC does not need a policy engine |
+| Celery / Dramatiq | No new async task queue needed; guided consultation is synchronous interrupt/resume |
+| SSE library changes | Existing fetch-based SSE in `useSSEStream.ts` handles interrupt/resume |
+| New graph visualization library | ECharts already handles the use case |
+| Docker production config | Explicitly out of scope for v3.0 |
+| Prometheus / Grafana | Explicitly out of scope for v3.0 |
+| ESLint for frontend | Nice to have but not blocking; add if CI time allows |
 
 ---
 
 ## Integration Points with Existing Architecture
 
-| New Component | Integrates With | How |
-|---------------|----------------|-----|
-| Docling | arq workers + Qdrant + Neo4j | Document uploaded -> arq task -> Docling parse -> chunk -> embed to Qdrant + extract entities to Neo4j |
-| arq | FastAPI lifespan + Redis | Initialize arq worker pool in lifespan. Tasks defined as async functions. |
-| Redis cache | hybrid_retrieval.py, graph_service.py | Cache-aside wrapper around existing service methods |
-| LiteLLM | llm.py (LLMService) | Replace direct langchain-openai calls with LiteLLM completion calls. Single interface for all providers. |
-| langchain-ollama | llm.py + LiteLLM | Register Ollama as a provider in LiteLLM config. LangGraph nodes access via same abstraction. |
-| faster-whisper | New router endpoint | `/api/chat/voice` endpoint: receive audio -> transcribe -> feed text into existing chat pipeline |
-| Qwen2.5-VL | New tool in agent/tools/ | `identify_herb_image` tool: receives image -> calls VLM API -> returns identification + properties |
-| Pillow | Image upload preprocessing | Resize/normalize images before VLM or tongue diagnosis processing |
+| New Capability | Integrates With | How |
+|----------------|----------------|-----|
+| MemorySaver checkpointer | `agent/graph.py` | Pass to `builder.compile(checkpointer=checkpointer)` |
+| Guided consultation graph | `agent/graph.py` + `routers/chat.py` | New `build_consultation_graph()` + route selection in chat endpoint |
+| `interrupt()` / `Command` | `agent/nodes.py` + `routers/chat.py` SSE | Consultation nodes call `interrupt()`, SSE emits structured question events, frontend sends `Command(resume=answer)` |
+| RBAC `RoleChecker` | `deps.py` + all routers | New dependency function, applied via `Depends()` on protected endpoints |
+| User `role` field | `models/user.py` + `core/security.py` | Add to model + JWT claims |
+| WeasyPrint PDFService | `services/` + `routers/` | New service registered in lifespan, new export endpoint |
+| Jinja2 templates | `backend/templates/` | New directory for HTML PDF templates |
+| Medical case model | `models/` + `services/` + `tools/` | New Tortoise model + CRUD service + agent tool for case retrieval |
+| ECharts enhancements | `frontend/src/views/Graph.vue` | Add click handlers, neighbor expansion API calls, detail sidebar |
+| GitHub Actions | `.github/workflows/` | New workflow YAML files |
+
+---
+
+## VRAM Budget (Unchanged from v2.1)
+
+v3.0 features add no new ML models or GPU workloads:
+- BGE-large-zh-v1.5 (FP16): ~621 MB
+- bge-reranker-v2-m3: ~300 MB
+- Total: ~1 GB (unchanged)
 
 ---
 
 ## Sources
 
 ### Verified (HIGH confidence)
-- [Docling on PyPI](https://pypi.org/project/docling/) -- v2.84.0, April 2026
-- [arq on PyPI](https://pypi.org/project/arq/) -- v0.27.0, Feb 2026
-- [faster-whisper on PyPI](https://pypi.org/project/faster-whisper/) -- v1.2.1, Oct 2025
-- [langchain-ollama on PyPI](https://pypi.org/project/langchain-ollama/) -- v1.0.1, Dec 2025
-- [LangChain Ollama integration docs](https://langchain.com)
+- [LangGraph 1.1.4 on PyPI](https://pypi.org/project/langgraph/) -- released 2026-03-31, `interrupt()` API stable
+- [LangGraph 0.4.0 release notes](https://github.com/langchain-ai/langgraph/releases) -- `interrupt()` replaced `interrupt_before`/`interrupt_after`
+- [LangGraph checkpoint docs](https://langchain.com) -- MemorySaver, PostgresSaver comparison
+- [WeasyPrint 68.1 on PyPI](https://pypi.org/project/weasyprint/) -- released 2026-02-06
+- [Jinja2 3.1.6 on PyPI](https://pypi.org/project/jinja2/) -- released 2025-03-05
+- [fpdf2 2.8.7 on PyPI](https://pypi.org/project/fpdf2/) -- released 2026-02-27 (considered, not recommended)
+- [FastAPI RBAC patterns](https://fastapi.tiangolo.com) -- DI-based role checking is standard
+- [GitHub Actions docs](https://docs.github.com/en/actions) -- workflow configuration
 
 ### Verified with caution (MEDIUM confidence)
-- [LiteLLM supply chain incident report](https://datadoghq.com) -- v1.83.0 is clean post-incident
-- [LiteLLM official site](https://litellm.ai) -- multi-model routing documentation
-- [Qwen2.5-VL model page](https://qwen.ai) -- vision-language capabilities
+- [WeasyPrint CJK font support](https://doc.courtbouillon.org/weasyprint/) -- requires system fonts + fontconfig
+- [ECharts graph series API](https://echarts.apache.org) -- click events, dynamic data loading
+- [mypy on PyPI](https://pypi.org/project/mypy/) -- >= 1.15.0 for Python 3.11+ support
 
-### Web research (LOW-MEDIUM confidence, verify during implementation)
-- [Docling vs Unstructured comparison](https://medium.com) -- community recommendations
-- [FastAPI async task queue comparison](https://medium.com) -- arq vs Celery vs Taskiq
-- [Redis caching best practices for FastAPI](https://medium.com) -- patterns and implementation
-- [Tongue diagnosis AI research](https://frontiersin.org) -- academic papers on TCM tongue image analysis
-- [Plant identification multimodal approaches](https://nih.gov) -- research on herb identification methods
+### Web research (LOW confidence, verify during implementation)
+- [WeasyPrint vs fpdf2 vs ReportLab comparison](https://medium.com) -- community recommendations for FastAPI PDF generation
+- [LangGraph guided conversation patterns](https://medium.com) -- interrupt-based multi-step flows
+- [v-network-graph](https://www.npmjs.com/package/v-network-graph) -- considered but rejected in favor of existing ECharts

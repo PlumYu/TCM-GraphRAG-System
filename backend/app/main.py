@@ -4,11 +4,13 @@ import logging
 from contextlib import asynccontextmanager
 
 import uvicorn
-from fastapi import FastAPI, Response
+from fastapi import Depends, FastAPI, Response
 from tortoise import Tortoise
 
 from app.core.config import TORTOISE_ORM, settings
 from app.core.logging import setup_logging
+from app.deps import require_role
+from app.models.user import UserRole
 
 # 导入路由
 from app.routers import admin as admin_router_module
@@ -206,7 +208,12 @@ app.include_router(chat.router, prefix="/api", tags=["AI 问答"])
 app.include_router(graph.router, prefix="/api", tags=["图谱可视化"])
 app.include_router(user.router, prefix="/api", tags=["用户管理"])
 app.include_router(memory.router, prefix="/api", tags=["记忆管理"])
-app.include_router(documents.router, prefix="/api/documents", tags=["文档管理"])
+app.include_router(
+    documents.router,
+    prefix="/api/documents",
+    tags=["文档管理"],
+    dependencies=[Depends(require_role(UserRole.DOCTOR))],
+)
 app.include_router(admin_router_module.router, prefix="/api/admin", tags=["管理后台"])
 app.include_router(multimodal.router, prefix="/api/multimodal", tags=["多模态"])
 

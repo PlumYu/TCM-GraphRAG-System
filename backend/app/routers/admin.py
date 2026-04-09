@@ -1,13 +1,13 @@
-"""管理后台路由：超级用户专属中药 CRUD + 三库同步（KNOW-04）。"""
+"""管理后台路由：管理员专属中药 CRUD + 三库同步（KNOW-04）。"""
 
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from tortoise.expressions import Q
 
-from app.deps import get_drug_management_service, get_superuser
+from app.deps import get_drug_management_service, require_role
 from app.models.drug import Drug
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.schemas.admin import DrugAdminOut, DrugCreateRequest, DrugUpdateRequest
 from app.services.drug_management_service import DrugManagementService
 
@@ -19,7 +19,7 @@ router = APIRouter()
 @router.post("/drugs", response_model=DrugAdminOut, status_code=201)
 async def create_drug(
     data: DrugCreateRequest,
-    user: User = Depends(get_superuser),
+    user: User = Depends(require_role(UserRole.ADMIN)),
     service: DrugManagementService = Depends(get_drug_management_service),
 ) -> DrugAdminOut:
     """创建中药条目，同步写入 MySQL、Neo4j 和 Qdrant。"""
@@ -51,7 +51,7 @@ async def create_drug(
 async def update_drug(
     drug_id: int,
     data: DrugUpdateRequest,
-    user: User = Depends(get_superuser),
+    user: User = Depends(require_role(UserRole.ADMIN)),
     service: DrugManagementService = Depends(get_drug_management_service),
 ) -> DrugAdminOut:
     """更新中药条目，变更同步至三个数据库。"""
@@ -80,7 +80,7 @@ async def update_drug(
 @router.delete("/drugs/{drug_id}")
 async def delete_drug(
     drug_id: int,
-    user: User = Depends(get_superuser),
+    user: User = Depends(require_role(UserRole.ADMIN)),
     service: DrugManagementService = Depends(get_drug_management_service),
 ) -> dict[str, str | int]:
     """删除中药条目，按 Qdrant -> Neo4j -> MySQL 顺序移除。"""
@@ -109,7 +109,7 @@ async def list_drugs(
     page: int = 1,
     page_size: int = 20,
     search: str | None = None,
-    user: User = Depends(get_superuser),
+    user: User = Depends(require_role(UserRole.ADMIN)),
 ) -> dict:
     """分页列出所有中药，支持关键词搜索。"""
     query = Drug.all()

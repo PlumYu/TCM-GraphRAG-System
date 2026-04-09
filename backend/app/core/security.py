@@ -1,7 +1,6 @@
 """安全工具：密码哈希和 JWT 令牌生成。"""
 
 from datetime import datetime, timedelta, timezone
-from typing import Any, Union
 
 import bcrypt
 import jwt
@@ -16,13 +15,16 @@ _UTC = timezone.utc
 
 
 def create_access_token(
-    subject: Union[str, Any], expires_delta: timedelta = None
+    subject: str,
+    role: str = "patient",
+    expires_delta: timedelta | None = None,
 ) -> str:
     """
     生成 JWT 访问令牌。
 
     Args:
         subject: 令牌主题（通常为用户名或用户 ID）
+        role: 用户角色
         expires_delta: 令牌过期时间
 
     Returns:
@@ -35,7 +37,7 @@ def create_access_token(
             hours=settings.ACCESS_TOKEN_EXPIRE_HOURS
         )
 
-    to_encode = {"exp": expire, "sub": str(subject)}
+    to_encode = {"exp": expire, "sub": str(subject), "role": role}
     encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
 

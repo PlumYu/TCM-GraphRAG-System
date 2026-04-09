@@ -1,8 +1,27 @@
 """TCM GraphRAG 系统的用户模型。"""
 
+from enum import Enum
+
 from tortoise import Model, fields
 
 from app.models.mixins import SoftDeleteMixin, TimestampMixin
+
+
+class UserRole(str, Enum):
+    """用户角色枚举。层级: patient < student < doctor < admin。"""
+
+    PATIENT = "patient"
+    STUDENT = "student"
+    DOCTOR = "doctor"
+    ADMIN = "admin"
+
+
+ROLE_HIERARCHY: dict[UserRole, int] = {
+    UserRole.PATIENT: 0,
+    UserRole.STUDENT: 1,
+    UserRole.DOCTOR: 2,
+    UserRole.ADMIN: 3,
+}
 
 
 class User(Model, TimestampMixin, SoftDeleteMixin):
@@ -21,6 +40,9 @@ class User(Model, TimestampMixin, SoftDeleteMixin):
     gender = fields.CharField(max_length=10, null=False, description="性别: 男/女")
     constitutions = fields.JSONField(
         default=["未知"], null=True, description="中医九种体质标签列表"
+    )
+    role = fields.CharEnumField(
+        UserRole, default=UserRole.PATIENT, max_length=10, description="用户角色"
     )
 
     # 与聊天历史的反向关系

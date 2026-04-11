@@ -81,4 +81,19 @@ const renderedHtml = computed(() => {
 .markdown-body hr + p:first-of-type {
   margin-top: 8px;
 }
+
+/* 约束标题字号，防止 LLM 输出被误解析为大标题 */
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  font-size: 15px;
+  font-weight: 600;
+  margin-top: 12px;
+  margin-bottom: 8px;
+  border-bottom: none;
+  padding-bottom: 0;
+}
 </style>

@@ -21,17 +21,18 @@ llm = ChatOpenAI(
     api_key=os.getenv("DASHSCOPE_API_KEY"),
     base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
     model="qwen-plus",
-    temperature=0  # 设置为0，保证输出的稳定性，避免大模型“随机发挥”，这对信息抽取至关重要
+    temperature=0  # 设置为0，保证输出的稳定性，避免大模型"随机发挥"，这对信息抽取至关重要
 )
 
 # ------------------------------------------
 # [新增] 节点 A：分诊大夫 (Triage) 所需的结构与绑定
 # ------------------------------------------
 class TriageDecision(BaseModel):
-    """定义分诊大夫输出的数据结构：是否需要追问，以及是否属于闲聊"""
+    """定义分诊大夫输出的数据结构"""
     needs_clarification: bool = Field(description="用户的问题或症状是否过于模糊，必须进一步追问细节？")
-    is_chat: bool = Field(description="用户是否在进行日常打招呼、闲聊、吐槽或情感交流，而非具体的医疗咨询？")
-    clarify_msg: str = Field(description="如果需要追问，请给出专业的反问话术；如果是闲聊，可留空。")
+    is_chat: bool = Field(description="用户是否在进行日常闲聊、非医疗目的的对话？")
+    is_tongue: bool = Field(description="用户是否在请求看舌头、舌诊、判断体质？包括发送舌头照片或描述舌象特征。")
+    clarify_msg: str = Field(description="如果需要追问，请给出专业的反问话术；否则留空。")
 
 # 让 LLM 强制按照 TriageDecision 的格式输出 JSON
 triage_llm = llm.with_structured_output(TriageDecision)
@@ -62,33 +63,43 @@ def triage_node(state: GraphState) -> dict:
     print(f"--- [Agent Node] 分诊大夫 --- 正在识别意图: {question}")
     
     prompt = ChatPromptTemplate.from_messages([
-        ("system", """你是一个中医诊室的分诊助手。你需要判断用户的意图：
-        
-        1. 【闲聊意图 (is_chat=True)】：
-           - 用户在打招呼（你好、在吗）。
-           - 用户在分享心情、吐槽工作、聊天气。
-           - 用户在开玩笑或进行非医疗目的的对话。
-        
-        2. 【医疗意图 (is_chat=False)】：
-           - 用户描述症状（头晕、胃痛）。
-           - 用户询问某种中成药或药材。
-           - 用户咨询体质调理。
-           
-        3. 【拦截规则】：
-           - 只有在判定为医疗意图，且描述极度模糊（如只发一个词“疼”）时，才设置 needs_clarification=True。
-           - 闲聊意图下，needs_clarification 永远为 False。
+        ("system", """你是一个中医诊室的分诊助手。你需要判断用户的意图，分为三类：
+
+        1. 【舌诊/体质意图 (is_tongue=True)】（优先判断）：
+           - 用户发送了舌头照片，或提到"看舌头""舌诊""舌苔""舌象"。
+           - 用户在询问自己是什么体质、想测体质。
+           - 用户在描述舌头特征（舌红、苔白、裂纹等）并询问含义。
+           - 对话上下文正在进行舌诊体质分析的多轮追问。
+           注意：is_tongue=True 时，is_chat 必须为 False。
+
+        2. 【闲聊意图 (is_chat=True)】：
+           - 用户在打招呼、分享心情、聊日常话题。
+           - 用户在聊学校、考研、就业等非医疗话题。
+           - 用户在讨论非医疗图片、询问你的功能。
+           - 如果无法确定，优先判定为闲聊。
+
+        3. 【问药/医疗意图 (is_chat=False, is_tongue=False)】：
+           - 用户明确描述身体症状（头晕、胃痛、失眠等）。
+           - 用户明确询问某种中成药或药材的功效、用法、禁忌。
+           - 用户明确咨询用药方案。
+
+        【拦截规则】：
+           - 只有在医疗意图且描述极度模糊时，才设置 needs_clarification=True。
+           - 闲聊和舌诊意图下，needs_clarification 永远为 False。
         """),
         ("user", "{question}")
     ])
-    
+
     chain = prompt | triage_llm
     decision = chain.invoke({"question": question})
-    
-    print(f"   -> 意图判定: {'[闲聊]' if decision.is_chat else '[医疗]'}")
-    
+
+    intent = '[舌诊]' if decision.is_tongue else ('[闲聊]' if decision.is_chat else '[医疗]')
+    print(f"   -> 意图判定: {intent}")
+
     return {
         "needs_clarification": decision.needs_clarification,
         "is_chat": decision.is_chat,
+        "is_tongue": decision.is_tongue,
         "clarify_msg": decision.clarify_msg
     }
 

@@ -1,5 +1,5 @@
 <template>
-  <div class="inline-graph-wrapper" v-if="hasData">
+  <div class="inline-graph-wrapper" v-if="hasData" ref="wrapperRef">
     <div class="graph-header" @click="expanded = !expanded">
       <span class="graph-icon">🕸️</span>
       <span class="graph-title">{{ title || '知识图谱关联' }}</span>
@@ -25,6 +25,7 @@ const props = defineProps({
 })
 
 const chartRef = ref(null)
+const wrapperRef = ref(null)
 const expanded = ref(false)
 let chartInstance = null
 
@@ -146,6 +147,9 @@ watch(expanded, async (val) => {
   if (val) {
     await nextTick()
     renderChart()
+    // 展开后把图谱滚动到可视区域
+    await nextTick()
+    wrapperRef.value?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }
 })
 

@@ -175,30 +175,48 @@ async def chat_stream(
                 }
             })
             
-            # --- 提取三大信号灯 ---
+            # --- 提取信号灯 ---
             is_chat = rag_result.get("is_chat", False)
+            is_tongue = rag_result.get("is_tongue", False)
             needs_clarification = rag_result.get("needs_clarification", False)
             clarify_msg = rag_result.get("clarify_msg", "")
-            
+
             warning_prompt = ""
             context_str = ""
 
             # ==========================================
-            # 🌿 分支 A：[新增] 判定为闲聊 -> 开启陪聊模式
+            # 🌿 分支 T：舌诊/体质判断模式
             # ==========================================
-            if is_chat:
+            if is_tongue:
+                yield f"data: {json.dumps({'type': 'status', 'msg': '👅 小元正在仔细观察舌象...'})}\\n\\n"
+
+                current_round_prompt = f"""
+                {question}
+
+                你现在是舌诊体质辨识模式，请注意：
+                - 根据{call_sign}的舌象描述或图片内容，从中医望诊角度分析舌色、舌形、舌苔、津液等特征。
+                - 结合{call_sign}补充的症状信息（怕冷/怕热、出汗、口渴、睡眠、大便等），综合判断中医体质类型（如阳虚质、阴虚质、痰湿质、气郁质等）。
+                - 判断体质后给出对应的日常调养建议（饮食、起居、运动），不要开具体药方。
+                - 如果信息不足以判断体质，自然地追问关键症状，不要硬下结论。
+                - 不要查询知识图谱，不要推荐具体中成药。
+                - 不要添加数据来源、引用知识或免责声明。
+                """
+
+            # ==========================================
+            # 🌿 分支 A：闲聊模式
+            # ==========================================
+            elif is_chat:
                 yield f"data: {json.dumps({'type': 'status', 'msg': f'✨ 正在和{call_sign}谈心...'})}\n\n"
                 
-                # 🌟 这里的 Prompt 必须包含用户的具体问题，否则它不知道你在委屈啥
+                # 🌟 闲聊模式：保留小元人设，自然聊天，基本风控
                 current_round_prompt = f"""
-                【用户正在跟你分享心情/闲聊】：
-                "{question}"
+                {question}
 
-                【你的身份】：中医小师妹“小元”。
-                【你的任务】：
-                1. 针对用户上面这句话，给出极高情绪价值的回复。被骂了要抱抱，委屈了要安慰。
-                2. 绝对严禁推荐药物！
-                3. 顺带提一句体质关怀（当前用户是 {constitution_str}）。例如：“哥哥别难过啦，气郁了对身体不好，记得喝点玫瑰花茶疏肝解郁呀~”
+                你现在是闲聊模式，请注意：
+                - 保持小元的人设（中医世家小师妹，活泼可爱），用你的性格自然地回答{call_sign}的任何问题。
+                - 什么话题都可以聊，正常回答就好，不要每句都往中医养生上扯。
+                - 唯一的底线：不要在闲聊中开具体的药方或推荐具体药物，如果{call_sign}想问药，引导ta直接问症状或药名，小元会切换到专业模式。
+                - 不要添加数据来源、引用知识或免责声明。
                 """
 
             # ==========================================
@@ -556,27 +574,27 @@ async def get_chat_sessions(
     """
     取出该用户所有的会话ID，并用该会话的第一句话作为标题
     """
-    # 按照 session_id 分组，并取最新的记录
-    # 这里用一个简单的逻辑：查出用户所有的提问，然后按 session_id 去重
+    # 查出用户所有的提问，按时间正序排，第一条即为每个会话的标题
     stmt = select(ChatHistory).where(
         ChatHistory.user_id == current_user.id,
         ChatHistory.role == "user"
-    ).order_by(ChatHistory.created_at.desc())
-    
+    ).order_by(ChatHistory.created_at.asc())
+
     result = await db.execute(stmt)
     all_user_msgs = result.scalars().all()
-    
-    sessions = []
-    seen_ids = set()
+
+    # 第一遍：取每个 session 的第一条消息作为标题，同时记录最新时间用于排序
+    session_title = {}  # session_id -> title
+    session_latest = {}  # session_id -> latest created_at
     for msg in all_user_msgs:
-        if msg.session_id not in seen_ids:
-            seen_ids.add(msg.session_id)
-            # 截取前15个字作为标题
-            title = msg.content[:15] + "..." if len(msg.content) > 15 else msg.content
-            sessions.append({
-                "id": msg.session_id,
-                "title": title,
-                "updated_at": msg.created_at
-            })
-            
+        if msg.session_id not in session_title:
+            session_title[msg.session_id] = msg.content[:15] + "..." if len(msg.content) > 15 else msg.content
+        session_latest[msg.session_id] = msg.created_at
+
+    # 按最新活跃时间倒序排列
+    sessions = [
+        {"id": sid, "title": session_title[sid], "updated_at": session_latest[sid]}
+        for sid in sorted(session_latest, key=lambda s: session_latest[s], reverse=True)
+    ]
+
     return sessions

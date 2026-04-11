@@ -100,6 +100,7 @@
 
             <InlineGraph
               v-for="(g, gIdx) in (msg.graphs || [])"
+              v-show="!msg.streaming"
               :key="gIdx"
               :graphData="g.graphData"
               :title="'📋 ' + g.drug + ' — 知识图谱'"
@@ -116,13 +117,6 @@
               </div>
             </div>
 
-            <div
-              v-if="msg.role === 'ai' && msg.content && (msg.graphs || msg.alternatives || /药|丸|颗粒|胶囊|片剂|口服液|汤剂|散剂|膏方/.test(msg.content))"
-              class="ai-disclaimer"
-            >
-              <span class="disclaimer-icon">ℹ️</span>
-              <span>小元是 AI 中医助手，回答仅供健康科普参考，不构成专业医疗诊断或处方建议。如需用药，请咨询专业医师或药师。</span>
-            </div>
           </div>
         </div>
       </div>
@@ -172,6 +166,9 @@
               ➤
             </button>
           </div>
+        </div>
+        <div class="input-disclaimer">
+          ℹ️ 小元是 AI 中医助手，回答仅供健康科普参考，不构成专业医疗诊断或处方建议。如需用药，请咨询专业医师或药师。
         </div>
       </div>
     </div>
@@ -378,6 +375,16 @@ const sendMessage = async () => {
     imageUrls: imageUrls.length ? imageUrls : undefined,
     statuses: [],
   });
+
+  // 如果是该会话的第一条用户消息，立刻更新侧栏标题
+  const userMsgCount = chatData.value[reqSessionId].filter(m => m.role === "user").length;
+  if (userMsgCount === 1) {
+    const session = sessions.value.find(s => s.id === reqSessionId);
+    if (session) {
+      session.title = userContent.length > 15 ? userContent.slice(0, 15) + "..." : userContent;
+    }
+  }
+
   scrollToBottom(true);
 
   // 构建问题文本（图片由后端统一处理，前端只管发）
@@ -390,6 +397,7 @@ const sendMessage = async () => {
       statuses: [],
       graphs: null,
       alternatives: null,
+      streaming: true,
     }) - 1;
 
   userInput.value = "";
@@ -477,11 +485,14 @@ const sendMessage = async () => {
     // 🚨 7. 异常处理：因为去掉了主动掐断，这里直接报后端错误即可
     chatData.value[reqSessionId][aiMsgIndex].content =
       "❌ 系统开小差了，请检查后端服务。";
+    chatData.value[reqSessionId][aiMsgIndex].streaming = false;
   } finally {
-    // 🚨 8. 任务结束，解除当前房间的锁
+    // 🚨 8. 任务结束，解除当前房间的锁，标记流式完成
+    chatData.value[reqSessionId][aiMsgIndex].streaming = false;
     loadingSessions.value.delete(reqSessionId);
     if (currentSessionId.value === reqSessionId) {
-      scrollToBottom();
+      // 等 DOM 更新（图谱 v-show 切换）后再强制滚动到底部
+      nextTick(() => scrollToBottom(true));
     }
   }
 };
@@ -1006,21 +1017,12 @@ onMounted(async () => {
 .alt-item:hover { background: var(--border-color); }
 .alt-name { font-size: 13px; color: var(--text-main); font-weight: 500; }
 .alt-sim { font-size: 12px; color: var(--primary-color); }
-.ai-disclaimer {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  margin-top: 10px;
-  padding: 8px 12px;
-  font-size: 12px;
-  line-height: 1.5;
+.input-disclaimer {
+  text-align: center;
+  font-size: 11px;
   color: var(--text-light);
-  background: var(--bg-color);
-  border-radius: 8px;
-  border: 1px solid var(--border-light);
-}
-.disclaimer-icon {
-  flex-shrink: 0;
-  font-size: 13px;
+  padding: 6px 16px 0 16px;
+  max-width: 800px;
+  line-height: 1.4;
 }
 </style>

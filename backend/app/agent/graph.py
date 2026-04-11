@@ -11,17 +11,22 @@ def route_triage(state: GraphState) -> str:
     """
     负责检查 'triage_node' 的输出，决定流向。
     """
-    # 1. 新增分支：如果判定为闲聊意图
+    # 1. 舌诊/体质分支
+    if state.get("is_tongue"):
+        print("   [路由机制] -> 判定为舌诊/体质分析，由 chat.py 开启体质辨识模式。")
+        return END
+
+    # 2. 闲聊分支
     if state.get("is_chat"):
         print("   [路由机制] -> 判定为日常闲聊，准备由 chat.py 开启陪聊模式。")
-        return END  # 👈 这里直接 END，不跳节点了
+        return END
 
-    # 2. 原有逻辑：检查分诊大夫是否判定需要追问
+    # 3. 追问分支
     if state.get("needs_clarification"):
         print("   [路由机制] -> 触发追问分支，提前结束 Agent 图谱流转。")
         return END
-    
-    # 3. 原有逻辑：问题清晰，进入专业问药流程
+
+    # 4. 专业问药流程
     else:
         print("   [路由机制] -> 问题清晰，流转至 [提取实体] 节点。")
         return "extract_entities"

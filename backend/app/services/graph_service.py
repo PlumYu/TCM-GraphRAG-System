@@ -147,6 +147,53 @@ class TCMGraphService:
             print(f"❌ 实体图谱查询出错: {e}")
             return {"nodes": [], "links": []}
 
+    def get_visual_graphs_per_entity(self, entities: list) -> list:
+        """
+        逐药查询一度关联，返回列表：[{drug: "药名", graphData: {nodes, links}}, ...]
+        每个药独立一份图谱数据，前端可分开渲染
+        """
+        if not entities:
+            return []
+        results = []
+        query = """
+        MATCH (n)
+        WHERE n.name CONTAINS $entity
+        MATCH (n)-[r]-(m)
+        RETURN n.name AS source, labels(n)[0] AS source_label,
+               type(r) AS rel_type,
+               m.name AS target, labels(m)[0] AS target_label
+        LIMIT 20
+        """
+        try:
+            with self.driver.session() as session:
+                for entity in entities:
+                    nodes_dict = {}
+                    links = []
+                    result = session.run(query, entity=entity)
+                    for record in result:
+                        s_name = record["source"]
+                        s_label = record["source_label"]
+                        t_name = record["target"]
+                        t_label = record["target_label"]
+                        r_type = record["rel_type"]
+                        if s_name not in nodes_dict:
+                            nodes_dict[s_name] = {"id": s_name, "name": s_name, "category": s_label}
+                        if t_name not in nodes_dict:
+                            nodes_dict[t_name] = {"id": t_name, "name": t_name, "category": t_label}
+                        links.append({
+                            "source": s_name,
+                            "target": t_name,
+                            "value": r_type
+                        })
+                    if nodes_dict:
+                        results.append({
+                            "drug": entity,
+                            "graphData": {"nodes": list(nodes_dict.values()), "links": links}
+                        })
+        except Exception as e:
+            print(f"❌ 逐药图谱查询出错: {e}")
+        return results
+
     def find_similar_drugs(self, drug_name: str, top_n: int = 3) -> list:
         """
         基于共享成分计算 Jaccard 相似度，推荐平替药品

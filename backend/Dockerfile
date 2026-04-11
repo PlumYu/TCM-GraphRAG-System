@@ -18,8 +18,9 @@ RUN pip install --no-cache-dir -i https://mirrors.aliyun.com/pypi/simple/ \
 # 拷贝项目代码
 COPY . .
 
-# 入口脚本（等待依赖 + 初始化数据）
-RUN sed -i 's/\r$//' /app/docker-entrypoint.sh && chmod +x /app/docker-entrypoint.sh
+# 入口脚本 + 清理 Windows CRLF 换行符（防止 Git autocrlf 导致容器内解析出错）
+RUN find /app -name '*.py' -exec sed -i 's/\r$//' {} + && \
+    sed -i 's/\r$//' /app/docker-entrypoint.sh && chmod +x /app/docker-entrypoint.sh
 
 EXPOSE 8000
 

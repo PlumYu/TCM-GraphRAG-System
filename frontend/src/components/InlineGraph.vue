@@ -2,7 +2,7 @@
   <div class="inline-graph-wrapper" v-if="hasData">
     <div class="graph-header" @click="expanded = !expanded">
       <span class="graph-icon">🕸️</span>
-      <span class="graph-title">知识图谱关联</span>
+      <span class="graph-title">{{ title || '知识图谱关联' }}</span>
       <span class="graph-toggle">{{ expanded ? '▲ 收起' : '▼ 展开' }}</span>
     </div>
     <div v-show="expanded" class="graph-container" ref="chartRef"></div>
@@ -17,6 +17,10 @@ const props = defineProps({
   graphData: {
     type: Object,
     default: () => ({ nodes: [], links: [] })
+  },
+  title: {
+    type: String,
+    default: ''
   }
 })
 

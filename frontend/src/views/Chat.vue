@@ -99,8 +99,10 @@
             </div>
 
             <InlineGraph
-              v-if="msg.role === 'ai' && msg.graphData"
-              :graphData="msg.graphData"
+              v-for="(g, gIdx) in (msg.graphs || [])"
+              :key="gIdx"
+              :graphData="g.graphData"
+              :title="'📋 ' + g.drug + ' — 知识图谱'"
             />
 
             <div v-if="msg.role === 'ai' && msg.alternatives" class="alternatives-card">
@@ -112,6 +114,14 @@
                   <span class="alt-sim">相似度 {{ drug.similarity }}%</span>
                 </div>
               </div>
+            </div>
+
+            <div
+              v-if="msg.role === 'ai' && msg.content && (msg.graphs || msg.alternatives || /药|丸|颗粒|胶囊|片剂|口服液|汤剂|散剂|膏方/.test(msg.content))"
+              class="ai-disclaimer"
+            >
+              <span class="disclaimer-icon">ℹ️</span>
+              <span>小元是 AI 中医助手，回答仅供健康科普参考，不构成专业医疗诊断或处方建议。如需用药，请咨询专业医师或药师。</span>
             </div>
           </div>
         </div>
@@ -247,6 +257,7 @@ const switchSession = async (sessionId) => {
             ...m,
             statuses: [],
             graphData: null,
+            graphs: null,
             imageUrls: m.image_urls || undefined,
           }));
       scrollToBottom();
@@ -305,13 +316,13 @@ const handleImageSelect = (e) => {
   for (const file of files) {
     if (file.size > 10 * 1024 * 1024) {
       chatData.value[currentSessionId.value]?.push({
-        role: "ai", content: `❌ 图片 ${file.name} 大小超过 10MB，已跳过`, statuses: [], graphData: null,
+        role: "ai", content: `❌ 图片 ${file.name} 大小超过 10MB，已跳过`, statuses: [], graphs: null,
       });
       continue;
     }
     if (pendingImages.value.length >= 5) {
       chatData.value[currentSessionId.value]?.push({
-        role: "ai", content: "❌ 最多同时上传 5 张图片", statuses: [], graphData: null,
+        role: "ai", content: "❌ 最多同时上传 5 张图片", statuses: [], graphs: null,
       });
       break;
     }
@@ -377,7 +388,7 @@ const sendMessage = async () => {
       role: "ai",
       content: "",
       statuses: [],
-      graphData: null,
+      graphs: null,
       alternatives: null,
     }) - 1;
 
@@ -443,8 +454,8 @@ const sendMessage = async () => {
               chatData.value[reqSessionId][aiMsgIndex].statuses.push(
                 parsed.msg,
               );
-            } else if (parsed.type === "graph") {
-              chatData.value[reqSessionId][aiMsgIndex].graphData = parsed.data;
+            } else if (parsed.type === "graphs") {
+              chatData.value[reqSessionId][aiMsgIndex].graphs = parsed.data;
             } else if (parsed.type === "alternatives") {
               chatData.value[reqSessionId][aiMsgIndex].alternatives = parsed.data;
             } else if (parsed.type === "content") {
@@ -995,4 +1006,21 @@ onMounted(async () => {
 .alt-item:hover { background: var(--border-color); }
 .alt-name { font-size: 13px; color: var(--text-main); font-weight: 500; }
 .alt-sim { font-size: 12px; color: var(--primary-color); }
+.ai-disclaimer {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 8px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-light);
+  background: var(--bg-color);
+  border-radius: 8px;
+  border: 1px solid var(--border-light);
+}
+.disclaimer-icon {
+  flex-shrink: 0;
+  font-size: 13px;
+}
 </style>

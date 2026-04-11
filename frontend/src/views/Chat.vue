@@ -402,7 +402,10 @@ const sendMessage = async () => {
 
   userInput.value = "";
   nextTick(() => {
-    if (textareaRef.value) textareaRef.value.style.height = "auto";
+    if (textareaRef.value) {
+      textareaRef.value.style.height = "auto";
+      textareaRef.value.focus();
+    }
   });
   loadingSessions.value.add(reqSessionId);
   scrollToBottom(true);

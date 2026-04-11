@@ -30,10 +30,10 @@ const expanded = ref(false)
 let chartInstance = null
 
 const categoryColors = {
-  Drug: 'var(--primary-color)',
-  Ingredient: '#22c55e',
-  Symptom: '#f97316',
-  Syndrome: '#8b5cf6'
+  Drug: '#8B4513',
+  Ingredient: '#16a34a',
+  Symptom: '#ea580c',
+  Syndrome: '#7c3aed'
 }
 
 const categoryNames = {
@@ -79,9 +79,13 @@ const renderChart = () => {
   const nodes = (props.graphData?.nodes || []).map(n => ({
     id: n.id,
     name: n.name,
-    symbolSize: n.category === 'Drug' ? 30 : 20,
+    symbolSize: n.category === 'Drug' ? 45 : 22,
     category: categoryIndexMap[categoryNames[n.category] || n.category] ?? 0,
-    label: { show: true, fontSize: 11 }
+    label: {
+      show: true,
+      fontSize: n.category === 'Drug' ? 13 : 11,
+      fontWeight: n.category === 'Drug' ? 'bold' : 'normal'
+    }
   }))
 
   const relMap = {

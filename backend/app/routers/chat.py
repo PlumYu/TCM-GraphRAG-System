@@ -1,11 +1,16 @@
 # backend/app/routers/chat.py
-from fastapi import APIRouter, Depends, Request
+from typing import Optional
+from fastapi import APIRouter, Depends, Request, UploadFile, File, Form
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, or_, update
 from fastapi.responses import StreamingResponse
 import jieba
 import json
 import asyncio
+import os
+import uuid
+from pathlib import Path
 import anyio  # 🚨 引入异步护盾
 
 from app.db.session import get_db
@@ -63,20 +68,59 @@ STOP_WORDS = {
     "有点", "感觉", "觉得", "可能", "是不是", "药", "中药", "吃", "用"
 }
 
+
 @router.post("/chat/stream")
 async def chat_stream(
     request: Request,
-    question: str,
-    session_id: str = "default",
-    tongue_analysis: str = None,
+    question: str = Form(""),
+    session_id: str = Form("default"),
+    tongue_analysis: Optional[str] = Form(None),
+    images: list[UploadFile] = File(default=[]),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """
     🌿 本草·循证 - 流式聊天接口 (Agent 思维链透明版)
+    支持同时接收图片+文字，后端统一做图像识别后交给中控台判断意图
     """
-    # --- 1. 存入用户消息与 AI 占位符 ---
-    user_msg = ChatHistory(user_id=current_user.id, session_id=session_id, role="user", content=question)
+    # --- 图片处理：如果用户上传了图片，先保存到磁盘，再用 Qwen-VL 识别内容 ---
+    original_question = question  # 保留原始用户输入，用于存数据库
+    saved_image_urls = []  # 持久化后的图片路径
+    valid_images = [img for img in images if img.filename and img.size and img.size > 0]
+    if valid_images:
+        from app.services.vision_service import describe_image
+        image_descriptions = []
+        chat_images_dir = Path("/app/uploads/chat_images")
+        chat_images_dir.mkdir(parents=True, exist_ok=True)
+        for img_file in valid_images:
+            suffix = os.path.splitext(img_file.filename)[1] or ".jpg"
+            # 持久化保存图片到磁盘
+            filename = f"{uuid.uuid4().hex}{suffix}"
+            save_path = chat_images_dir / filename
+            content = await img_file.read()
+            with open(save_path, "wb") as f:
+                f.write(content)
+            saved_image_urls.append(f"/uploads/chat_images/{filename}")
+            # 用保存后的文件做图像识别
+            try:
+                result = await asyncio.to_thread(describe_image, str(save_path), question)
+                if result.get("success"):
+                    image_descriptions.append(result["analysis"])
+            except Exception as e:
+                print(f"图像识别失败: {e}")
+        if image_descriptions:
+            img_context = "\n".join(image_descriptions)
+            if question.strip():
+                question = f"{question}\n\n[用户上传的图片内容描述]\n{img_context}"
+            else:
+                question = f"用户发送了图片，内容如下：\n{img_context}\n\n请根据图片内容给出回复。"
+
+    # --- 1. 存入用户消息与 AI 占位符（存原始输入，不含图片描述） ---
+    user_msg = ChatHistory(
+        user_id=current_user.id, session_id=session_id, role="user",
+        content=original_question or "📷 图片",
+        image_urls=json.dumps(saved_image_urls) if saved_image_urls else None,
+    )
     db.add(user_msg)
 
     ai_msg = ChatHistory(user_id=current_user.id, session_id=session_id, role="ai", content="正在思考...")
@@ -237,11 +281,18 @@ async def chat_stream(
 
                 【🚨 核心溯源指令（最高优先级，决定系统生死）】：
                 1. 唯一事实来源：你必须、且只能把【知识图谱检索结果】作为你唯一的医学知识来源。
-                2. 证据匹配原则：无论用户询问任何药物组合是否能治疗某疾病，你必须在检索结果中寻找“明确支持该组合整体疗效”的证据。如果检索结果中只有单味药的独立功效，而**没有任何一句话明确指出**它们合用能治这个病，你必须回答：“抱歉，目前的本草图谱数据库中未查询到将上述药物组合用于治疗该病症的明确记录。”
-                3. 绝对禁止脑补：严禁使用你预训练模型自带的中医知识来补全或推断疗效。即使你“认为”这个方子有效，只要图谱没写，就当作无效处理。
+                2. 证据匹配原则：无论用户询问任何药物组合是否能治疗某疾病，你必须在检索结果中寻找”明确支持该组合整体疗效”的证据。如果检索结果中只有单味药的独立功效，而**没有任何一句话明确指出**它们合用能治这个病，你必须回答：”抱歉，目前的本草图谱数据库中未查询到将上述药物组合用于治疗该病症的明确记录。”
+                3. 绝对禁止脑补：严禁使用你预训练模型自带的中医知识来补全或推断疗效。即使你”认为”这个方子有效，只要图谱没写，就当作无效处理。
                 4. 客观陈述边界：在声明图谱未收录该配方后，你可以仅基于检索结果，客观以表格形式列出被识别出的单味药材属性，但绝不能在总结中暗示它们具有协同治疗作用。
                 5. 🌿 信息过载控制：如果知识图谱返回了大量（超过5个）能治疗该症状的药物，你绝对不要全部列出或画长表格！请最多只挑选 3 个最具代表性的药物列举，并直接温柔地告诉用户：”能治疗该症状的药物有很多哦，但为了更对症下药，小元需要再结合您具体的体质来看看~”
-                6. 循证溯源标注：在回答末尾，务必添加 Markdown 分割线 ---，然后标注 **数据来源**：中国医药信息查询平台，并列出你引用的所有药品名称。
+                6. 🔍 推理链展示（极度重要）：在推荐任何药物之前，你必须先向用户展示你的推理过程。格式如下：
+                   **🔍 小元的辨证思路：**
+                   - 用户描述了哪些症状（从用户原话中提取）
+                   - 这些症状对应中医什么证型（如风寒感冒、风热感冒等）
+                   - 结合用户的体质（{constitution_str}），需要注意什么
+                   - 为什么选择推荐这几个药（从图谱检索结果中找到的匹配证据）
+                   然后再给出具体的药物推荐。让用户清楚地看到”症状→证型→选药”的完整思路。
+                7. 循证溯源标注：在回答末尾，务必添加 Markdown 分割线 ---，然后标注 **数据来源**：中国医药信息查询平台，并列出你引用的所有药品名称。
                 """
 
             # ==========================================
@@ -263,11 +314,12 @@ async def chat_stream(
                         f"4. 专业严谨：当解答具体的疾病或中药时，必须【严格基于图谱检索结果】给出有条理的解答，可利用 Markdown 排版。\n"
                         f"5. 边界清晰：如果参考资料里没找到用户问的药，直接告知：“抱歉呀，小元的系统里暂时没收录这个药 🥺”，严禁脑补。\n"
                         f"6. 呼叫响应机制：如果用户只是呼唤你、打招呼或没有提出具体问题，立刻用简短、可爱的问句回应（如：”我在呢{call_sign}，有什么可以帮您？✨”）。\n"
-                        f"7. 循证溯源：在推荐任何药物或给出医学建议时，回复末尾必须添加 Markdown 分割线 `---`，然后标注数据来源。格式如下：\n"
+                        f"7. 循证溯源：在推荐任何药物或给出医学建议时，回复末尾必须添加 Markdown 分割线 `---`，然后标注数据来源和免责声明。格式如下：\n"
                         f"---\n"
                         f"**数据来源**：中国医药信息查询平台\n"
                         f"**引用知识**：[列出本次回答中引用的具体药品名称和关键成分]\n"
-                        f"注意：闲聊回复不需要添加溯源标注，仅在涉及药物推荐或医学建议时添加。\n"
+                        f"⚠️ **免责声明**：以上内容仅供健康科普参考，不构成专业医疗诊断或处方建议。如需用药，请咨询专业医师或药师。\n"
+                        f"注意：闲聊回复不需要添加溯源标注和免责声明，仅在涉及药物推荐或医学建议时添加。\n"
                         f"8. ⚠️ 特殊人群警告：当知识图谱检索结果中包含【特殊人群用药警告】时，你必须在推荐该药物时用醒目的 ⚠️ 标识标注该警告信息（如：⚠️ 孕妇慎用），绝不可忽略或遗漏！\n"
                     )
                 }
@@ -431,10 +483,18 @@ async def chat_with_tcm(
 
     【🚨 核心溯源指令（最高优先级，决定系统生死）】：
     1. 唯一事实来源：你必须、且只能把【知识图谱检索结果】作为你唯一的医学知识来源。
-    2. 证据匹配原则：无论用户询问任何药物组合是否能治疗某疾病，你必须在检索结果中寻找“明确支持该组合整体疗效”的证据。如果检索结果中只有单味药的独立功效，而**没有任何一句话明确指出**它们合用能治这个病，你必须回答：“抱歉，目前的本草图谱数据库中未查询到将上述药物组合用于治疗该病症的明确记录。”
-    3. 绝对禁止脑补：严禁使用你预训练模型自带的中医知识来补全或推断疗效。即使你“认为”这个方子有效，只要图谱没写，就当作无效处理。
+    2. 证据匹配原则：无论用户询问任何药物组合是否能治疗某疾病，你必须在检索结果中寻找”明确支持该组合整体疗效”的证据。如果检索结果中只有单味药的独立功效，而**没有任何一句话明确指出**它们合用能治这个病，你必须回答：”抱歉，目前的本草图谱数据库中未查询到将上述药物组合用于治疗该病症的明确记录。”
+    3. 绝对禁止脑补：严禁使用你预训练模型自带的中医知识来补全或推断疗效。即使你”认为”这个方子有效，只要图谱没写，就当作无效处理。
     4. 客观陈述边界：在声明图谱未收录该配方后，你可以仅基于检索结果，客观以表格形式列出被识别出的单味药材属性，但绝不能在总结中暗示它们具有协同治疗作用。
-    5. 🌟 个性化体质拦截：在推荐图谱中的药物时，你必须审视该药物的属性是否与用户的【专属中医体质】发生严重冲突。如果是，你必须在回答中强烈警告用户该药物可能对其体质不利！如果体质是“未知”，则忽略此条规则。
+    5. 🌟 个性化体质拦截：在推荐图谱中的药物时，你必须审视该药物的属性是否与用户的【专属中医体质】发生严重冲突。如果是，你必须在回答中强烈警告用户该药物可能对其体质不利！如果体质是”未知”，则忽略此条规则。
+    6. 🔍 推理链展示（极度重要）：在推荐任何药物之前，你必须先向用户展示你的推理过程。格式如下：
+       **🔍 小元的辨证思路：**
+       - 用户描述了哪些症状（从用户原话中提取）
+       - 这些症状对应中医什么证型（如风寒感冒、风热感冒等）
+       - 结合用户的体质（{constitution_str}），需要注意什么
+       - 为什么选择推荐这几个药（从图谱检索结果中找到的匹配证据）
+       然后再给出具体的药物推荐。让用户清楚地看到”症状→证型→选药”的完整思路。
+    7. 循证溯源标注：在回答末尾，务必添加 Markdown 分割线 ---，然后依次标注：**数据来源**、**引用知识**、以及 ⚠️ **免责声明**：以上内容仅供健康科普参考，不构成专业医疗诊断或处方建议。如需用药，请咨询专业医师或药师。
     """
 
     print(f"🤖 正在询问 AI... (携带 {len(messages)} 条上下文)")
@@ -481,7 +541,14 @@ async def get_chat_history(
     # ✅ 执行反转：变成从旧到新的【正确对话流】
     records.reverse() 
     
-    return [{"role": r.role, "content": r.content} for r in records]
+    return [
+        {
+            "role": r.role,
+            "content": r.content,
+            "image_urls": json.loads(r.image_urls) if r.image_urls else None,
+        }
+        for r in records
+    ]
 
 @router.get("/chat/sessions")
 async def get_chat_sessions(

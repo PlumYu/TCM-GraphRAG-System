@@ -12,6 +12,7 @@ class ChatHistory(Base):
 
     role = Column(String(20), nullable=False)  # "user" 或 "ai"
     content = Column(Text, nullable=False)     # 聊天内容
+    image_urls = Column(Text, nullable=True)   # 用户上传图片路径，JSON 数组
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     # 关联用户（可选，方便反向查询）

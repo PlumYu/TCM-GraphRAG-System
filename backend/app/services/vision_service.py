@@ -1,8 +1,61 @@
 import os
+import base64
+import mimetypes
 from dashscope import MultiModalConversation
 from dotenv import load_dotenv
 
 load_dotenv()
+
+
+def _image_to_data_uri(image_path: str) -> str:
+    """将本地图片转为 data URI（base64），避免 file:// 在容器内的兼容性问题"""
+    mime_type, _ = mimetypes.guess_type(image_path)
+    if not mime_type:
+        mime_type = "image/jpeg"
+    with open(image_path, "rb") as f:
+        b64 = base64.b64encode(f.read()).decode("utf-8")
+    return f"data:{mime_type};base64,{b64}"
+
+
+def describe_image(image_path: str, user_prompt: str = "") -> dict:
+    """
+    通用图片描述：根据用户的提问上下文描述图片内容。
+    用于聊天场景中用户上传非舌诊图片时的图片理解。
+    """
+    system_text = (
+        "你是一个有视觉能力的AI助手。用户上传了一张图片并附带了问题。\n"
+        "请根据图片内容和用户的问题，给出简洁的图片内容描述（2-3句话即可）。\n"
+        "不要假设这是舌诊图片，也不要进行任何医学分析，除非用户明确要求。"
+    )
+    user_text = user_prompt if user_prompt else "请描述这张图片的内容。"
+
+    image_data_uri = _image_to_data_uri(image_path)
+
+    messages = [
+        {"role": "system", "content": [{"text": system_text}]},
+        {
+            "role": "user",
+            "content": [
+                {"image": image_data_uri},
+                {"text": user_text}
+            ]
+        }
+    ]
+
+    try:
+        response = MultiModalConversation.call(
+            model="qwen-vl-max",
+            messages=messages,
+            api_key=os.getenv("DASHSCOPE_API_KEY"),
+        )
+    except Exception as e:
+        return {"success": False, "analysis": f"图片识别异常：{e}"}
+
+    if response.status_code == 200:
+        result_text = response.output.choices[0].message.content[0]["text"]
+        return {"success": True, "analysis": result_text}
+    else:
+        return {"success": False, "analysis": f"图片识别失败（{response.code}）：{response.message}"}
 
 
 def analyze_tongue_image(image_path: str, concise: bool = False) -> dict:
@@ -29,6 +82,9 @@ def analyze_tongue_image(image_path: str, concise: bool = False) -> dict:
             "6. **调理建议**：给出 2-3 条饮食或生活调理建议\n\n"
             "请以结构化的 Markdown 格式输出分析结果。如果照片不是舌头图片或不清晰，请友善告知用户重新拍摄。"
         )
+
+    image_data_uri = _image_to_data_uri(image_path)
+
     messages = [
         {
             "role": "system",
@@ -37,17 +93,23 @@ def analyze_tongue_image(image_path: str, concise: bool = False) -> dict:
         {
             "role": "user",
             "content": [
-                {"image": f"file://{image_path}"},
+                {"image": image_data_uri},
                 {"text": "请帮我分析这张舌象照片。"}
             ]
         }
     ]
 
-    response = MultiModalConversation.call(
-        model="qwen-vl-max",
-        messages=messages,
-        api_key=os.getenv("DASHSCOPE_API_KEY"),
-    )
+    try:
+        response = MultiModalConversation.call(
+            model="qwen-vl-max",
+            messages=messages,
+            api_key=os.getenv("DASHSCOPE_API_KEY"),
+        )
+    except Exception as e:
+        return {
+            "success": False,
+            "analysis": f"Qwen-VL 调用异常：{e}"
+        }
 
     if response.status_code == 200:
         result_text = response.output.choices[0].message.content[0]["text"]
@@ -55,5 +117,5 @@ def analyze_tongue_image(image_path: str, concise: bool = False) -> dict:
     else:
         return {
             "success": False,
-            "analysis": f"舌象分析失败：{response.message}"
+            "analysis": f"舌象分析失败（{response.code}）：{response.message}"
         }

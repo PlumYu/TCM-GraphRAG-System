@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.deps import get_current_user
 from app.db.session import get_db
 from app.models.user import User
-from app.services.vision_service import analyze_tongue_image
+from app.services.vision_service import analyze_tongue_image, describe_image
 
 router = APIRouter()
 
@@ -49,6 +49,25 @@ async def analyze_tongue(
 
     try:
         result = analyze_tongue_image(tmp_path)
+        return result
+    finally:
+        os.unlink(tmp_path)
+
+
+@router.post("/tongue/describe")
+async def describe_image_endpoint(
+    file: UploadFile = File(...),
+    prompt: str = "",
+    current_user: User = Depends(get_current_user)
+):
+    """通用图片描述：用于聊天中上传非舌诊图片的场景"""
+    suffix = os.path.splitext(file.filename)[1] or ".jpg"
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+        content = await file.read()
+        tmp.write(content)
+        tmp_path = tmp.name
+    try:
+        result = describe_image(tmp_path, prompt)
         return result
     finally:
         os.unlink(tmp_path)

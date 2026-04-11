@@ -55,6 +55,15 @@ async def lifespan(app: FastAPI):
             await conn.execute(text("ALTER TABLE articles ADD COLUMN tags JSON DEFAULT NULL COMMENT '文章标签'"))
             print("✅ articles 表已添加 tags 列")
 
+        # chat_history 表加 image_urls 列（存储用户上传图片路径，JSON 数组）
+        result = await conn.execute(text(
+            "SELECT COUNT(*) FROM information_schema.COLUMNS "
+            "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'chat_history' AND COLUMN_NAME = 'image_urls'"
+        ))
+        if result.scalar() == 0:
+            await conn.execute(text("ALTER TABLE chat_history ADD COLUMN image_urls TEXT DEFAULT NULL COMMENT '用户上传图片路径JSON数组'"))
+            print("✅ chat_history 表已添加 image_urls 列")
+
     # 🔑 自动创建管理员账号（如果不存在）
     print("🔑 检查管理员账号...")
     async with AsyncSessionLocal() as session:

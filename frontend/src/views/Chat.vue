@@ -28,7 +28,7 @@
         </div>
       </div>
 
-      <div class="messages" ref="messagesRef">
+      <div class="messages" ref="messagesRef" @wheel="onUserScroll">
         <div v-if="chatHistory.length === 0" class="empty-state">
           <div class="empty-icon">✨</div>
           <h2>有什么我可以帮你的？</h2>
@@ -197,15 +197,31 @@ const chatHistory = computed(
   () => chatData.value[currentSessionId.value] || [],
 );
 
-const scrollToBottom = () => {
+let autoScrollEnabled = true;
+
+const scrollToBottom = (force = false) => {
+  if (force) autoScrollEnabled = true;
   nextTick(() => {
-    if (messagesRef.value) {
+    if (messagesRef.value && autoScrollEnabled) {
       messagesRef.value.scrollTo({
         top: messagesRef.value.scrollHeight,
-        behavior: "smooth",
+        behavior: force ? "smooth" : "instant",
       });
     }
   });
+};
+
+const onUserScroll = (e) => {
+  if (e.deltaY < 0) {
+    // 用户向上滚动，停止自动滚动
+    autoScrollEnabled = false;
+  } else if (e.deltaY > 0) {
+    // 用户向下滚动到底部附近，恢复自动滚动
+    const el = messagesRef.value;
+    if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 50) {
+      autoScrollEnabled = true;
+    }
+  }
 };
 
 const generateSessionId = () =>
@@ -227,7 +243,12 @@ const switchSession = async (sessionId) => {
     try {
       const res = await chatApi.getHistory(sessionId);
       // 给历史记录补上 statuses 字段防报错
-      chatData.value[sessionId] = res.map((m) => ({ ...m, statuses: [], graphData: null }));
+      chatData.value[sessionId] = res.map((m) => ({
+            ...m,
+            statuses: [],
+            graphData: null,
+            imageUrls: m.image_urls || undefined,
+          }));
       scrollToBottom();
     } catch (error) {
       console.warn("历史记录拉取失败");
@@ -346,72 +367,10 @@ const sendMessage = async () => {
     imageUrls: imageUrls.length ? imageUrls : undefined,
     statuses: [],
   });
-  scrollToBottom();
+  scrollToBottom(true);
 
-  // 如果有图片，先逐张调 Qwen-VL 识别
-  let imageAnalysisResults = [];
-  if (imageFiles.length) {
-    const aiIdx = chatData.value[reqSessionId].push({
-      role: "ai", content: "", statuses: ["正在调用 Qwen-VL 视觉模型识别图片..."], graphData: null,
-    }) - 1;
-    loadingSessions.value.add(reqSessionId);
-    scrollToBottom();
-
-    for (const file of imageFiles) {
-      try {
-        const res = await tongueApi.analyze(file);
-        if (res.success) {
-          const isTongue = /舌色|苔质|舌形|润燥|舌象/.test(res.analysis);
-          if (isTongue) {
-            tongueResult.value = res.analysis;
-            imageAnalysisResults.push("[舌诊] " + res.analysis);
-          } else {
-            imageAnalysisResults.push(res.analysis);
-          }
-        } else {
-          imageAnalysisResults.push("识别失败: " + res.analysis);
-        }
-      } catch {
-        imageAnalysisResults.push("图片分析失败，请检查网络连接");
-      }
-    }
-
-    // 展示图片识别结果
-    const allAnalysis = imageAnalysisResults.join("\n\n---\n\n");
-    const hasTongue = imageAnalysisResults.some((r) => r.startsWith("[舌诊]"));
-    if (!hasText) {
-      // 仅图片无文字
-      if (hasTongue) {
-        chatData.value[reqSessionId][aiIdx].content =
-          "📋 **舌诊分析结果**\n\n" + allAnalysis.replace(/\[舌诊\] /g, "") + "\n\n> 该结果已自动附带到下次问诊中";
-        loadingSessions.value.delete(reqSessionId);
-        scrollToBottom();
-        return;
-      }
-      // 非舌头图片：展示结果后自动传给 Agent
-      chatData.value[reqSessionId][aiIdx].content =
-        "📋 **图片识别结果**\n\n" + allAnalysis + "\n\n> 正在为您进一步分析...";
-      loadingSessions.value.delete(reqSessionId);
-      scrollToBottom();
-      // 把识别结果作为问题发给 Agent
-      userInput.value = "根据以下图片识别结果，给出中医相关建议：\n" + allAnalysis;
-      await sendMessage();
-      return;
-    }
-
-    // 有图片也有文字：展示识别结果，继续用文字+识别结果一起发给 Agent
-    chatData.value[reqSessionId][aiIdx].content =
-      "📋 **图片识别结果**\n\n" + allAnalysis.replace(/\[舌诊\] /g, "");
-    loadingSessions.value.delete(reqSessionId);
-    scrollToBottom();
-  }
-
-  // 文字消息发送（合并图片识别结果）
-  let question = userInput.value;
-  if (imageAnalysisResults.length) {
-    const cleanResults = imageAnalysisResults.map((r) => r.replace(/^\[舌诊\] /, "")).join("\n");
-    question = question + "\n\n[附带图片识别结果]\n" + cleanResults;
-  }
+  // 构建问题文本（图片由后端统一处理，前端只管发）
+  let question = userInput.value || "";
 
   const aiMsgIndex =
     chatData.value[reqSessionId].push({
@@ -423,24 +382,35 @@ const sendMessage = async () => {
     }) - 1;
 
   userInput.value = "";
-  // 🚨 3. 给当前房间独立上锁，不再使用全局的 loading.value
+  nextTick(() => {
+    if (textareaRef.value) textareaRef.value.style.height = "auto";
+  });
   loadingSessions.value.add(reqSessionId);
-  scrollToBottom();
+  scrollToBottom(true);
 
   try {
     const token = localStorage.getItem("token");
 
-    // 🚨 4. 彻底移除了 signal: currentAbortController.signal，让请求在后台一直飞！
-    let streamUrl = `/api/chat/stream?question=${encodeURIComponent(question)}&session_id=${reqSessionId}`;
+    // 构建 FormData（图片+文字一起发给后端，由后端做图像识别+中控台意图判断）
+    const formData = new FormData();
+    formData.append("question", question);
+    formData.append("session_id", reqSessionId);
     if (tongueResult.value) {
-      streamUrl += `&tongue_analysis=${encodeURIComponent(tongueResult.value)}`;
+      formData.append("tongue_analysis", tongueResult.value);
       tongueResult.value = "";
     }
+    for (const file of imageFiles) {
+      formData.append("images", file);
+    }
+
     const response = await fetch(
-      streamUrl,
+      `/api/chat/stream`,
       {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        body: formData,
       },
     );
 
@@ -627,10 +597,22 @@ onMounted(async () => {
 .messages {
   flex: 1;
   overflow-y: auto;
-  padding: 25px 25px 120px 25px;
+  padding: 25px 25px 220px 25px;
   display: flex;
   flex-direction: column;
   gap: 24px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 0, 0, 0.12) transparent;
+}
+.messages::-webkit-scrollbar {
+  width: 6px;
+}
+.messages::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.12);
+  border-radius: 3px;
+}
+.messages::-webkit-scrollbar-track {
+  background: transparent;
 }
 .empty-state {
   margin: auto;
@@ -818,13 +800,13 @@ onMounted(async () => {
   }
 }
 
-/* 底部输入框 - Gemini 风格 */
+/* 底部输入框 - 正常 flex 布局，不遮挡消息 */
 .input-area {
   position: absolute;
   bottom: 0;
   left: 0;
   width: 100%;
-  padding: 16px 0 24px 0;
+  padding: 12px 0 20px 0;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, #ffffff 30%);
   display: flex;
   flex-direction: column;
@@ -896,6 +878,10 @@ onMounted(async () => {
   max-height: 120px;
   background: transparent;
   font-family: inherit;
+  scrollbar-width: none;
+}
+.input-box textarea::-webkit-scrollbar {
+  display: none;
 }
 .input-toolbar {
   display: flex;

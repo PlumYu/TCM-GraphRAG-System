@@ -6,6 +6,18 @@ export const tongueApi = {
     formData.append("file", file);
     return request.post("/tongue/analyze", formData, {
       headers: { "Content-Type": "multipart/form-data" },
+      timeout: 60000,
+    });
+  },
+
+  /** 通用图片描述（非舌诊），用于聊天场景 */
+  describe(file, prompt = "") {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("prompt", prompt);
+    return request.post("/tongue/describe", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+      timeout: 60000,
     });
   },
 

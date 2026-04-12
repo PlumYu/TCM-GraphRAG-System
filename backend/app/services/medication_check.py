@@ -88,7 +88,7 @@ async def check_medication_safety(
                 "tags": tags,
             })
 
-    if result["conflicts"] or result["duplicate_ingredients"]:
+    if result["conflicts"] or result["duplicate_ingredients"] or result["warnings"]:
         result["safe"] = False
 
     return result

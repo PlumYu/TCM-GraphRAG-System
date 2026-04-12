@@ -201,11 +201,10 @@ const confirmLogout = () => {
   flex: 1;
   overflow-y: auto;
   background-color: var(--bg-color);
-  background-image: url('/bg.svg');
+  background-image: url('/bg.webp');
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  background-attachment: fixed;
 }
 
 /* 弹窗 */

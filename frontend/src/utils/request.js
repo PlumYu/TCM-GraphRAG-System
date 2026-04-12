@@ -36,12 +36,19 @@ service.interceptors.response.use(
       
       // 🚨 重点：处理 401 凭证过期
       if (status === 401) {
-        console.error("凭证无效，准备强制退出...")
-        localStorage.clear()
-        
-        // 如果在非组件环境下，最稳妥的跳转方式
-        window.location.href = '/login'
-        return Promise.reject(new Error('登录已过期，请重新登录'))
+        const isAuthPage = window.location.pathname === '/login' || window.location.pathname === '/register'
+        const detail = error.response.data?.detail || '用户名或密码错误'
+
+        if (isAuthPage) {
+          // 登录/注册页：只显示错误提示，不跳转
+          Message.error(detail)
+        } else {
+          // 其他页面：token 过期，清除并跳转
+          Message.error('登录已过期，请重新登录')
+          localStorage.clear()
+          window.location.href = '/login'
+        }
+        return Promise.reject(new Error(detail))
       }
       
       // 其他错误处理（如 500, 403, 404）

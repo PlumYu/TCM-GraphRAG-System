@@ -124,7 +124,7 @@ const handleRegister = async () => {
   display: flex;
   justify-content: center;
   align-items: center;
-  background: radial-gradient(circle at bottom left, #e3fdf5, #f4f6f8);
+  background: var(--bg-color) url('/bg.webp') center / cover no-repeat;
 }
 
 .register-card {

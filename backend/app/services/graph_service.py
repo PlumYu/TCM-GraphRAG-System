@@ -222,6 +222,52 @@ class TCMGraphService:
             print(f"平替药查询出错: {e}")
             return []
 
+    def detect_conflicts_by_ingredients(self, drug_names: list) -> list:
+        """
+        成分级配伍禁忌检测：先把中成药展开为成分，再查成分间的冲突关系。
+        解决 "补肾斑龙片(含人参) vs 五灵脂" 这类药名无法直接匹配的问题。
+        """
+        if not drug_names or len(drug_names) < 2:
+            return []
+        query = """
+        UNWIND $names AS drug_name
+        MATCH (d:Drug)
+        WHERE d.name CONTAINS drug_name
+        OPTIONAL MATCH (d)-[:CONTAINS]->(i:Ingredient)
+        WITH drug_name, d.name AS matched_drug,
+             collect(DISTINCT i.name) AS ingredients
+        RETURN drug_name, matched_drug, ingredients
+        """
+        # 构建 药名 -> 成分列表 的映射
+        drug_ingredient_map = {}  # {输入药名: {matched_drug, ingredients[]}}
+        try:
+            with self.driver.session() as session:
+                result = session.run(query, names=drug_names)
+                for record in result:
+                    input_name = record["drug_name"]
+                    matched = record["matched_drug"]
+                    ings = record["ingredients"]
+                    if input_name not in drug_ingredient_map:
+                        drug_ingredient_map[input_name] = {
+                            "matched_drug": matched,
+                            "ingredients": list(ings)
+                        }
+                    else:
+                        drug_ingredient_map[input_name]["ingredients"].extend(ings)
+
+                # 收集所有成分名 + 药名本身，做冲突检测
+                all_items = set()
+                for name in drug_names:
+                    all_items.add(name)
+                    if name in drug_ingredient_map:
+                        all_items.update(drug_ingredient_map[name]["ingredients"])
+
+                combined_text = " ".join(all_items)
+                return self.detect_conflicts_in_text(combined_text)
+        except Exception as e:
+            print(f"❌ 成分级禁忌检测出错: {e}")
+            return []
+
     def detect_conflicts_in_text(self, user_text: str) -> list:
         """
         🚀 风控雷达：直接用 Neo4j 扫描用户输入的纯文本，寻找冲突组合！

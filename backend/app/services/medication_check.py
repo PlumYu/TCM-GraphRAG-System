@@ -29,9 +29,8 @@ async def check_medication_safety(
     if len(all_drugs) < 2:
         return result
 
-    # 1. 配伍禁忌检测（Neo4j CONFLICTS_WITH）
-    combined_text = " ".join(all_drugs)
-    conflicts = tcm_graph.detect_conflicts_in_text(combined_text)
+    # 1. 配伍禁忌检测（成分级：先展开中成药为成分，再查冲突）
+    conflicts = tcm_graph.detect_conflicts_by_ingredients(all_drugs)
     if conflicts:
         result["safe"] = False
         for c in conflicts:

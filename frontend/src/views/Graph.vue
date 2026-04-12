@@ -30,7 +30,7 @@ const chartRef = ref(null)
 const chartInstance = shallowRef(null)
 
 const categories = [
-  { name: '中药', itemStyle: { color: 'var(--primary-color)' } },
+  { name: '中药', itemStyle: { color: '#8B4513' } },
   { name: '成分', itemStyle: { color: '#10b981' } },
   { name: '症状', itemStyle: { color: '#f59e0b' } },
   { name: '证候', itemStyle: { color: '#8b5cf6' } }
@@ -79,7 +79,8 @@ const renderGraph = (nodes, links) => {
   })
 
   const formattedLinks = links.map(link => {
-    let rel = link.value === 'CONTAINS' ? '包含成分' : (link.value === 'TREATS' ? '主治症状' : link.value)
+    const relMap = { CONTAINS: '包含成分', TREATS: '主治症状', TREATS_SYNDROME: '主治证候', INDICATES: '对应证候' }
+    let rel = relMap[link.value] || link.value
     return { ...link, value: rel, label: { show: false } }
   })
 

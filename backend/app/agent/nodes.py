@@ -18,7 +18,7 @@ driver = GraphDatabase.driver(settings.NEO4J_URI, auth=(settings.NEO4J_USER, set
 # ==========================================
 # 初始化通义千问大模型
 llm = ChatOpenAI(
-    api_key=os.getenv("DASHSCOPE_API_KEY"),
+    api_key=settings.DASHSCOPE_API_KEY,
     base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
     model="qwen-plus",
     temperature=0  # 设置为0，保证输出的稳定性，避免大模型"随机发挥"，这对信息抽取至关重要

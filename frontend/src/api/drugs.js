@@ -7,6 +7,6 @@ export const drugsApi = {
   },
   /** 按 ID 获取药品详情 */
   getDetail(id) {
-    return request.get(`/${id}`);
+    return request.get(`/drugs/${id}`);
   },
 };

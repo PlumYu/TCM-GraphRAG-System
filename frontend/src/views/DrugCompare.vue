@@ -174,11 +174,13 @@
 </template>
 
 <script setup>
-import { ref, computed, nextTick, onUnmounted } from "vue";
+import { ref, computed, nextTick, onMounted, onUnmounted } from "vue";
+import { useRoute } from "vue-router";
 import { drugsApi } from "../api/drugs";
 import { comparisonApi } from "../api/comparison";
 import * as echarts from "echarts";
 
+const route = useRoute();
 const slots = ref([{ drug: null }, { drug: null }, { drug: null }]);
 const searchKeyword = ref("");
 const searchResults = ref([]);
@@ -307,6 +309,23 @@ function onDocClick(e) {
   }
 }
 document.addEventListener("click", onDocClick);
+
+// 从 URL query 自动加载药品（从详情页"加入对比"跳转过来时）
+onMounted(async () => {
+  const drugId = route.query.drugId;
+  const drugName = route.query.drugName;
+  if (drugId && drugName) {
+    try {
+      const detail = await drugsApi.getDetail(drugId);
+      if (detail) {
+        slots.value[0].drug = detail;
+      }
+    } catch {
+      // fallback：用 name 作为基本信息
+      slots.value[0].drug = { id: parseInt(drugId), name: drugName };
+    }
+  }
+});
 
 onUnmounted(() => {
   document.removeEventListener("click", onDocClick);

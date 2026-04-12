@@ -26,11 +26,14 @@
           <input
             v-model="newMedName"
             type="text"
-            placeholder="输入药品名称..."
-            @keyup.enter="addMed"
+            placeholder="输入药品名称搜索..."
+            @keyup.enter="selectFirstHint"
           />
-          <button class="add-btn" @click="addMed" :disabled="!newMedName.trim()">添加</button>
         </div>
+        <div v-if="newMedName.trim() && !searchLoading && !searchHints.length" class="no-match">
+          未找到匹配药品，请检查名称
+        </div>
+        <div v-if="searchLoading" class="search-status">搜索中...</div>
         <!-- Quick search suggestions -->
         <div v-if="searchHints.length" class="search-hints">
           <span
@@ -63,10 +66,23 @@
         <input
           v-model="checkDrugName"
           type="text"
-          placeholder="输入待检测药品名称..."
-          @keyup.enter="addCheckDrug"
+          placeholder="输入待检测药品名称搜索..."
+          @keyup.enter="selectFirstCheckHint"
         />
-        <button class="add-btn" @click="addCheckDrug" :disabled="!checkDrugName.trim()">添加</button>
+      </div>
+      <div v-if="checkDrugName.trim() && !checkSearchLoading && !checkSearchHints.length" class="no-match">
+        未找到匹配药品，请检查名称
+      </div>
+      <div v-if="checkSearchLoading" class="search-status">搜索中...</div>
+      <div v-if="checkSearchHints.length" class="search-hints check-search-hints">
+        <span
+          v-for="hint in checkSearchHints"
+          :key="hint.id"
+          class="hint-tag"
+          @click="addCheckDrugDirect(hint.name)"
+        >
+          {{ hint.name }}
+        </span>
       </div>
 
       <div class="check-drugs" v-if="checkDrugs.length">
@@ -131,15 +147,19 @@ const medications = ref([]);
 const originalMeds = ref([]);
 const newMedName = ref("");
 const searchHints = ref([]);
+const searchLoading = ref(false);
 const saving = ref(false);
 const hasChanges = ref(false);
 
 const checkDrugName = ref("");
 const checkDrugs = ref([]);
+const checkSearchHints = ref([]);
+const checkSearchLoading = ref(false);
 const checking = ref(false);
 const checkResult = ref(null);
 
 let searchTimer = null;
+let checkSearchTimer = null;
 
 onMounted(async () => {
   try {
@@ -159,8 +179,10 @@ watch(newMedName, (val) => {
   if (searchTimer) clearTimeout(searchTimer);
   if (!val.trim()) {
     searchHints.value = [];
+    searchLoading.value = false;
     return;
   }
+  searchLoading.value = true;
   searchTimer = setTimeout(async () => {
     try {
       const res = await drugsApi.list({ keyword: val, page: 1, page_size: 5 });
@@ -169,16 +191,38 @@ watch(newMedName, (val) => {
       );
     } catch {
       searchHints.value = [];
+    } finally {
+      searchLoading.value = false;
     }
   }, 300);
 });
 
-function addMed() {
-  const name = newMedName.value.trim();
-  if (!name || medications.value.includes(name)) return;
-  medications.value.push(name);
-  newMedName.value = "";
-  searchHints.value = [];
+watch(checkDrugName, (val) => {
+  if (checkSearchTimer) clearTimeout(checkSearchTimer);
+  if (!val.trim()) {
+    checkSearchHints.value = [];
+    checkSearchLoading.value = false;
+    return;
+  }
+  checkSearchLoading.value = true;
+  checkSearchTimer = setTimeout(async () => {
+    try {
+      const res = await drugsApi.list({ keyword: val, page: 1, page_size: 5 });
+      checkSearchHints.value = (res.data || []).filter(
+        (d) => !checkDrugs.value.includes(d.name) && !medications.value.includes(d.name)
+      );
+    } catch {
+      checkSearchHints.value = [];
+    } finally {
+      checkSearchLoading.value = false;
+    }
+  }, 300);
+});
+
+function selectFirstHint() {
+  if (searchHints.value.length) {
+    addMedDirect(searchHints.value[0].name);
+  }
 }
 
 function addMedDirect(name) {
@@ -206,11 +250,18 @@ async function saveMedications() {
   }
 }
 
-function addCheckDrug() {
-  const name = checkDrugName.value.trim();
-  if (!name || checkDrugs.value.includes(name)) return;
-  checkDrugs.value.push(name);
+function selectFirstCheckHint() {
+  if (checkSearchHints.value.length) {
+    addCheckDrugDirect(checkSearchHints.value[0].name);
+  }
+}
+
+function addCheckDrugDirect(name) {
+  if (!checkDrugs.value.includes(name) && !medications.value.includes(name)) {
+    checkDrugs.value.push(name);
+  }
   checkDrugName.value = "";
+  checkSearchHints.value = [];
 }
 
 async function doCheck() {
@@ -406,6 +457,18 @@ async function doCheck() {
   color: var(--primary-hover);
 }
 
+.no-match {
+  font-size: 13px;
+  color: #dc2626;
+  padding: 6px 2px;
+}
+
+.search-status {
+  font-size: 13px;
+  color: var(--text-light);
+  padding: 6px 2px;
+}
+
 .save-btn {
   width: 100%;
   margin-top: 16px;
@@ -430,6 +493,10 @@ async function doCheck() {
 }
 
 /* Check Drugs */
+.check-search-hints {
+  margin-bottom: 16px;
+}
+
 .check-drugs {
   display: flex;
   flex-wrap: wrap;

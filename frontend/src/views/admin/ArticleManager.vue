@@ -10,10 +10,10 @@
         <thead>
           <tr>
             <th>标题</th>
-            <th style="width: 80px">状态</th>
+            <th style="width: 90px">状态</th>
             <th style="width: 80px">浏览量</th>
             <th style="width: 140px">创建时间</th>
-            <th style="width: 160px">操作</th>
+            <th style="width: 200px">操作</th>
           </tr>
         </thead>
         <tbody>
@@ -24,9 +24,11 @@
             <td colspan="5" class="empty-cell">暂无文章，点击右上角创建第一篇吧</td>
           </tr>
           <tr v-for="item in articles" :key="item.id">
-            <td class="title-cell">
-              <img v-if="item.cover_image" :src="item.cover_image" class="cover-thumb" />
-              <span>{{ item.title }}</span>
+            <td>
+              <div class="title-cell">
+                <img v-if="item.cover_image" :src="item.cover_image" class="cover-thumb" />
+                <span>{{ item.title }}</span>
+              </div>
             </td>
             <td>
               <span class="status-tag" :class="item.status">
@@ -35,12 +37,14 @@
             </td>
             <td>{{ item.view_count }}</td>
             <td>{{ formatDate(item.created_at) }}</td>
-            <td class="action-cell">
-              <button class="btn-action" @click="toggleStatus(item)">
-                {{ item.status === 'published' ? '撤回' : '发布' }}
-              </button>
-              <button class="btn-action" @click="$router.push(`/admin/articles/${item.id}/edit`)">编辑</button>
-              <button class="btn-action danger" @click="handleDelete(item)">删除</button>
+            <td>
+              <div class="action-cell">
+                <button class="btn-action" @click="toggleStatus(item)">
+                  {{ item.status === 'published' ? '撤回' : '发布' }}
+                </button>
+                <button class="btn-action" @click="$router.push(`/admin/articles/${item.id}/edit`)">编辑</button>
+                <button class="btn-action danger" @click="handleDelete(item)">删除</button>
+              </div>
             </td>
           </tr>
         </tbody>
@@ -223,6 +227,7 @@ td {
   border-radius: 4px;
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .status-tag.published {
@@ -238,6 +243,7 @@ td {
 .action-cell {
   display: flex;
   gap: 8px;
+  white-space: nowrap;
 }
 
 .btn-action {
@@ -249,6 +255,7 @@ td {
   color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.2s;
+  white-space: nowrap;
 }
 
 .btn-action:hover {

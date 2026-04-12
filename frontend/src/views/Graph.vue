@@ -23,9 +23,11 @@
 <script setup>
 import { ref, onMounted, shallowRef } from 'vue'
 import * as echarts from 'echarts'
+import { useRoute } from 'vue-router'
 import { graphApi } from '../api/graph' // ✅ 引入封装好的 API
 
-const searchKeyword = ref('六味地黄丸')
+const route = useRoute()
+const searchKeyword = ref(route.query.keyword || '六味地黄丸')
 const chartRef = ref(null)
 const chartInstance = shallowRef(null)
 

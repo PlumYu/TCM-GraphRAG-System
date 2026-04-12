@@ -47,12 +47,14 @@ const routes = [
   {
     path: "/admin",
     component: AdminLayout,
-    redirect: "/admin/articles",
+    redirect: "/admin/dashboard",
     meta: { requiresAdmin: true },
     children: [
+      { path: "dashboard", component: () => import("../views/Dashboard.vue") },
       { path: "articles", component: () => import("../views/admin/ArticleManager.vue") },
       { path: "articles/new", component: () => import("../views/admin/ArticleEditor.vue") },
       { path: "articles/:id/edit", component: () => import("../views/admin/ArticleEditor.vue") },
+      { path: "drugs", component: () => import("../views/admin/DrugManager.vue") },
       { path: "users", component: () => import("../views/admin/UserManager.vue") },
     ],
   },

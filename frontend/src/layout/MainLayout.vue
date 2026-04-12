@@ -7,22 +7,25 @@
       </div>
 
       <nav class="nav-menu">
-        <router-link to="/home" class="nav-item" active-class="active">
+        <router-link to="/home" class="nav-item" :class="{ active: isActive('/home') }">
           🏠 首页
         </router-link>
-        <router-link to="/constitution" class="nav-item" active-class="active">
+        <router-link to="/constitution" class="nav-item" :class="{ active: isActive('/constitution') }">
           🧬 体质测试
         </router-link>
-        <router-link to="/chat" class="nav-item" active-class="active">
+        <router-link to="/chat" class="nav-item" :class="{ active: isActive('/chat') }">
           🤖 AI 问答
         </router-link>
-        <router-link to="/graph" class="nav-item" active-class="active">
+        <router-link to="/graph" class="nav-item" :class="{ active: isActive('/graph') }">
           🌐 知识图谱
         </router-link>
-        <router-link to="/drugs" class="nav-item" active-class="active">
+        <router-link to="/drugs" class="nav-item" :class="{ active: isActive('/drugs') }">
           💊 中成药库
         </router-link>
-        <router-link to="/medication" class="nav-item" active-class="active">
+        <router-link to="/compare" class="nav-item" :class="{ active: isActive('/compare') }">
+          ⚖️ 方剂对比
+        </router-link>
+        <router-link to="/medication" class="nav-item" :class="{ active: isActive('/medication') }">
           💉 用药管理
         </router-link>
       </nav>
@@ -59,10 +62,15 @@
 
 <script setup>
 import { ref, onMounted } from "vue";
-import { useRouter } from "vue-router";
+import { useRouter, useRoute } from "vue-router";
 import { Message } from "../utils/message";
 
 const router = useRouter();
+const route = useRoute();
+
+function isActive(path) {
+  return route.path === path || route.path.startsWith(path + "/");
+}
 
 const username = ref(localStorage.getItem("username") || "PlumYu");
 const isSuperuser = ref(localStorage.getItem("is_superuser") === "1");
@@ -236,6 +244,11 @@ const confirmLogout = () => {
   flex: 1;
   overflow-y: auto;
   background-color: var(--bg-color);
+  background-image: url('/bg.svg');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
 }
 
 /* 弹窗 */

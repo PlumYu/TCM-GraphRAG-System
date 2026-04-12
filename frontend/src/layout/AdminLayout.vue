@@ -7,10 +7,16 @@
       </div>
 
       <nav class="nav-menu">
-        <router-link to="/admin/articles" class="nav-item" active-class="active">
+        <router-link to="/admin/dashboard" class="nav-item" :class="{ active: isActive('/admin/dashboard') }">
+          📊 数据大屏
+        </router-link>
+        <router-link to="/admin/articles" class="nav-item" :class="{ active: isActive('/admin/articles') }">
           📝 内容管理
         </router-link>
-        <router-link to="/admin/users" class="nav-item" active-class="active">
+        <router-link to="/admin/drugs" class="nav-item" :class="{ active: isActive('/admin/drugs') }">
+          💊 中药管理
+        </router-link>
+        <router-link to="/admin/users" class="nav-item" :class="{ active: isActive('/admin/users') }">
           👥 用户管理
         </router-link>
       </nav>
@@ -49,9 +55,14 @@
 
 <script setup>
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 
 const router = useRouter()
+const route = useRoute()
+
+function isActive(path) {
+  return route.path === path || route.path.startsWith(path + "/");
+}
 const username = ref(localStorage.getItem('username') || 'Admin')
 const showLogoutConfirm = ref(false)
 
@@ -72,11 +83,11 @@ const confirmLogout = () => {
 
 .admin-sidebar {
   width: 220px;
-  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
-  color: #e2e8f0;
+  background: var(--sidebar-bg);
+  color: #e8f0e8;
   display: flex;
   flex-direction: column;
-  box-shadow: 2px 0 12px rgba(0, 0, 0, 0.15);
+  box-shadow: 2px 0 12px rgba(45, 95, 45, 0.15);
 }
 
 .brand {
@@ -119,9 +130,9 @@ const confirmLogout = () => {
 }
 
 .nav-item.active {
-  background: linear-gradient(135deg, #3b82f6, #2563eb);
+  background: linear-gradient(135deg, var(--tcm-accent), #d4a017);
   color: #ffffff;
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+  box-shadow: 0 4px 12px rgba(184, 134, 11, 0.35);
   font-weight: 600;
 }
 
@@ -189,7 +200,12 @@ const confirmLogout = () => {
 .admin-main {
   flex: 1;
   overflow-y: auto;
-  background-color: #f8fafc;
+  background-color: var(--bg-color);
+  background-image: url('/bg.svg');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
 }
 
 /* 弹窗 */

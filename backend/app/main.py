@@ -27,6 +27,8 @@ from app.routers import tips  # 科普推送路由
 from app.routers import articles  # 文章管理路由
 from app.routers import upload  # 文件上传路由
 from app.routers import admin_users  # 管理员用户管理路由
+from app.routers import stats  # 统计大屏路由
+from app.routers import admin_drugs  # 管理员中药管理路由
 
 from app.services.graph_service import tcm_graph
 from app.core.security import get_password_hash
@@ -112,6 +114,8 @@ app.include_router(tips.router, prefix="/api", tags=["科普推送"])
 app.include_router(articles.router, prefix="/api", tags=["文章管理"])
 app.include_router(upload.router, prefix="/api", tags=["文件上传"])
 app.include_router(admin_users.router, prefix="/api", tags=["用户管理(管理员)"])
+app.include_router(stats.router, prefix="/api", tags=["统计大屏"])
+app.include_router(admin_drugs.router, prefix="/api", tags=["中药管理(管理员)"])
 
 @app.get("/api/health")
 async def health_check():

@@ -245,20 +245,13 @@ async def chat_stream(
                 yield f"data: {json.dumps({'type': 'status', 'msg': status_msg})}\n\n"
                 await asyncio.sleep(0.1)
 
-                # 🌐 从图谱检索结果中提取实际的药品（Drug）名称，用于生成逐药图谱
-                # 这样图谱标题才会是"天基小金胶囊"而非"没药"
+                # 🌐 暂存图谱实体，待 AI 回复完成后再生成精简图谱
+                # 从图谱检索结果中提取药品名作为候选
                 import re
                 drug_names_in_context = list(dict.fromkeys(
                     re.findall(r'药品【(.+?)】', graph_context_raw)
-                ))  # 去重且保序
-                graph_entities = drug_names_in_context if drug_names_in_context else extracted_entities
-
-                if graph_entities:
-                    graphs_list = await asyncio.to_thread(
-                        tcm_graph.get_visual_graphs_per_entity, graph_entities
-                    )
-                    if graphs_list:
-                        yield f"data: {json.dumps({'type': 'graphs', 'data': graphs_list})}\n\n"
+                ))
+                pending_graph_entities = drug_names_in_context if drug_names_in_context else extracted_entities
 
                 found_any_data = bool(extracted_entities and graph_context_raw and "未检索到" not in graph_context_raw)
                 context_str = "我从本草图谱中为您找到了以下精准关联信息（请严格基于此回答）：\n" + graph_context_raw if found_any_data else "（本次提问未触发图谱知识库检索内容）"
@@ -318,6 +311,9 @@ async def chat_stream(
                    - 示例风格（仅供参考语气，不要照搬）：
                      “听{call_sign}说的这些情况呀，怕冷、流清鼻涕、舌苔白，这在中医里属于典型的风寒束表证呢。{call_sign}本身又是阳虚体质，阳气不足更容易受寒邪侵袭。图谱里记载荆防颗粒主治的就是风寒感冒，里面的荆芥、防风都是解表散寒的好药，很对{call_sign}的证型哦~”
                 7. 循证溯源标注：在回答末尾，务必添加 Markdown 分割线 ---，然后标注数据来源：中国医药信息查询平台，并列出你引用的所有药品名称。
+                8. 📋 推荐药品标注（极度重要）：如果你推荐了具体的中成药，必须在回答末尾、免责声明之前，用以下固定格式标注：
+                   [推荐药品：药名1、药名2、药名3]
+                   注意：只标注你在正文中明确推荐给用户的药品，最多不超过3个。如果没推荐药品则不需要标注。
                 """ # noqa
 
             # ==========================================
@@ -368,9 +364,25 @@ async def chat_stream(
                 if await request.is_disconnected():
                     print(f"用户切走，立刻打断大模型推理。Session: {session_id}")
                     break
-                    
+
                 full_answer += chunk_char
                 yield f"data: {json.dumps({'type': 'content', 'delta': chunk_char})}\n\n"
+
+            # 🌐 图谱生成：解析 AI 回复中的推荐药品，只显示被推荐的药的图谱
+            if not is_chat and not is_tongue and not needs_clarification:
+                import re
+                # 解析 [推荐药品：...] 标签
+                recommended_match = re.search(r'\[推荐药品：([^]]+)\]', full_answer)
+                if recommended_match:
+                    recommended_drugs_str = recommended_match.group(1)
+                    recommended_drugs = [d.strip() for d in recommended_drugs_str.split('、') if d.strip()]
+                    print(f"📊 解析到推荐药品: {recommended_drugs}")
+                    if recommended_drugs:
+                        graphs_list = await asyncio.to_thread(
+                            tcm_graph.get_visual_graphs_per_entity, recommended_drugs
+                        )
+                        if graphs_list:
+                            yield f"data: {json.dumps({'type': 'graphs', 'data': graphs_list})}\n\n"
 
             # 平替药推荐：为提取到的药品实体查找相似药
             if not is_chat and not needs_clarification and extracted_entities:
